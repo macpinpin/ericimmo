@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
+import { renderPage } from '@/lib/server/render-page'
+import { selectListingImages } from '@/lib/server/listing-images'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
@@ -138,13 +140,15 @@ function stripTags(html: string): string {
 }
 
 function extractJsonLd(html: string): string {
+  // Les blocs décrivant l'annonce (RealEstateListing, Offer, House…) passent en
+  // premier : sur SAFTI, la description complète est dans le 3e bloc.
   const blocks: string[] = []
   const re = /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi
   let m
-  while ((m = re.exec(html)) && blocks.length < 2) {
-    blocks.push(m[1].trim().slice(0, 4000))
-  }
-  return blocks.join('\n---\n')
+  while ((m = re.exec(html))) blocks.push(m[1].trim())
+  const useful = /RealEstateListing|Offer|Product|House|Apartment|Residence|SingleFamilyResidence|Accommodation|floorSize|numberOfRooms/i
+  const sorted = [...blocks.filter(b => useful.test(b)), ...blocks.filter(b => !useful.test(b) && !/BreadcrumbList|RealEstateAgent|Organization|WebSite/i.test(b))]
+  return sorted.slice(0, 4).map(b => b.slice(0, 9000)).join('\n---\n')
 }
 
 // Beaucoup de portails modernes (Next.js, Nuxt...) embarquent les données complètes
@@ -246,15 +250,7 @@ function extractMediaLinks(html: string) {
   return { matterport_url: matterport, video_url: yt ? `https://www.youtube.com/watch?v=${yt[1]}` : null }
 }
 
-/** Clé de dédoublonnage : même image servie en plusieurs tailles. */
-function imageKey(u: string) {
-  try {
-    const url = new URL(u)
-    return (url.hostname + url.pathname).replace(/[-_.](?:\d{2,4}x\d{2,4}|xs|sm|md|lg|xl|thumb|small|medium|large)(?=\.)/gi, '').toLowerCase()
-  } catch { return u }
-}
-
-const MAX_PHOTOS = 30
+const MAX_PHOTOS = 40
 const MIN_PHOTO_BYTES = 25_000 // en dessous : logos, icônes, vignettes
 
 async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
@@ -285,8 +281,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Lien invalide' }, { status: 400 })
     }
 
-    const page = await safeFetch(parsed.href, { maxBytes: 4_000_000, timeoutMs: 15000, accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' })
-    const html = page.buffer.toString('utf-8')
+    // 1. Page ouverte dans un vrai navigateur (scripts exécutés) ;
+    // 2. à défaut, simple téléchargement de la page.
+    await assertPublicHost(parsed.hostname)
+    let html: string
+    let finalUrl = parsed.href
+    let renderedImages: string[] = []
+    try {
+      const rendered = await renderPage(parsed.href, { userAgent: USER_AGENT })
+      html = rendered.html
+      finalUrl = rendered.finalUrl
+      renderedImages = rendered.images
+    } catch (e) {
+      if (e instanceof Error && e.message.startsWith('Ce site bloque')) return NextResponse.json({ error: e.message }, { status: 422 })
+      console.error('Import listing: rendu navigateur impossible, repli sur le téléchargement simple', e)
+      const page = await safeFetch(parsed.href, { maxBytes: 4_000_000, timeoutMs: 15000, accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' })
+      html = page.buffer.toString('utf-8')
+      finalUrl = page.finalUrl
+    }
+    const page = { finalUrl }
 
     const title = extractMeta(html, 'og:title') || (html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '')
     const description = extractMeta(html, 'og:description') || extractMeta(html, 'description') || ''
@@ -354,10 +367,7 @@ Utilise null pour toute information absente ou incertaine.`
     const place = matchPlace(ex.district, ex.concelho, ex.freguesia)
 
     // Photos : téléchargées côté serveur puis stockées chez nous (l'annonce d'origine peut disparaître)
-    const seen = new Set<string>()
-    const candidates = [...extractImages(html, page.finalUrl), ...extractImagesFromText(embeddedState + '\n' + jsonLd, page.finalUrl)]
-      .filter(u => { const k = imageKey(u); if (seen.has(k)) return false; seen.add(k); return true })
-      .slice(0, 60)
+    const candidates = selectListingImages([...renderedImages, ...extractImages(html, page.finalUrl), ...extractImagesFromText(embeddedState + '\n' + jsonLd, page.finalUrl)])
     const stamp = Date.now()
     const downloaded = await mapLimit(candidates, 6, async (imgUrl, i) => {
       try {
