@@ -4,8 +4,22 @@ import { useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Property } from '@/lib/types'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
+import { importListing, listingToPrefill, missingAfterImport, type ImportedListing, type PropertyPrefill } from '@/lib/import-listing'
 
-export type PropertyPrefill = Partial<Record<'price' | 'location' | 'district' | 'concelho' | 'freguesia' | 'area_bruta_privativa' | 'type', string>>
+export type { PropertyPrefill }
+
+/** Message affiché après un import, pour guider la vérification. */
+function importSummary(l: ImportedListing) {
+  const missing = missingAfterImport(l)
+  return {
+    source: l.source,
+    photos: l.images.length,
+    notes: [
+      ...(missing.length ? [`Non trouvé dans l'annonce : ${missing.join(', ')} — à compléter à la main.`] : []),
+      ...l.remarques,
+    ],
+  }
+}
 
 type Props = {
   agentId: string
@@ -16,10 +30,13 @@ type Props = {
   inline?: boolean
   /** Valeurs proposées pour un nouveau bien (issues du CMI). */
   prefill?: PropertyPrefill
+  /** Annonce déjà importée (depuis le dossier) : ses valeurs priment sur `prefill`. */
+  imported?: ImportedListing | null
 }
 
-export default function PropertyForm({ agentId, property, onSaved, onClose, inline = false, prefill = {} }: Props) {
-  const [uploadedImages, setUploadedImages] = useState<string[]>(property?.images || [])
+export default function PropertyForm({ agentId, property, onSaved, onClose, inline = false, prefill: basePrefill = {}, imported = null }: Props) {
+  const prefill: PropertyPrefill = { ...basePrefill, ...(imported ? listingToPrefill(imported) : {}) }
+  const [uploadedImages, setUploadedImages] = useState<string[]>(property?.images || prefill.images || [])
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [dragSortIdx, setDragSortIdx] = useState<number | null>(null)
@@ -33,11 +50,11 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
   const [importUrl, setImportUrl] = useState('')
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
-  const [importNote, setImportNote] = useState('')
+  const [importInfo, setImportInfo] = useState<ReturnType<typeof importSummary> | null>(imported && !property ? importSummary(imported) : null)
 
   const [form, setForm] = useState({
-    title: property?.title || '',
-    description: property?.description || '',
+    title: property?.title || prefill.title || '',
+    description: property?.description || prefill.description || '',
     price: property?.price?.toString() || prefill.price || '',
     type: property?.type || (prefill.type as Property['type']) || 'villa',
     status: property?.status || 'active',
@@ -46,15 +63,15 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     concelho: property?.concelho || prefill.concelho || '',
     freguesia: property?.freguesia || prefill.freguesia || '',
     area_bruta_privativa: property?.area_bruta_privativa?.toString() || prefill.area_bruta_privativa || '',
-    area_bruta_dependente: property?.area_bruta_dependente?.toString() || '',
-    area_utile: property?.area_utile?.toString() || '',
-    plot: property?.plot?.toString() || '',
-    bedrooms: property?.bedrooms?.toString() || '',
-    bathrooms: property?.bathrooms?.toString() || '',
+    area_bruta_dependente: property?.area_bruta_dependente?.toString() || prefill.area_bruta_dependente || '',
+    area_utile: property?.area_utile?.toString() || prefill.area_utile || '',
+    plot: property?.plot?.toString() || prefill.plot || '',
+    bedrooms: property?.bedrooms?.toString() || prefill.bedrooms || '',
+    bathrooms: property?.bathrooms?.toString() || prefill.bathrooms || '',
     images: property?.images?.join('\n') || '',
-    matterport_url: property?.matterport_url || '',
-    video_url: property?.video_url || '',
-    ref: property?.ref || '',
+    matterport_url: property?.matterport_url || prefill.matterport_url || '',
+    video_url: property?.video_url || prefill.video_url || '',
+    ref: property?.ref || prefill.ref || '',
   })
   const [isOffmarket, setIsOffmarket] = useState(property?.is_offmarket ?? false)
 
@@ -112,43 +129,24 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
   }
 
   async function handleImport() {
-    if (!importUrl) return
+    if (!importUrl.trim()) return
     setImporting(true)
     setImportError('')
-    setImportNote('')
+    setImportInfo(null)
     try {
-      const res = await fetch('/api/import-listing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: importUrl, agentId }),
+      const listing = await importListing(importUrl.trim())
+      const pf = listingToPrefill(listing)
+      setForm(prev => {
+        const next = { ...prev }
+        for (const [k, v] of Object.entries(pf)) {
+          if (k !== 'images' && typeof v === 'string' && v && k in next) (next as Record<string, string>)[k] = v
+        }
+        return next
       })
-      const data = await res.json()
-      if (data.error) { setImportError(data.error); return }
-      setForm(prev => ({
-        ...prev,
-        title: data.title || prev.title,
-        description: data.description || prev.description,
-        price: data.price != null ? String(data.price) : prev.price,
-        type: data.type || prev.type,
-        location: data.location || prev.location,
-        district: data.district || prev.district,
-        bedrooms: data.bedrooms != null ? String(data.bedrooms) : prev.bedrooms,
-        bathrooms: data.bathrooms != null ? String(data.bathrooms) : prev.bathrooms,
-        area_bruta_privativa: data.area != null ? String(data.area) : prev.area_bruta_privativa,
-        plot: data.plot != null ? String(data.plot) : prev.plot,
-        ref: data.ref || prev.ref,
-      }))
-      if (data.images?.length) setUploadedImages(prev => [...prev, ...data.images])
-      const missing = [
-        data.price == null && 'prix',
-        data.bedrooms == null && 'chambres',
-        data.area == null && 'surface',
-      ].filter(Boolean)
-      if (missing.length) {
-        setImportNote(`Certaines infos n'ont pas pu être détectées automatiquement (${missing.join(', ')}) — ce portail les charge probablement après coup. Complétez-les à la main ci-dessous.`)
-      }
+      if (listing.images.length) setUploadedImages(prev => [...prev, ...listing.images.filter(u => !prev.includes(u))])
+      setImportInfo(importSummary(listing))
     } catch (e) {
-      setImportError('Erreur : ' + (e instanceof Error ? e.message : 'inconnue'))
+      setImportError(e instanceof Error ? e.message : 'Erreur inconnue')
     } finally {
       setImporting(false)
     }
@@ -262,12 +260,23 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
                   disabled={importing || !importUrl}
                   className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white font-semibold px-5 py-3 rounded-xl transition-colors text-sm whitespace-nowrap"
                 >
-                  {importing ? '⏳ Import…' : '✨ Importer'}
+                  {importing ? '⏳ Lecture… (jusqu\'à 1 min)' : '✨ Importer'}
                 </button>
               </div>
-              <p className="text-xs text-purple-500 mt-2">Les champs et photos ci-dessous seront pré-remplis — vérifiez avant d&apos;enregistrer.</p>
+              {!importInfo && <p className="text-xs text-purple-500 mt-2">L&apos;IA lit l&apos;annonce, remplit les champs ci-dessous et récupère les photos. Rien n&apos;est enregistré avant que vous cliquiez sur « Ajouter le bien ».</p>}
               {importError && <p className="text-red-500 text-xs mt-2">{importError}</p>}
-              {importNote && <p className="text-amber-600 text-xs mt-2">⚠️ {importNote}</p>}
+            </div>
+          )}
+          {!property && importInfo && (
+            <div className="bg-green-50 border border-green-100 rounded-xl p-4 text-sm text-green-800">
+              <p className="font-semibold">✅ Annonce importée : champs pré-remplis{importInfo.photos ? ` et ${importInfo.photos} photo${importInfo.photos > 1 ? 's' : ''} récupérée${importInfo.photos > 1 ? 's' : ''}` : ''}.</p>
+              <p className="text-xs mt-1">Vérifiez chaque champ, retirez les photos inutiles (plans, logos…) et remettez-les dans l&apos;ordre, puis enregistrez.</p>
+              {importInfo.notes.length > 0 && (
+                <ul className="mt-2 text-xs text-amber-700 list-disc pl-5 space-y-0.5">
+                  {importInfo.notes.map((n, i) => <li key={i}>{n}</li>)}
+                </ul>
+              )}
+              <a href={importInfo.source} target="_blank" rel="noopener noreferrer" className="text-xs text-green-700 underline mt-2 inline-block">Ouvrir l&apos;annonce d&apos;origine</a>
             </div>
           )}
 
