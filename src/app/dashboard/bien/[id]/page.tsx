@@ -20,6 +20,7 @@ import { mergeExtraction, type Extraction, type MergeReport } from '@/lib/cmi-ex
 import CmiForm from '../CmiForm'
 import DocumentsPanel, { type DossierDoc } from '../DocumentsPanel'
 import PropertyForm, { type PropertyPrefill } from '../../PropertyForm'
+import { importListing, type ImportedListing } from '@/lib/import-listing'
 
 type Tab = 'documents' | 'mandat' | 'annonce'
 
@@ -95,6 +96,11 @@ export default function DossierPage() {
   const [uploading, setUploading] = useState(false)
   const [analysing, setAnalysing] = useState(false)
   const [docError, setDocError] = useState('')
+
+  const [importUrl, setImportUrl] = useState('')
+  const [importing, setImporting] = useState(false)
+  const [importError, setImportError] = useState('')
+  const [imported, setImported] = useState<ImportedListing | null>(null)
 
   const [defaults, setDefaults] = useState<CmiDefaults | null>(null)
   const [saving, setSaving] = useState(false)
@@ -244,6 +250,30 @@ export default function DossierPage() {
     setDefaults(next)
   }
 
+  /** Importe une annonce : pré-remplit l'annonce et les champs vides du mandat. */
+  async function runImport() {
+    if (!importUrl.trim()) return
+    setImporting(true)
+    setImportError('')
+    try {
+      const l = await importListing(importUrl.trim())
+      setImported(l)
+      up(x => {
+        const im = x.imovel
+        if (!x.preco && l.price) x.preco = String(l.price)
+        if (!im.area && l.area_bruta_privativa) im.area = String(l.area_bruta_privativa)
+        if (!im.concelho && l.concelho) im.concelho = l.concelho
+        if (!im.freguesia && l.freguesia) im.freguesia = l.freguesia
+        if (!im.destino) im.destino = l.type === 'apartment' ? 'fracao' : l.type === 'villa' ? 'predio' : l.type === 'commercial' ? 'comercial' : ''
+      })
+      setTab('annonce')
+    } catch (e) {
+      setImportError(e instanceof Error ? e.message : 'Erreur inconnue')
+    } finally {
+      setImporting(false)
+    }
+  }
+
   async function seeContract() {
     const mid = await save()
     if (mid) router.push(`/dashboard/bien/${mid}/contrat`)
@@ -291,6 +321,32 @@ export default function DossierPage() {
         </div>
       </div>
 
+      {!property && (
+        <div className="max-w-4xl mx-auto px-6 pt-5">
+          {imported ? (
+            <div className="bg-green-50 border border-green-100 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-sm text-green-800">
+              <span>✅ Annonce importée{imported.title ? ` : « ${imported.title} »` : ''} — à vérifier dans l&apos;onglet Annonce.</span>
+              <button type="button" onClick={() => { setImported(null); setImportUrl('') }} className="text-xs underline whitespace-nowrap">Importer une autre annonce</button>
+            </div>
+          ) : (
+            <div className="bg-purple-50 border border-purple-100 rounded-2xl p-5">
+              <p className="font-semibold text-gray-900 text-sm">🔗 Importer depuis une annonce</p>
+              <p className="text-xs text-gray-500 mt-0.5">Collez le lien d&apos;une annonce (idealista, Imovirtual, Casa Sapo, SAFTI…) : l&apos;IA remplit la fiche du bien et récupère les photos. Vous vérifiez avant d&apos;enregistrer.</p>
+              <div className="flex gap-2 mt-3">
+                <input className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:border-purple-400"
+                  value={importUrl} onChange={e => setImportUrl(e.target.value)} placeholder="https://www.idealista.pt/imovel/…"
+                  onKeyDown={e => { if (e.key === 'Enter') runImport() }} />
+                <button type="button" onClick={runImport} disabled={importing || !importUrl.trim()}
+                  className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors whitespace-nowrap">
+                  {importing ? '⏳ Lecture… (jusqu\'à 1 min)' : '✨ Importer'}
+                </button>
+              </div>
+              {importError && <p className="text-sm text-red-500 mt-2">{importError}</p>}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="max-w-4xl mx-auto px-6 py-6">
         {tab === 'documents' && (
           <DocumentsPanel
@@ -306,12 +362,13 @@ export default function DossierPage() {
         )}
         {tab === 'annonce' && userId && (
           <>
-            {!property && <p className="text-xs text-gray-400 mb-3">Prix, lieu, surface et type sont repris du mandat. Complétez puis enregistrez pour publier le bien.</p>}
+            {!property && <p className="text-xs text-gray-400 mb-3">{imported ? 'Champs repris de l\'annonce importée' : 'Prix, lieu, surface et type sont repris du mandat'}. Vérifiez, puis cliquez sur « Ajouter le bien » avant de changer d&apos;onglet.</p>}
             <PropertyForm
-              key={property?.id || 'new'}
+              key={property?.id || (imported ? `imp-${imported.source}-${imported.images.length}` : 'new')}
               agentId={userId}
               property={property}
               prefill={prefillFromCmi(d)}
+              imported={property ? null : imported}
               onSaved={handlePropertySaved}
               onClose={() => setTab('mandat')}
               inline

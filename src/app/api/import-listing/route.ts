@@ -3,9 +3,10 @@ import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import dns from 'node:dns/promises'
 import { isIP } from 'node:net'
-import { getDistricts } from '@/lib/portugal'
+import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 120
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
 
@@ -216,18 +217,75 @@ function extractImagesFromText(text: string, baseUrl: string): string[] {
   return [...urls]
 }
 
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
+
+/** Retrouve district / concelho / freguesia valides à partir de ce que l'IA a lu. */
+function matchPlace(districtIn: unknown, concelhoIn: unknown, freguesiaIn: unknown) {
+  const districts = getDistricts()
+  const want = (v: unknown) => (typeof v === 'string' ? norm(v) : '')
+  let district = districts.find(d => norm(d) === want(districtIn)) || null
+  let concelho: string | null = null
+  const c = want(concelhoIn)
+  if (c) {
+    for (const d of district ? [district] : districts) {
+      const found = getConcelhos(d).find(x => norm(x) === c)
+      if (found) { district = d; concelho = found; break }
+    }
+  }
+  let freguesia: string | null = null
+  const f = want(freguesiaIn)
+  if (f && district && concelho) {
+    freguesia = getFreguesias(district, concelho).find(x => norm(x) === f || norm(x).includes(f) || f.includes(norm(x))) || null
+  }
+  return { district, concelho, freguesia }
+}
+
+function extractMediaLinks(html: string) {
+  const matterport = html.match(/https?:\/\/my\.matterport\.com\/show\/?\?m=[A-Za-z0-9]+/i)?.[0] || null
+  const yt = html.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)
+  return { matterport_url: matterport, video_url: yt ? `https://www.youtube.com/watch?v=${yt[1]}` : null }
+}
+
+/** Clé de dédoublonnage : même image servie en plusieurs tailles. */
+function imageKey(u: string) {
+  try {
+    const url = new URL(u)
+    return (url.hostname + url.pathname).replace(/[-_.](?:\d{2,4}x\d{2,4}|xs|sm|md|lg|xl|thumb|small|medium|large)(?=\.)/gi, '').toLowerCase()
+  } catch { return u }
+}
+
+const MAX_PHOTOS = 30
+const MIN_PHOTO_BYTES = 25_000 // en dessous : logos, icônes, vignettes
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T, i: number) => Promise<R>): Promise<R[]> {
+  const out: R[] = new Array(items.length)
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) { const i = next++; out[i] = await fn(items[i], i) }
+  }))
+  return out
+}
+
 export async function POST(req: Request) {
   try {
-    const { url, agentId } = await req.json()
-    if (!url || !agentId) return NextResponse.json({ error: 'URL et agentId requis' }, { status: 400 })
+    // L'agent est identifié par son jeton de connexion (et non par un identifiant envoyé par la page)
+    const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+    if (!token) return NextResponse.json({ error: 'Non connecté' }, { status: 401 })
+    const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+    const { data: { user } } = await supabase.auth.getUser(token)
+    if (!user) return NextResponse.json({ error: 'Non connecté' }, { status: 401 })
+    const agentId = user.id
+
+    const { url } = await req.json()
+    if (!url) return NextResponse.json({ error: 'Lien manquant' }, { status: 400 })
 
     let parsed: URL
-    try { parsed = new URL(url) } catch { return NextResponse.json({ error: 'URL invalide' }, { status: 400 }) }
+    try { parsed = new URL(String(url).trim()) } catch { return NextResponse.json({ error: 'Lien invalide' }, { status: 400 }) }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return NextResponse.json({ error: 'URL invalide' }, { status: 400 })
+      return NextResponse.json({ error: 'Lien invalide' }, { status: 400 })
     }
 
-    const page = await safeFetch(url, { maxBytes: 4_000_000, timeoutMs: 15000, accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' })
+    const page = await safeFetch(parsed.href, { maxBytes: 4_000_000, timeoutMs: 15000, accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8' })
     const html = page.buffer.toString('utf-8')
 
     const title = extractMeta(html, 'og:title') || (html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] || '')
@@ -235,15 +293,10 @@ export async function POST(req: Request) {
     const jsonLd = extractJsonLd(html)
     const embeddedState = extractEmbeddedState(html)
     const fullText = stripTags(html)
-    const bodyText = fullText.slice(0, 15000)
-    const imageCandidates = [
-      ...extractImages(html, page.finalUrl),
-      ...extractImagesFromText(embeddedState, page.finalUrl),
-    ]
-    const districts = getDistricts()
+    const bodyText = fullText.slice(0, 20000)
+    const media = extractMediaLinks(html)
 
-    // Signaux détectés par motifs sur le texte COMPLET (pas tronqué) — bien plus
-    // fiable que de compter sur l'IA pour repérer un nombre isolé dans un pavé de texte.
+    // Signaux détectés par motifs sur le texte complet, donnés à l'IA comme indices
     const priceHints = extractPriceCandidates(fullText)
     const bedroomsHint = extractTypologyBedrooms(fullText) ?? extractLabeledNumber(fullText, ['Quartos', 'Chambres', 'Bedrooms'])
     const bathroomsHint = extractLabeledNumber(fullText, ['Casas? de [Bb]anho', 'Salles? de bain', 'Bathrooms'])
@@ -251,112 +304,100 @@ export async function POST(req: Request) {
     const plotHint = extractLabeledNumber(fullText, ['Área do terreno', 'Área de terreno', 'Surface terrain', 'Plot area'])
     const refHint = extractRefHint(fullText)
 
-    const prompt = `Tu es un assistant qui extrait les informations d'une annonce immobilière à partir du contenu brut d'une page web (portail immobilier). Réponds UNIQUEMENT en JSON valide, sans markdown, sans commentaire.
+    const prompt = `Tu aides un agent immobilier au Portugal à créer la fiche d'un bien à partir d'une annonce publiée sur un portail. Voici le contenu brut de la page.
 
-Districts valides (Portugal) — utilise EXACTEMENT une de ces valeurs si tu peux la déterminer, sinon null :
-${districts.join(', ')}
+Indices détectés automatiquement (à vérifier avec le contexte, ce sont des candidats) :
+- Prix possibles (€) : ${priceHints.length ? priceHints.join(', ') : '(aucun)'}
+- Chambres : ${bedroomsHint ?? '(aucune)'} · Salles de bain : ${bathroomsHint ?? '(aucune)'}
+- Surface (m²) : ${areaHint ?? '(aucune)'} · Terrain (m²) : ${plotHint ?? '(aucun)'}
+- Référence : ${refHint ?? '(aucune)'}
 
-Types valides : villa, apartment, land, commercial, other
-
-SIGNAUX DÉTECTÉS AUTOMATIQUEMENT SUR LA PAGE (indices fiables, à privilégier s'ils sont cohérents avec le reste — mais vérifie-les avec le contexte, ce sont des candidats, pas une vérité absolue) :
-- Prix possibles (en euros) : ${priceHints.length ? priceHints.join(', ') : '(aucun détecté)'}
-- Chambres détectées : ${bedroomsHint ?? '(aucune)'}
-- Salles de bain détectées : ${bathroomsHint ?? '(aucune)'}
-- Surface habitable détectée (m²) : ${areaHint ?? '(aucune)'}
-- Surface terrain détectée (m²) : ${plotHint ?? '(aucune)'}
-- Référence détectée : ${refHint ?? '(aucune)'}
-
-Contenu de la page :
-TITRE META: ${title}
-DESCRIPTION META: ${description}
-DONNÉES STRUCTURÉES (JSON-LD, peut être vide) :
+TITRE META : ${title}
+DESCRIPTION META : ${description}
+DONNÉES STRUCTURÉES (JSON-LD) :
 ${jsonLd || '(aucune)'}
-DONNÉES JSON EMBARQUÉES DANS LA PAGE (state de l'application, peut être vide) :
+DONNÉES JSON DE LA PAGE :
 ${embeddedState || '(aucune)'}
 TEXTE DE LA PAGE :
 ${bodyText}
 
-Retourne ce JSON exact (utilise null si une info est vraiment absente ou incertaine — ne mets JAMAIS 0 par défaut pour le prix ; si un seul prix est détecté dans les signaux automatiques et qu'il est cohérent avec le contexte, utilise-le) :
-{"title":"","description":"","price":null,"type":"other","location":"","district":null,"bedrooms":null,"bathrooms":null,"area":null,"plot":null,"ref":null}
+Réponds uniquement avec un objet JSON (sans texte autour) de cette forme :
+{"title":"","description":"","price":null,"type":"other","location":"","district":null,"concelho":null,"freguesia":null,"bedrooms":null,"bathrooms":null,"area_bruta_privativa":null,"area_bruta_dependente":null,"area_utile":null,"plot":null,"ref":null,"remarques":[]}
 
-- "title": titre court et propre de l'annonce
-- "description": 2 à 4 phrases en français, factuelles, résumant le bien (ne pas inventer de détails absents du texte)
-- "price": nombre uniquement, en euros, sans symbole ni séparateur (ex: 450000)
-- "location": la localisation telle qu'affichée sur l'annonce (ville/région)
-- "area": surface habitable / brute du bien en m², nombre uniquement (pas le terrain)
-- "plot": surface du terrain en m², nombre uniquement, si applicable (maison avec terrain)
-- "ref": référence de l'annonce si visible sur le portail (utilise le signal détecté ci-dessus en priorité)`
+- title : titre court et vendeur en français (ex. « Villa T4 avec piscine à Carvoeiro »).
+- description : la description de l'annonce, complète et fidèle, traduite en français si besoin, en paragraphes ; n'invente rien.
+- price : nombre en euros, sans symbole (ex. 450000) ; null si le prix n'est pas affiché (« sob consulta »).
+- type : villa (maison, moradia), apartment (apartamento), land (terreno), commercial (loja, escritório, armazém) ou other.
+- location : la localité telle qu'affichée (ex. « Carvoeiro, Lagoa »).
+- district / concelho / freguesia : noms portugais officiels si déterminables (ex. district « Faro », concelho « Lagoa »), sinon null.
+- area_bruta_privativa, area_bruta_dependente, area_utile, plot : surfaces en m², nombres uniquement (plot = terrain).
+- bedrooms, bathrooms : nombres entiers.
+- ref : référence de l'annonce sur le portail.
+- remarques : courtes remarques en français pour l'agent (information ambiguë, prix non affiché, données contradictoires…).
+Utilise null pour toute information absente ou incertaine.`
 
     const message = await anthropic.messages.create({
-      model: 'claude-haiku-4-5-20251001',
-      max_tokens: 1000,
-      system: 'You are a JSON API. Output only valid JSON, no markdown.',
+      model: 'claude-opus-5-5',
+      max_tokens: 8000,
+      output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
     })
-
-    const content = message.content[0]
-    if (content.type !== 'text') throw new Error('Réponse invalide')
-    const raw = content.text.trim().replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim()
-
+    if (message.stop_reason === 'refusal') return NextResponse.json({ error: 'Lecture de l\'annonce refusée.' }, { status: 422 })
+    const text = message.content.flatMap(b => (b.type === 'text' ? [b.text] : [])).join('')
+    const match = text.match(/\{[\s\S]*\}/)
+    if (!match) throw new Error('Réponse illisible, réessayez')
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let extracted: any
-    try { extracted = JSON.parse(raw) }
-    catch {
-      const match = raw.match(/\{[\s\S]*\}/)
-      if (!match) throw new Error('Extraction impossible')
-      extracted = JSON.parse(match[0])
-    }
+    const ex: any = JSON.parse(match[0])
 
-    const type = PROPERTY_TYPES.includes(extracted.type) ? extracted.type : 'other'
-    const district = districts.includes(extracted.district) ? extracted.district : null
-    const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+    const num = (v: unknown) => { const n = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v; return typeof n === 'number' && Number.isFinite(n) && n > 0 ? n : null }
+    const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
+    const place = matchPlace(ex.district, ex.concelho, ex.freguesia)
 
-    // Le modèle ne reprend pas toujours fidèlement les indices qu'on lui donne dans le
-    // prompt (notamment le prix, qui revient parfois à 0/null même quand détecté) — on
-    // fait donc confiance à la détection par motifs quand elle est fiable, plutôt que de
-    // dépendre entièrement de la réponse du modèle pour ces champs.
-    const aiPrice = num(extracted.price)
-    const price = aiPrice && aiPrice > 0 ? aiPrice : (priceHints[0] ?? null)
-    const bedrooms = num(extracted.bedrooms) ?? bedroomsHint
-    const bathrooms = num(extracted.bathrooms) ?? bathroomsHint
-    const area = num(extracted.area) ?? areaHint
-    const plot = num(extracted.plot) ?? plotHint
-    const ref = extracted.ref || refHint || null
-
-    // Photos re-téléchargées côté serveur puis stockées sur notre bucket (pas de dépendance au portail d'origine)
-    const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
-    const images: string[] = []
-    for (const imgUrl of imageCandidates) {
-      if (images.length >= 12) break
+    // Photos : téléchargées côté serveur puis stockées chez nous (l'annonce d'origine peut disparaître)
+    const seen = new Set<string>()
+    const candidates = [...extractImages(html, page.finalUrl), ...extractImagesFromText(embeddedState + '\n' + jsonLd, page.finalUrl)]
+      .filter(u => { const k = imageKey(u); if (seen.has(k)) return false; seen.add(k); return true })
+      .slice(0, 60)
+    const stamp = Date.now()
+    const downloaded = await mapLimit(candidates, 6, async (imgUrl, i) => {
       try {
-        const img = await safeFetch(imgUrl, { maxBytes: 8_000_000, timeoutMs: 8000, accept: 'image/avif,image/webp,image/*,*/*;q=0.8' })
-        if (!img.contentType.startsWith('image/')) continue
+        const img = await safeFetch(imgUrl, { maxBytes: 8_000_000, timeoutMs: 8000, accept: 'image/avif,image/webp,image/jpeg,image/*;q=0.8' })
+        if (!img.contentType.startsWith('image/') || /svg|gif/i.test(img.contentType)) return null
+        if (img.buffer.length < MIN_PHOTO_BYTES) return null
         const ext = (img.contentType.split('/')[1]?.split(';')[0] || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 4) || 'jpg'
-        const path = `${agentId}/import-${Date.now()}-${images.length}.${ext}`
+        const path = `${agentId}/import-${stamp}-${String(i).padStart(2, '0')}.${ext}`
         const { error } = await supabase.storage.from('property-images').upload(path, img.buffer, { contentType: img.contentType })
-        if (error) continue
-        const { data } = supabase.storage.from('property-images').getPublicUrl(path)
-        images.push(data.publicUrl)
-      } catch {
-        continue
-      }
-    }
+        if (error) return null
+        return supabase.storage.from('property-images').getPublicUrl(path).data.publicUrl
+      } catch { return null }
+    })
+    const images = downloaded.filter((u): u is string => !!u).slice(0, MAX_PHOTOS)
 
+    const aiPrice = num(ex.price)
     return NextResponse.json({
-      title: extracted.title || '',
-      description: extracted.description || '',
-      price,
-      type,
-      location: extracted.location || '',
-      district,
-      bedrooms,
-      bathrooms,
-      area,
-      plot,
-      ref,
+      title: str(ex.title) || '',
+      description: str(ex.description) || '',
+      price: aiPrice ?? (priceHints.length === 1 ? priceHints[0] : null),
+      type: PROPERTY_TYPES.includes(ex.type) ? ex.type : 'other',
+      location: str(ex.location) || [place.concelho, place.district].filter(Boolean).join(', '),
+      ...place,
+      bedrooms: num(ex.bedrooms) ?? bedroomsHint,
+      bathrooms: num(ex.bathrooms) ?? bathroomsHint,
+      area_bruta_privativa: num(ex.area_bruta_privativa) ?? areaHint,
+      area_bruta_dependente: num(ex.area_bruta_dependente),
+      area_utile: num(ex.area_utile),
+      plot: num(ex.plot) ?? plotHint,
+      ref: str(ex.ref) || refHint,
+      ...media,
       images,
+      remarques: Array.isArray(ex.remarques) ? ex.remarques.filter((r: unknown) => typeof r === 'string' && r.trim()).slice(0, 6) : [],
+      source: page.finalUrl,
     })
   } catch (err) {
+    if (err instanceof Anthropic.APIError) {
+      console.error('Import listing API error:', err.status, err.message)
+      return NextResponse.json({ error: `Service de lecture indisponible (${err.status}), réessayez.` }, { status: 502 })
+    }
     console.error('Import listing error:', err)
     const message = err instanceof Error ? err.message : 'Erreur inconnue'
     return NextResponse.json({ error: message }, { status: 500 })
