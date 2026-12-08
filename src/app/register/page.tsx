@@ -4,12 +4,14 @@ import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import ConfirmEmailNotice from '@/components/ConfirmEmailNotice'
 
 export default function RegisterPage() {
   const router = useRouter()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', beta: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false)
 
   function set(field: string, value: string) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -39,11 +41,22 @@ export default function RegisterPage() {
       password: form.password,
       options: {
         data: { name: form.name },
+        // Le lien de l'e-mail de confirmation ramène à la page de connexion
+        emailRedirectTo: `${window.location.origin}/login?confirmed=1`,
       },
     })
 
     if (signUpError) {
       setError(signUpError.message)
+      setLoading(false)
+      return
+    }
+
+    // Adresse e-mail à confirmer : pas encore de session, la connexion sera
+    // refusée tant que l'agent n'a pas cliqué sur le lien reçu.
+    // (Le nom est gardé dans le compte et recopié dans le profil à la 1re connexion.)
+    if (!data.session) {
+      setAwaitingConfirmation(true)
       setLoading(false)
       return
     }
@@ -72,6 +85,10 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      {awaitingConfirmation && (
+        <ConfirmEmailNotice email={form.email} variant="signup"
+          onClose={() => router.push(`/login?email=${encodeURIComponent(form.email)}`)} />
+      )}
       <div className="w-full max-w-md">
 
         {/* Logo */}
