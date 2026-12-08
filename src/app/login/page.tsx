@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useState } from 'react'
+import { Suspense, useState, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ConfirmEmailNotice from '@/components/ConfirmEmailNotice'
@@ -13,7 +13,10 @@ function LoginForm() {
   const router = useRouter()
   // Retour depuis l'e-mail de confirmation (?confirmed=1) ou depuis l'inscription (?email=…)
   const params = useSearchParams()
-  const justConfirmed = !!params.get('confirmed')
+  // Supabase signale un lien expiré / déjà utilisé dans le fragment (#error=…)
+  const hash = useSyncExternalStore(() => () => {}, () => window.location.hash, () => '')
+  const linkError = /error=/.test(hash)
+  const justConfirmed = !!params.get('confirmed') && !linkError
   const [email, setEmail] = useState(params.get('email') || '')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -60,6 +63,11 @@ function LoginForm() {
           </p>
         </div>
 
+        {linkError && (
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 mb-4">
+            ⚠️ Ce lien de confirmation a expiré ou a déjà été utilisé. Si vous avez déjà confirmé votre adresse, connectez-vous simplement ; sinon, essayez de vous connecter et demandez un nouvel e-mail dans la fenêtre qui s&apos;ouvre.
+          </p>
+        )}
         {justConfirmed && (
           <p className="text-sm text-green-700 bg-green-50 border border-green-100 rounded-xl px-4 py-3 mb-4">
             ✅ Adresse e-mail confirmée. Vous pouvez maintenant vous connecter.
