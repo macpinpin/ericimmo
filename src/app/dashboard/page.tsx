@@ -468,9 +468,29 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login'); return }
     setUser({ id: user.id, email: user.email! })
-    supabase.from('agents').select('slug,phone,bio,photo_url').eq('id', user.id).single().then(({ data }) => {
+    supabase.from('agents').select('name,slug,phone,bio,photo_url').eq('id', user.id).single().then(async ({ data }) => {
       if (data?.slug) setAgentSlug(data.slug)
       if (!data?.phone && !data?.bio && !data?.photo_url) setProfileComplete(false)
+
+      // 1re connexion après validation de l'email : le profil n'a pas pu être rempli à
+      // l'inscription (pas encore de session). On le complète avec le nom saisi.
+      const metaName = (user.user_metadata?.name as string | undefined)?.trim()
+      if (!data?.name && metaName) {
+        const baseSlug = metaName
+          .toLowerCase()
+          .normalize('NFD').replace(/[̀-ͯ]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+        const patch: Record<string, string> = { name: metaName }
+        if (!data?.slug && baseSlug) patch.slug = baseSlug
+        let { error } = await supabase.from('agents').update(patch).eq('id', user.id)
+        if (error && patch.slug) {
+          // slug déjà pris : on ajoute un suffixe
+          patch.slug = `${baseSlug}-${user.id.slice(0, 4)}`
+          ;({ error } = await supabase.from('agents').update(patch).eq('id', user.id))
+        }
+        if (!error && patch.slug) setAgentSlug(patch.slug)
+      }
     })
     await Promise.all([loadProperties(user.id), loadBuyers(user.id), loadMatches(user.id), loadColleagues(user.id), loadMandates(user.id)])
     setLoading(false)

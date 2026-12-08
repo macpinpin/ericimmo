@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import EmailConfirmModal from '@/components/EmailConfirmModal'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [sent, setSent] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -28,26 +30,27 @@ export default function LoginPage() {
       setSent(true)
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) setError('Email ou mot de passe incorrect')
+      if (error) {
+        if (error.code === 'email_not_confirmed' || /email not confirmed/i.test(error.message)) {
+          setShowConfirm(true)
+        } else {
+          setError('Email ou mot de passe incorrect')
+        }
+      }
       else router.push('/dashboard')
     }
     setLoading(false)
   }
 
-  if (sent) {
-    return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-md w-full text-center">
-          <div className="text-4xl mb-4">✉️</div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Vérifiez votre email</h2>
-          <p className="text-gray-500">Un lien de confirmation a été envoyé à <strong>{email}</strong></p>
-        </div>
-      </main>
-    )
-  }
-
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
+      {(sent || showConfirm) && (
+        <EmailConfirmModal
+          email={email}
+          context={sent ? 'signup' : 'login'}
+          onClose={() => { setSent(false); setShowConfirm(false); setMode('login'); setPassword('') }}
+        />
+      )}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-md w-full">
         <div className="text-center mb-8">
           <div className="text-4xl mb-3">🏠</div>

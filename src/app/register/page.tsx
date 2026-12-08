@@ -4,12 +4,14 @@ import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
+import EmailConfirmModal from '@/components/EmailConfirmModal'
 
 export default function RegisterPage() {
   const router = useRouter()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '', beta: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null)
 
   function set(field: string, value: string) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -48,6 +50,14 @@ export default function RegisterPage() {
       return
     }
 
+    // Pas de session = l'email doit d'abord être validé : on affiche la fenêtre explicative.
+    // (Le nom est gardé dans les métadonnées et recopié dans le profil à la 1re connexion.)
+    if (!data.session) {
+      setConfirmEmail(form.email)
+      setLoading(false)
+      return
+    }
+
     // Insert agent profile with auto-generated slug
     if (data.user) {
       const slug = form.name
@@ -72,6 +82,9 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+      {confirmEmail && (
+        <EmailConfirmModal email={confirmEmail} context="signup" onClose={() => router.push('/login')} />
+      )}
       <div className="w-full max-w-md">
 
         {/* Logo */}
