@@ -1,17 +1,29 @@
 'use client'
 
-import { useState } from 'react'
+import { Suspense, useState, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
+import ConfirmEmailNotice from '@/components/ConfirmEmailNotice'
 
 export default function LoginPage() {
+  return <Suspense><LoginForm /></Suspense>
+}
+
+function LoginForm() {
   const router = useRouter()
-  const [email, setEmail] = useState('')
+  // Retour depuis l'e-mail de confirmation (?confirmed=1) ou depuis l'inscription (?email=…)
+  const params = useSearchParams()
+  // Supabase signale un lien expiré / déjà utilisé dans le fragment (#error=…)
+  const hash = useSyncExternalStore(() => () => {}, () => window.location.hash, () => '')
+  const linkError = /error=/.test(hash)
+  const justConfirmed = !!params.get('confirmed') && !linkError
+  const [email, setEmail] = useState(params.get('email') || '')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [sent, setSent] = useState(false)
+  const [notConfirmed, setNotConfirmed] = useState(false)
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -19,7 +31,10 @@ export default function LoginPage() {
     setError('')
 
     if (mode === 'signup') {
-      const { data, error } = await supabase.auth.signUp({ email, password })
+      const { data, error } = await supabase.auth.signUp({
+        email, password,
+        options: { emailRedirectTo: `${window.location.origin}/login?confirmed=1` },
+      })
       if (error) { setError(error.message); setLoading(false); return }
       if (data.session) {
         router.push('/dashboard')
@@ -28,26 +43,17 @@ export default function LoginPage() {
       setSent(true)
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) setError('Email ou mot de passe incorrect')
+      if (error && (error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message))) setNotConfirmed(true)
+      else if (error) setError('Email ou mot de passe incorrect')
       else router.push('/dashboard')
     }
     setLoading(false)
   }
 
-  if (sent) {
-    return (
-      <main className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-md w-full text-center">
-          <div className="text-4xl mb-4">✉️</div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Vérifiez votre email</h2>
-          <p className="text-gray-500">Un lien de confirmation a été envoyé à <strong>{email}</strong></p>
-        </div>
-      </main>
-    )
-  }
-
   return (
     <main className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
+      {sent && <ConfirmEmailNotice email={email} variant="signup" onClose={() => { setSent(false); setMode('login') }} />}
+      {notConfirmed && <ConfirmEmailNotice email={email} variant="login" onClose={() => setNotConfirmed(false)} />}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-md w-full">
         <div className="text-center mb-8">
           <div className="text-4xl mb-3">🏠</div>
@@ -56,6 +62,17 @@ export default function LoginPage() {
             {mode === 'login' ? 'Connexion agent' : 'Créer un compte'}
           </p>
         </div>
+
+        {linkError && (
+          <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 mb-4">
+            ⚠️ Ce lien de confirmation a expiré ou a déjà été utilisé. Si vous avez déjà confirmé votre adresse, connectez-vous simplement ; sinon, essayez de vous connecter et demandez un nouvel e-mail dans la fenêtre qui s&apos;ouvre.
+          </p>
+        )}
+        {justConfirmed && (
+          <p className="text-sm text-green-700 bg-green-50 border border-green-100 rounded-xl px-4 py-3 mb-4">
+            ✅ Adresse e-mail confirmée. Vous pouvez maintenant vous connecter.
+          </p>
+        )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div>

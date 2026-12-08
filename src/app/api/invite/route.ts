@@ -30,6 +30,11 @@ export async function POST(req: Request) {
             Créer mon compte →
           </a>
 
+          <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:16px 20px;margin:0 0 24px">
+            <p style="margin:0 0 6px;font-weight:bold;color:#c2410c;font-size:14px">📧 Important : confirmez votre adresse e-mail</p>
+            <p style="margin:0;color:#7c2d12;font-size:13px;line-height:1.6">Après la création de votre compte, vous recevrez un second e-mail de confirmation (pensez à regarder dans les spams). Cliquez sur son lien <strong>avant</strong> de vous connecter : sans cette confirmation, la connexion est refusée.</p>
+          </div>
+
           <p style="color:#999;font-size:13px;line-height:1.6">
             Une fois inscrit, vous aurez accès à votre dashboard pour gérer vos biens, vos acheteurs et recevoir des alertes de matching automatique.
           </p>

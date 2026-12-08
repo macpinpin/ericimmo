@@ -468,9 +468,19 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login'); return }
     setUser({ id: user.id, email: user.email! })
-    supabase.from('agents').select('slug,phone,bio,photo_url').eq('id', user.id).single().then(({ data }) => {
+    supabase.from('agents').select('name,slug,phone,bio,photo_url,contact_email').eq('id', user.id).single().then(async ({ data }) => {
       if (data?.slug) setAgentSlug(data.slug)
       if (!data?.phone && !data?.bio && !data?.photo_url) setProfileComplete(false)
+      // Inscription avec confirmation d'e-mail : le nom saisi est resté dans le
+      // compte (pas de session à l'inscription) — on le recopie dans le profil.
+      const metaName = typeof user.user_metadata?.name === 'string' ? user.user_metadata.name.trim() : ''
+      if (data && !data.name && metaName) {
+        const base = metaName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
+        for (const slug of data.slug ? [data.slug] : [base, `${base}-${user.id.slice(0, 4)}`]) {
+          const { error } = await supabase.from('agents').update({ name: metaName, slug, contact_email: data.contact_email || user.email }).eq('id', user.id)
+          if (!error) { setAgentSlug(slug); break }
+        }
+      }
     })
     await Promise.all([loadProperties(user.id), loadBuyers(user.id), loadMatches(user.id), loadColleagues(user.id), loadMandates(user.id)])
     setLoading(false)
