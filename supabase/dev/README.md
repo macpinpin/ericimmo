@@ -1,0 +1,27 @@
+# Ericimmo en DEV
+
+La branche develop part du commit 65d03b5. Les contrôles se lancent depuis la racine du dépôt sous Node 24, sans accès à Supabase.
+
+- `node supabase/dev/check-env.cjs` teste le chargement de next.config.ts dans des processus distincts.
+- `node supabase/dev/check-seed.cjs` utilise PGlite 0.6.3 en mémoire. Installer cette dépendance séparément ou définir PGTEST avec le chemin absolu de son point d'entrée index.cjs. Le test simule Auth et Storage, charge le schéma, vérifie le refus sans cible puis applique deux fois le jeu de données. Il ne valide ni les droits réels des utilisateurs ni le stockage. Le PDF est une référence fictive.
+
+## Paramètres
+
+Le fichier local .env.development.local est ignoré par Git. Il reste dans ce dossier en cas de changement de branche. Un démarrage de l'application peut utiliser des ressources distantes. Pour Vercel, cibler exclusivement Preview sur develop et conserver les variables partagées intactes.
+
+| Variable | Valeur |
+| --- | --- |
+| NEXT_PUBLIC_APP_ENV | dev |
+| NEXT_PUBLIC_SUPABASE_URL | https://zumzvmeewcdsihecwuck.supabase.co |
+| NEXT_PUBLIC_SUPABASE_ANON_KEY | clé publique du projet DEV |
+| NEXT_PUBLIC_SITE_URL | https://test.e-mo-tec.com (http://localhost:3000 en local) |
+| RESEND_API_KEY, ANTHROPIC_API_KEY, CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
+
+Les huit routes API, les inscriptions et le renvoi de courriels sont désactivés en DEV. Les tests de ces fonctions restent à prévoir. Vérifier les valeurs effectives avant tout déploiement. Si Vercel refuse les surcharges vides, arrêter la configuration.
+
+## Activation distante en attente
+
+1. Vérifier les coûts et les automatisations avant la création distante de develop, y compris les builds automatiques. Ne publier que la version protégée.
+2. Configurer les variables de branche puis vérifier la cible DEV avant de lancer une Preview. Conserver la protection Vercel.
+3. Sur DEV uniquement, créer deux comptes de test confirmés sans envoi de mail, vendeur@example.invalid et acheteur@example.invalid. Vérifier les agents générés et la destination réelle de la connexion. Le paramètre de session ericimmo.seed_target doit correspondre à la référence DEV. Ce verrou déclaratif ne vérifie pas le serveur. Charger seed.sql hors migrations et vérifier les accès avec chaque compte.
+4. Associer uniquement test.e-mo-tec.com à la Preview develop. Confirmer la cible CNAME auprès de Vercel avant de créer l'entrée test chez OVH. Vérifier TLS, accès des testeurs, redirections Auth DEV et requêtes réseau vers DEV. Ne modifier ni le domaine racine ni la production.

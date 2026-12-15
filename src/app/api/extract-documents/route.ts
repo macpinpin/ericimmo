@@ -17,6 +17,9 @@ type ImageType = typeof IMAGE_TYPES[number]
 const MAX_TOTAL_BYTES = 24 * 1024 * 1024 // la requête vers Claude est limitée à 32 Mo (base64 compris)
 
 export async function POST(req: Request) {
+  if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+    return Response.json({ error: 'Service désactivé en DEV' }, { status: 503 })
+  }
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
   if (!token) return NextResponse.json({ error: 'Non connecté' }, { status: 401 })
 

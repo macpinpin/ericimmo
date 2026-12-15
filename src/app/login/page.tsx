@@ -31,6 +31,10 @@ function LoginForm() {
     setError('')
 
     if (mode === 'signup') {
+      if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+        setLoading(false)
+        return setError('Inscription désactivée en DEV. Utilise un compte de test.')
+      }
       const { data, error } = await supabase.auth.signUp({
         email, password,
         options: { emailRedirectTo: `${window.location.origin}/login?confirmed=1` },

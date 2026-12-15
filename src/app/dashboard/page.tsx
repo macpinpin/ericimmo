@@ -133,7 +133,8 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
   }
 
   function loadOriginalForEdit() {
-    const originalPath = `https://bznztsufkektfabevojb.supabase.co/storage/v1/object/public/agent-photos/agents/${userId}/photo_original`
+    const originalPath = supabase.storage.from('agent-photos')
+      .getPublicUrl(`agents/${userId}/photo_original`).data.publicUrl
     fetch(originalPath)
       .then(r => {
         if (!r.ok) throw new Error('not found')

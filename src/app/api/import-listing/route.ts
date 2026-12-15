@@ -263,6 +263,9 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T, i: number) =
 }
 
 export async function POST(req: Request) {
+  if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+    return Response.json({ error: 'Service désactivé en DEV' }, { status: 503 })
+  }
   try {
     // L'agent est identifié par son jeton de connexion (et non par un identifiant envoyé par la page)
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
