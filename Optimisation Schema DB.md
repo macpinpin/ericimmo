@@ -1,5 +1,14 @@
 # Optimisation Schema DB
 
+## 16 décembre 2026 — Suppression de profiles sur DEV
+
+[Migration des acquéreurs](supabase/dev/20261216_buyers_agents.sql) appliquée sur Supabase `dev` uniquement. La branche Git est `develop`.
+
+- Les quatre lignes de `profiles` ont été sauvegardées en JSON chiffré avec Windows DPAPI hors du dépôt. La transaction vérifie l'empreinte de la sauvegarde et la correspondance des comptes avant suppression. Les deux biographies des comptes de démonstration ont été complétées. Deux biographies et une mention de réseau divergentes restent dans la sauvegarde, avec priorité aux valeurs déjà publiées dans `agents`.
+- `buyers.agent_id` est obligatoire et référence `agents.account_id`. Un contact privé ne peut pas posséder d'acquéreur. Réaffecter les acquéreurs avant de supprimer un compte. Le formulaire fixe le propriétaire à la création et le vérifie à la modification.
+- Sur DEV, les 41 acquéreurs et les 85 rapprochements ont conservé leurs données et relations. Les neuf comptes ont réussi les essais SQL de création, lecture, modification, suppression et isolation en transaction annulée. Les tests en mémoire couvrent aussi un nouveau compte, le refus d'une sauvegarde absente et la réaffectation.
+- Pour revenir à l'ancien schéma, recréer la table et ses règles depuis le snapshot, restaurer les quatre lignes sauvegardées et compléter les profils de tous les autres comptes avant de rétablir l'ancienne clé. La version précédente du site fonctionne avec la nouvelle relation.
+
 ## 16 décembre 2026 — Fusion des agents et des collègues
 
 Migration appliquée sur Supabase `dev` (`zumzvmeewcdsihecwuck`). Code sur Git `develop`. Production et branche `main` inchangées.

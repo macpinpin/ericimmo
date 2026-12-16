@@ -2,6 +2,8 @@
 
 La branche develop part du commit 65d03b5. Les contrôles se lancent depuis la racine du dépôt sous Node 24, sans accès à Supabase.
 
+Sur une base DEV vide, appliquer le snapshot du 15 décembre, puis `20261216_agents_agences.sql` et `20261216_buyers_agents.sql` avant le jeu de test. Pour la seconde migration, sauvegarder le résultat de `select coalesce(jsonb_agg(to_jsonb(p) order by id)::text,'[]') from public.profiles p` en UTF-8. Vérifier la copie et définir `ericimmo.profiles_backup_md5` dans la même session avec le MD5 du texte sauvegardé sans saut de ligne. La branche DEV actuelle est déjà migrée. Ne pas y rejouer le seed.
+
 - `node supabase/dev/check-env.cjs` teste le chargement de next.config.ts dans des processus distincts.
 - `node supabase/dev/check-seed.cjs` utilise PGlite 0.6.3 en mémoire. Installer cette dépendance séparément ou définir PGTEST avec le chemin absolu de son point d'entrée index.cjs. Le test simule Auth et Storage, charge le schéma, vérifie le refus sans cible puis applique deux fois le jeu de données. Il ne valide ni les droits réels des utilisateurs ni le stockage. Le PDF est une référence fictive.
 

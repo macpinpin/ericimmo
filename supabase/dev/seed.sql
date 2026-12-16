@@ -17,9 +17,8 @@ begin
     raise exception 'Des agents externes au jeu de test existent';
   end if;
 
-  insert into public.profiles(id) values (seller), (buyer_agent) on conflict (id) do nothing;
-  update public.agents set name = 'Lina Démo', slug = 'lina-demo' where id = seller and name is null;
-  update public.agents set name = 'Noé Test', slug = 'noe-test' where id = buyer_agent and name is null;
+  update public.agents set name = 'Lina Démo', slug = 'lina-demo' where id = seller and coalesce(name,'') = '';
+  update public.agents set name = 'Noé Test', slug = 'noe-test' where id = buyer_agent and coalesce(name,'') = '';
 
   insert into public.properties(id,agent_id,title,type,status,price,location,district,concelho,bedrooms,area_utile,images,is_offmarket)
   values
