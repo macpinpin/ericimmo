@@ -314,18 +314,19 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
 }
 
 function ProfileTab({ userId }: { userId: string }) {
-  const [form, setForm] = useState({ name: '', phone: '', whatsapp: '', bio: '', powered_by: '', slug: '', contact_email: '' })
+  const [form, setForm] = useState({ name: '', agency: '', phone: '', whatsapp: '', bio: '', powered_by: '', slug: '', contact_email: '' })
   const [photoUrl, setPhotoUrl] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    supabase.from('agents').select('name,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email').eq('id', userId).single()
+    supabase.from('agents').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email').eq('id', userId).single()
       .then(({ data }) => {
         if (data) {
           setForm({
             name: data.name || '',
+            agency: data.agency || '',
             phone: data.phone || '',
             whatsapp: data.whatsapp || '',
             bio: data.bio || '',
@@ -347,8 +348,9 @@ function ProfileTab({ userId }: { userId: string }) {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    await supabase.from('agents').update({
+    const { error } = await supabase.from('agents').update({
       name: form.name,
+      agency: form.agency.trim() || null,
       phone: form.phone,
       whatsapp: form.whatsapp,
       bio: form.bio,
@@ -357,6 +359,7 @@ function ProfileTab({ userId }: { userId: string }) {
       contact_email: form.contact_email || null,
     }).eq('id', userId)
     setSaving(false)
+    if (error) return alert(error.message)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
   }
@@ -373,6 +376,10 @@ function ProfileTab({ userId }: { userId: string }) {
           <PhotoCropper currentUrl={photoUrl} onUploaded={handlePhotoUploaded} userId={userId} />
         </div>
         <form onSubmit={handleSave} className="flex flex-col gap-4">
+          <label className="text-sm font-medium text-gray-700">
+            Agence immobilière (facultatif, public)
+            <input className={inp} value={form.agency} onChange={e => setForm({ ...form, agency: e.target.value })} />
+          </label>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
             <input className={inp} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
@@ -498,7 +505,7 @@ export default function DashboardPage() {
   }
 
   async function loadColleagues(agentId: string) {
-    const { data } = await supabase.from('colleagues').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('agents').select('*').eq('owner_id', agentId).order('created_at', { ascending: false })
     setColleagues(data || [])
   }
 
@@ -595,7 +602,9 @@ export default function DashboardPage() {
 
   async function deleteColleague(id: string) {
     if (!confirm('Supprimer ce collègue ?')) return
-    await supabase.from('colleagues').delete().eq('id', id)
+    if (!user) return
+    const { error } = await supabase.from('agents').delete().eq('owner_id', user.id).eq('id', id).select('id').single()
+    if (error) return alert(error.message)
     setColleagues(prev => prev.filter(c => c.id !== id))
   }
 
@@ -630,7 +639,7 @@ export default function DashboardPage() {
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
-    const { data } = await supabase.from('colleagues').update({ contact_synced_at: now }).eq('id', c.id).select().single()
+    const { data } = await supabase.from('agents').update({ contact_synced_at: now }).eq('owner_id', c.owner_id).eq('id', c.id).select().single()
     if (data) setColleagues(prev => prev.map(x => x.id === c.id ? { ...x, contact_synced_at: now } : x))
   }
 

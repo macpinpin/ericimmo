@@ -11,9 +11,9 @@ begin
   if current_setting('ericimmo.seed_target', true) is distinct from 'zumzvmeewcdsihecwuck' then
     raise exception 'Cible DEV non confirmée';
   end if;
-  select id into strict seller from public.agents where email = 'vendeur@example.invalid';
-  select id into strict buyer_agent from public.agents where email = 'acheteur@example.invalid';
-  if exists (select from public.agents where id not in (seller, buyer_agent)) then
+  select id into strict seller from public.agents where id not in (select id from public.colleagues) and email = 'vendeur@example.invalid';
+  select id into strict buyer_agent from public.agents where id not in (select id from public.colleagues) and email = 'acheteur@example.invalid';
+  if exists (select from public.agents where id not in (select id from public.colleagues) and id not in (seller, buyer_agent)) then
     raise exception 'Des agents externes au jeu de test existent';
   end if;
 
@@ -41,7 +41,7 @@ begin
   on conflict (id) do nothing;
   insert into public.colleagues(id,agent_id,first_name,last_name,email,property_id)
   values ('de000000-0000-4000-8000-000000000009',seller,'Noé','Test','acheteur@example.invalid',flat)
-  on conflict (id) do nothing;
+  on conflict do nothing;
   insert into public.property_mandates(id,property_id,agent_id,contract_type,business_type,price,commission_type,commission_percentage,status,data)
   values (mandate,flat,seller,'exclusivo','compra',285000,'percentage',5,'draft','{}')
   on conflict (id) do nothing;

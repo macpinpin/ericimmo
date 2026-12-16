@@ -59,6 +59,7 @@ export default function AgentSlugPage() {
     supabase
       .from('agents')
       .select('*')
+      .is('owner_id', null)
       .eq('slug', slug)
       .single()
       .then(({ data, error }) => {

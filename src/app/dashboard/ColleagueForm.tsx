@@ -44,7 +44,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
     setError('')
 
     const payload = {
-      agent_id: agentId,
+      owner_id: agentId,
       first_name: form.first_name,
       last_name: form.last_name,
       title: form.title || null,
@@ -60,9 +60,9 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
     let result
     if (colleague) {
-      result = await supabase.from('colleagues').update(payload).eq('id', colleague.id).select().single()
+      result = await supabase.from('agents').update(payload).eq('owner_id', agentId).eq('id', colleague.id).select().single()
     } else {
-      result = await supabase.from('colleagues').insert(payload).select().single()
+      result = await supabase.from('agents').insert(payload).select().single()
     }
 
     if (result.error) setError(result.error.message)
