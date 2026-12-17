@@ -55,7 +55,6 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     const fullName = [form.first_name, form.last_name].filter(Boolean).join(' ')
 
     const payload = {
-      agent_id: agentId,
       name: fullName,
       first_name: form.first_name || null,
       last_name: form.last_name || null,
@@ -82,9 +81,10 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
 
     let result
     if (buyer) {
-      result = await supabase.from('buyers').update(payload).eq('id', buyer.id).select().single()
+      result = await supabase.from('buyers').update(payload)
+        .eq('agent_id', agentId).eq('id', buyer.id).select().single()
     } else {
-      result = await supabase.from('buyers').insert(payload).select().single()
+      result = await supabase.from('buyers').insert({ ...payload, agent_id: agentId }).select().single()
     }
 
     if (result.error) setError(result.error.message)

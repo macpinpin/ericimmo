@@ -53,6 +53,9 @@ export type Buyer = {
 }
 
 export type Agent = {
+  owner_id: null
+  agency_id: string | null
+  agency: string | null
   id: string
   email: string
   contact_email: string | null
@@ -100,7 +103,8 @@ export type Property = {
 
 export type Colleague = {
   id: string
-  agent_id: string
+  owner_id: string
+  agency_id: string | null
   first_name: string
   last_name: string
   title: string | null

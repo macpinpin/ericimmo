@@ -34,6 +34,9 @@ export default function RegisterPage() {
       return
     }
 
+    if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+      return setError('Inscription désactivée en DEV. Utilise un compte de test.')
+    }
     setLoading(true)
 
     const { data, error: signUpError } = await supabase.auth.signUp({

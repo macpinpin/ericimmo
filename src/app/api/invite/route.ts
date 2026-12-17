@@ -2,6 +2,9 @@ export const dynamic = 'force-dynamic'
 import { Resend } from 'resend'
 
 export async function POST(req: Request) {
+  if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+    return Response.json({ error: 'Service désactivé en DEV' }, { status: 503 })
+  }
   const resend = new Resend(process.env.RESEND_API_KEY)
   const { name, email } = await req.json()
   if (!email) return Response.json({ error: 'Email requis' }, { status: 400 })

@@ -85,6 +85,7 @@ export default function AgentPage() {
     supabase
       .from('agents')
       .select('name, phone, whatsapp, photo_url, powered_by, bio, bio_translations')
+      .is('owner_id', null)
       .eq('email', 'macpinpin@me.com')
       .single()
       .then(({ data }) => {

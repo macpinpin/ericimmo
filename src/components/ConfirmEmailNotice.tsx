@@ -18,6 +18,7 @@ export default function ConfirmEmailNotice({ email, variant, onClose }: {
   const [error, setError] = useState('')
 
   async function resend() {
+    if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') return setError('E-mails désactivés en DEV.')
     setSending(true)
     setError('')
     const { error } = await supabase.auth.resend({

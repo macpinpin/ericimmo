@@ -46,6 +46,9 @@ Return ONLY valid JSON, no markdown, no explanation:
 }
 
 export async function POST(req: Request) {
+  if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+    return Response.json({ error: 'Service désactivé en DEV' }, { status: 503 })
+  }
   const { text, title } = await req.json()
   if (!text) return NextResponse.json({ error: 'No text' }, { status: 400 })
 

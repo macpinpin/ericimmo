@@ -1,0 +1,6 @@
+# Allow only the reviewed schema and recovery instructions.
+*
+!*/
+!.gitignore
+!2026-12-17/schema-production.sql
+!2026-12-17/README.md

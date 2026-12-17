@@ -53,7 +53,7 @@ export default function BiensPage() {
 
     Promise.all([
       supabase.from('properties').select('*').eq('status', 'active').order('created_at', { ascending: false }),
-      supabase.from('agents').select('*'),
+      supabase.from('agents').select('*').is('owner_id', null),
     ]).then(([{ data: props }, { data: agts }]) => {
       setProperties((props || []) as Property[])
       const map = new Map<string, Agent>()
