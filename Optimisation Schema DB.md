@@ -1,5 +1,15 @@
 # Optimisation Schema DB
 
+## 17 décembre 2026 — Matching manuel en DEV
+
+[Migration DEV](supabase/dev/20261217_matching_manuel.sql) · [Contrôles SQL](supabase/dev/check-manual-matching.cjs) · [Contrôles de la route](supabase/dev/check-match-route.cjs)
+
+- Dans le tableau de bord, « Lancer le matching » actualise les couples impliquant au moins un bien ou un acheteur de l'agent connecté. L'onglet Matchs affiche le bilan et la liste. La session Supabase DEV est requise. L'exécution planifiée, la route de diagnostic et les e-mails restent désactivés.
+- Seule la base DEV compare les critères des différents agents. La fonction `run_dev_matching()` déduit le compte de la session et renvoie des compteurs. Les permissions existantes sur les informations des acheteurs et des biens confidentiels restent applicables.
+- Le seuil reste fixé à 60/100. La clé unique acheteur-bien empêche les doublons. Une relance actualise les scores concernés et masque les rapprochements obsolètes via `matches.dev_active`. Si le couple correspond à nouveau, il retrouve son état antérieur. Les agents peuvent modifier le statut de leurs matchs. Les nouveaux rapprochements gardent `notified_at` vide.
+- La migration a conservé les 85 lignes historiques et leurs dates de notification. La simulation de contrôle a comparé 504 couples en DEV avant les tests fonctionnels, sans différence de score. Les tests isolés vérifient également les critères personnalisés, la confidentialité, le seuil, les relances et la conservation des statuts.
+- Pour revenir au comportement précédent, rétablir le code `55292b8` et révoquer le droit d'exécution des deux fonctions `run_dev_matching()` pour le rôle `authenticated`. Conserver les lignes de résultats. L'ancien écran ignore la colonne de visibilité et peut afficher les rapprochements masqués.
+
 ## 17 décembre 2026 — Critères des biens et des acheteurs en DEV
 
 [Migration](supabase/dev/20261217_criteres.sql) · [Droits et sauvegarde des fiches](supabase/dev/check-criteria.cjs) · [Recherche et scores](supabase/dev/check-matching.cjs)
@@ -7,7 +17,7 @@
 - Le catalogue commun comprend `categories_criteres`, `criteres` et `criteres_options`. Un agent peut ajouter ses propres définitions dans Paramètres → Gestion des critères. Les agents partagent les définitions. Seul le créateur peut modifier les siennes. Le format reste stable et les choix existants sont conservés. Une définition privée déjà renseignée sur un bien ne peut pas devenir publique.
 - Les huit attributs physiques de chaque bien passent dans `biens_criteres`. Les quatre préférences historiques des acheteurs passent dans `acheteurs_criteres`. Les valeurs sont identifiées par la fiche et le code du critère. Une absence de valeur, un zéro et la réponse « Non » restent distincts. La superficie de référence est la surface brute privative ou, à défaut, la surface utile. Le terrain reste séparé.
 - Les vues `property_forms` et `buyer_forms` reconstruisent les fiches avec les droits de l'appelant. Les RPC `save_property` et `save_buyer` enregistrent chaque fiche et ses valeurs dans la même transaction. Le catalogue et les deux minisites utilisent les mêmes filtres. Un changement de type conserve les valeurs masquées. Les importations et les mandats continuent d'utiliser la fiche reconstituée.
-- Le matching conserve le barème sur 100 et le seuil de 60. Un critère personnalisé activé pour le matching et renseigné par l'acheteur doit correspondre. Les bornes sont inclusives, un choix multiple requiert toutes les options cochées, le texte recherche une sous-chaîne sans distinction de casse. Le diagnostic ne supprime plus de rapprochements. L'historique déjà enregistré est conservé. Les routes de calcul et d'envoi restent désactivées en DEV.
+- Le matching conserve le barème sur 100 et le seuil de 60. Un critère personnalisé activé pour le matching et renseigné par l'acheteur doit correspondre. Les bornes sont inclusives, un choix multiple requiert toutes les options cochées, le texte recherche une sous-chaîne sans distinction de casse. Le diagnostic ne supprime plus de rapprochements. L'historique déjà enregistré est conservé. Lors de cette première étape, le calcul et l'envoi étaient désactivés en DEV.
 - La migration compare chaque fiche avant validation et garde les valeurs initiales hors de l'API dans `criteria_private.original_properties` et `criteria_private.original_buyers`. Les comptes Auth, les mandats, les vendeurs, les documents et les rapprochements n'ont aucune transformation à subir.
 
 ### Contrôles sur DEV

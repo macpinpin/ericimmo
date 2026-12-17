@@ -21,7 +21,7 @@ Le fichier local .env.development.local est ignoré par Git. Il reste dans ce do
 | NEXT_PUBLIC_SITE_URL | https://test.e-mo-tec.com (http://localhost:3000 en local) |
 | RESEND_API_KEY, ANTHROPIC_API_KEY, CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
 
-Les huit routes API, les inscriptions et le renvoi de courriels sont désactivés en DEV. Les tests de ces fonctions restent à prévoir. Vérifier les valeurs effectives avant tout déploiement. Si Vercel refuse les surcharges vides, arrêter la configuration.
+En DEV, seul le lancement manuel du matching est ouvert aux agents authentifiés. Les autres routes API, les inscriptions et le renvoi de courriels restent désactivés. Vérifier les valeurs effectives avant tout déploiement. Si Vercel refuse les surcharges vides, arrêter la configuration.
 
 ## Activation distante en attente
 
@@ -33,3 +33,18 @@ Les huit routes API, les inscriptions et le renvoi de courriels sont désactivé
 ## Critères des biens
 
 Le jeu historique de test s'installe avant la migration des critères. En base isolée, après la séparation des vendeurs, vérifier que la cible est DEV, définir `set ericimmo.criteria_target='zumzvmeewcdsihecwuck'` dans la même session, puis appliquer une seule fois `20261217_criteres.sql`. Cette migration est coordonnée avec les écrans de la branche develop. Les contrôles de rôles et de transaction sont inclus dans `check-seed.cjs`. Exécuter également `node supabase/dev/check-matching.cjs` pour les filtres et la notation hors ligne.
+
+## Matching manuel en DEV
+
+Après les critères, appliquer une seule fois `20261217_matching_manuel.sql` avec la même vérification de cible. Le bouton « Lancer le matching » envoie la session de l'agent à `POST /api/match/run`. Le serveur vérifie cette session auprès du projet DEV, puis appelle `run_dev_matching()` avec les droits de cet agent. Aucun secret serveur supplémentaire n'est requis. La fonction est propre à DEV. Elle renvoie uniquement des compteurs.
+
+Le calcul concerne les biens actifs et les acheteurs, pour les couples dont l'agent connecté gère au moins une des deux fiches. Les résultats se consultent dans Matchs → Tous. Les annonces confidentielles participent au calcul et conservent leurs restrictions de lecture. Une relance ne crée pas de doublon. Elle masque les correspondances devenues obsolètes et conserve les statuts existants.
+
+Le diagnostic public et le calcul planifié restent bloqués en DEV. Les résultats sont enregistrés sans appel au service de messagerie. Aucun nouveau rapprochement n'est marqué comme notifié. Conserver les protections de `next.config.ts`.
+
+Tests hors ligne depuis la racine du dépôt sous Node 24, avec PGlite pour la suite de base de données.
+
+- `node supabase/dev/check-env.cjs`
+- `node supabase/dev/check-match-route.cjs`
+- `node supabase/dev/check-matching.cjs`
+- `node supabase/dev/check-seed.cjs` inclut les contrôles de parité du calcul SQL avec `computeScore` et les tests d'isolation. Relancer ces contrôles lors de toute évolution du barème ou des critères.

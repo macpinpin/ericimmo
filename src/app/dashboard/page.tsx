@@ -11,6 +11,21 @@ import ColleagueForm from './ColleagueForm'
 import { CMI_TYPES, ownersLabel, withDefaults, type Mandate } from '@/lib/cmi'
 import ListToolbar, { applyListFilters, collectPlaces, DEFAULT_FILTERS, type ListFilters } from './ListToolbar'
 
+const isDev = process.env.NEXT_PUBLIC_APP_ENV === 'dev'
+
+function devMatchSummary({ matched, updated, removed, total }: Record<string, number>) {
+  if (![matched, updated, removed, total].every(n => Number.isInteger(n) && n >= 0)) {
+    throw new Error('Résultat du matching incomplet. Rechargez la page pour vérifier les matchs.')
+  }
+  const counts = [
+    `${total} ${total === 1 ? 'match actif' : 'matchs actifs'}`,
+    `${matched} ${matched === 1 ? 'nouveau' : 'nouveaux'}`,
+    `${updated} ${updated === 1 ? 'actualisé' : 'actualisés'}`,
+    `${removed} ${removed === 1 ? 'masqué' : 'masqués'}`,
+  ]
+  return `Matching terminé. ${counts.join(' · ')}. Aucun e-mail envoyé.`
+}
+
 const PROPERTY_LIST = {
   nameFields: (p: Property) => [p.title, p.ref],
   placeFields: (p: Property) => [p.location, p.district, p.concelho, p.freguesia],
@@ -469,6 +484,7 @@ export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([])
   const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>('new')
   const [running, setRunning] = useState(false)
+  const [matchNotice, setMatchNotice] = useState<{ error: boolean; text: string } | null>(null)
 
   useEffect(() => { checkUser() }, [])
 
@@ -524,32 +540,69 @@ export default function DashboardPage() {
   }
 
   async function loadMatches(agentId: string) {
-    const { data } = await supabase
+    const query = supabase
       .from('matches')
       .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agents!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agents!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
       .order('created_at', { ascending: false })
+    if (isDev) query.eq('dev_active', true)
+    const { data, error } = await query
+    if (error && isDev) {
+      setMatchNotice({ error: true, text: 'Impossible de charger les matchs. Rechargez la page pour actualiser la liste.' })
+      return false
+    }
     setMatches((data || []) as Match[])
+    return true
   }
 
   async function triggerMatching() {
+    if (running || !user) return
     setRunning(true)
-    try {
-      const res = await fetch('/api/match/run', { method: 'POST' })
-      const data = await res.json()
-      if (data.error) throw new Error(data.error)
-      await loadMatches(user!.id)
+    if (isDev) {
+      setMatchNotice(null)
       setTab('matches')
-      alert(`Matching terminé — ${data.matched} nouveau(x) match(s) trouvé(s)`)
-    } catch (e: any) {
-      alert(`Erreur : ${e.message}`)
+    }
+    try {
+      const request: RequestInit = { method: 'POST' }
+      if (isDev) {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        if (error || !session?.access_token || session.user.id !== user.id) {
+          throw new Error('Session expirée. Reconnectez-vous pour lancer le matching.')
+        }
+        request.headers = { Authorization: `Bearer ${session.access_token}` }
+        request.redirect = 'error'
+      }
+      const res = await fetch('/api/match/run', request)
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || 'Impossible de lancer le matching.')
+      const summary = isDev ? devMatchSummary(data) : ''
+      if (!await loadMatches(user.id)) return
+      setTab('matches')
+      if (isDev) {
+        setMatchFilter('all')
+        setMatchNotice({ error: false, text: summary })
+      } else {
+        alert(`Matching terminé — ${data.matched} nouveau(x) match(s) trouvé(s)`)
+      }
+    } catch (e) {
+      const message = e instanceof Error && !(e instanceof SyntaxError || e instanceof TypeError)
+        ? e.message : 'Le service de matching est indisponible. Réessayez dans un instant.'
+      if (isDev) setMatchNotice({ error: true, text: message })
+      else alert(`Erreur : ${message}`)
     } finally {
       setRunning(false)
     }
   }
 
   async function updateMatchStatus(id: string, status: 'seen' | 'dismissed') {
-    await supabase.from('matches').update({ status }).eq('id', id)
+    const query = supabase.from('matches').update({ status }).eq('id', id)
+    if (isDev) {
+      const { error } = await query.eq('dev_active', true).select('id').single()
+      if (error) {
+        setMatchNotice({ error: true, text: 'Impossible de modifier ce match. Rechargez la page pour actualiser la liste.' })
+        return
+      }
+    } else await query
     setMatches(prev => prev.map(m => m.id === id ? { ...m, status } : m))
   }
 
@@ -750,8 +803,8 @@ export default function DashboardPage() {
         </div>
 
         {/* Onglets */}
-        <div className="flex items-center justify-between mb-6">
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           <button onClick={() => setTab('properties')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
@@ -785,6 +838,15 @@ export default function DashboardPage() {
           {running ? '⏳ Matching…' : '🔍 Lancer le matching'}
         </button>
         </div>
+
+        {isDev && (tab === 'matches' || (tab === 'buyers' && matchNotice?.error)) && (
+          <p role={matchNotice?.error ? 'alert' : 'status'}
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm ${matchNotice?.error
+              ? 'border-red-100 bg-red-50 text-red-700'
+              : 'border-gray-200 bg-white text-gray-700'}`}>
+            {running ? 'Recherche des correspondances en cours…' : matchNotice?.text || 'En DEV, le matching se lance manuellement et n’envoie aucun e-mail.'}
+          </p>
+        )}
 
         {/* ── Onglet Biens ── */}
         {tab === 'properties' && (
@@ -823,7 +885,7 @@ export default function DashboardPage() {
             {properties.length === 0 && drafts.length > 0 ? null : properties.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🏡</p>
-                <p className="text-gray-500 mb-4">Aucun bien pour l'instant</p>
+                <p className="text-gray-500 mb-4">Aucun bien pour l’instant</p>
                 <Link href="/dashboard/bien/nouveau" className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                   Ajouter mon premier bien
                 </Link>
@@ -897,7 +959,7 @@ export default function DashboardPage() {
             ) : filteredBuyers.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">👤</p>
-                <p className="text-gray-500 mb-4">Aucun acheteur pour l'instant</p>
+                <p className="text-gray-500 mb-4">Aucun acheteur pour l’instant</p>
                 <button onClick={() => setShowBuyerForm(true)} className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                   Ajouter mon premier acheteur
                 </button>
@@ -964,16 +1026,16 @@ export default function DashboardPage() {
                           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Biens correspondants</p>
                           {bMatches.map(m => {
                             const prop = m.property as Property | undefined
-                            if (!prop) return null
+                            if (!prop && !isDev) return null
                             return (
                               <div key={m.id} className="bg-white rounded-xl p-4 flex items-center gap-4 border border-gray-100">
-                                {prop.images?.[0] && <img src={prop.images[0]} className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
+                                {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <p className="font-semibold text-sm text-gray-900 truncate">{prop.title}</p>
-                                    {prop.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
+                                    <p className="font-semibold text-sm text-gray-900 truncate">{prop?.title ?? 'Détails du bien confidentiels'}</p>
+                                    {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                   </div>
-                                  <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>
+                                  {prop && <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>}
                                   <div className="mt-2 max-w-xs"><ScoreBar score={m.score} /></div>
                                 </div>
                                 <div className="flex gap-2 flex-shrink-0">
@@ -1006,7 +1068,7 @@ export default function DashboardPage() {
             {colleagues.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-4xl mb-3">🤝</p>
-                <p className="text-gray-400 text-sm">Aucun collègue pour l'instant</p>
+                <p className="text-gray-400 text-sm">Aucun collègue pour l’instant</p>
               </div>
             ) : (
               <>
@@ -1070,7 +1132,7 @@ export default function DashboardPage() {
         {tab === 'matches' && (
           <>
             <div className="flex items-center justify-between mb-4">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(['new', 'seen', 'all', 'dismissed'] as const).map(f => (
                   <button key={f} onClick={() => setMatchFilter(f)}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${matchFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
@@ -1082,8 +1144,8 @@ export default function DashboardPage() {
             {filteredMatches.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🔔</p>
-                <p className="text-gray-500">Aucun match pour l'instant</p>
-                <p className="text-xs text-gray-400 mt-2">Le matching s'exécute automatiquement chaque matin à 8h</p>
+                <p className="text-gray-500">{isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
+                {!isDev && <p className="text-xs text-gray-400 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
               </div>
             ) : (
               <div className="grid gap-4">
@@ -1141,7 +1203,7 @@ export default function DashboardPage() {
                                     {prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}
                                   </p>
                                 </>
-                              ) : <p className="text-xs text-gray-400 italic">—</p>}
+                              ) : <p className="text-xs text-gray-400 italic">{isDev ? 'Détails du bien confidentiels' : '—'}</p>}
                             </div>
                           </div>
                         </div>
