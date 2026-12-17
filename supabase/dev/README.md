@@ -1,5 +1,7 @@
 # Ericimmo en DEV
 
+Après les deux migrations du 16 décembre, appliquer `20261217_vendeurs.sql` avant d'utiliser l'éditeur de mandats. Le test `check-seed.cjs` inclut les contrôles de `check-vendeurs.cjs`. Ne pas exécuter le jeu de données sur une copie habitée.
+
 La branche develop part du commit 65d03b5. Les contrôles se lancent depuis la racine du dépôt sous Node 24, sans accès à Supabase.
 
 Sur une base DEV vide, appliquer le snapshot du 15 décembre, puis `20261216_agents_agences.sql` et `20261216_buyers_agents.sql` avant le jeu de test. Pour la seconde migration, sauvegarder le résultat de `select coalesce(jsonb_agg(to_jsonb(p) order by id)::text,'[]') from public.profiles p` en UTF-8. Vérifier la copie et définir `ericimmo.profiles_backup_md5` dans la même session avec le MD5 du texte sauvegardé sans saut de ligne. La branche DEV actuelle est déjà migrée. Ne pas y rejouer le seed.

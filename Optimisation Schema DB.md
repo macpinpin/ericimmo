@@ -1,5 +1,15 @@
 # Optimisation Schema DB
 
+## 17 décembre 2026 — Vendeurs des mandats, DEV uniquement
+
+[Migration SQL](supabase/dev/20261217_vendeurs.sql) · [Tests](supabase/dev/check-vendeurs.cjs)
+
+- Chaque fiche de `vendeurs` correspond à une position dans un mandat et à un type de vendeur. La clé étrangère composée de `mandate_id` et `agent_id` empêche le rattachement au mandat d'un autre agent. La suppression du mandat supprime ses fiches. Aucun rapprochement automatique entre contrats sur la base du nom ou du NIF.
+- Les données personnelles, les droits de propriété et les informations de société ont quitté la colonne `owners` et les clés `data.owners`, `data.empresa`, `data.ownerKind`. Les valeurs de l'autre onglet restent disponibles si l'agent change de type de vendeur. Le représentant reste structuré en JSON dans la fiche société. Les corrections HTML et le compte rendu de lecture restent des éléments du dossier.
+- La vue `mandate_forms` reconstitue le formulaire en appliquant les droits de l'appelant. `save_mandate` enregistre mandat et vendeurs dans une transaction. `edit_mandate_print` modifie uniquement le texte corrigé. Les liens aux biens et documents sont inchangés.
+- Reconstitution exacte des 11 mandats DEV avec leurs synthèses et contrôle des 20 documents. Trois vendeurs renseignés sur deux mandats. Les neuf formulaires individuels vides restent modifiables sans créer de fiches fictives.
+- Retour arrière avant réinstallation de l'ancien code : sauvegarder les données récentes, réintégrer les données de la vue dans les mandats et recalculer la synthèse `owners` depuis les vendeurs actifs. Vérifier la concordance avant de retirer la vue, les fonctions et la table. Ne pas redéployer l'ancien éditeur seul.
+
 ## 16 décembre 2026 — Suppression de profiles sur DEV
 
 [Migration des acquéreurs](supabase/dev/20261216_buyers_agents.sql) appliquée sur Supabase `dev` uniquement. La branche Git est `develop`.

@@ -510,7 +510,8 @@ export default function DashboardPage() {
   }
 
   async function loadMandates(agentId: string) {
-    const { data } = await supabase.from('property_mandates').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('mandate_forms').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    if (error) { alert('Chargement des mandats impossible : ' + error.message); return }
     setMandates((data || []) as Mandate[])
   }
 

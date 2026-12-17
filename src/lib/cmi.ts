@@ -333,7 +333,7 @@ export function fmtDate(s: string): string {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : s
 }
 
-/** Ligne de la table property_mandates. Le détail du formulaire est dans `data`. */
+/** Vue mandate_forms, avec les vendeurs dans l'ordre du contrat. */
 export type Mandate = {
   id: string
   agent_id: string
@@ -353,9 +353,6 @@ export function summaryColumns(d: CmiData) {
   const fixed = parseAmount(d.remuneracaoValor)
   return {
     business_type: d.negocio.compra ? 'compra' : d.negocio.trespasse ? 'trespasse' : d.negocio.arrendamento ? 'arrendamento' : 'compra',
-    owners: d.ownerKind === 'coletiva'
-      ? [{ name: d.empresa.firma, kind: 'coletiva' }]
-      : d.owners.map(o => ({ name: [o.nome, o.apelidos].filter(Boolean).join(' '), kind: 'singular' })),
     price: parseAmount(d.preco),
     additional_service_fee: d.servicoDocs ? parseAmount(d.servicoDocsValor) : null,
     liens_free: d.onusLivre,

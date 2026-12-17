@@ -117,7 +117,7 @@ export default function DossierPage() {
       if (id === 'nouveau') {
         setD(applyDefaults(withDefaults(null, agent?.name || ''), agent?.cmi_defaults))
       } else {
-        const { data: m, error } = await supabase.from('property_mandates').select('*').eq('id', id).single()
+        const { data: m, error } = await supabase.from('mandate_forms').select('*').eq('id', id).single()
         if (error || !m) { setError('Dossier introuvable.'); setLoading(false); return }
         setType(m.contract_type)
         setStatus(m.status)
@@ -137,14 +137,18 @@ export default function DossierPage() {
   const up = (fn: (x: CmiData) => void) => setD(prev => { const next = structuredClone(prev); fn(next); return next })
 
   function row(data: CmiData) {
+    const { ownerKind, owners, empresa, ...mandate } = data
     return {
-      agent_id: userId!,
-      contract_type: type,
-      status,
-      data,
-      signed_at: status === 'signed' ? (data.data || new Date().toISOString().slice(0, 10)) : null,
-      updated_at: new Date().toISOString(),
-      ...summaryColumns(data),
+      p_id: mandateId,
+      p_parties: { ownerKind, owners, empresa },
+      p_values: {
+        contract_type: type,
+        status,
+        data: mandate,
+        signed_at: status === 'signed' ? (data.data || new Date().toISOString().slice(0, 10)) : null,
+        updated_at: new Date().toISOString(),
+        ...summaryColumns(data),
+      },
     }
   }
 
@@ -153,18 +157,16 @@ export default function DossierPage() {
     if (!userId) return null
     setSaving(true)
     setError('')
-    const res = mandateId
-      ? await supabase.from('property_mandates').update(row(data)).eq('id', mandateId).select('id').single()
-      : await supabase.from('property_mandates').insert(row(data)).select('id').single()
+    const res = await supabase.rpc('save_mandate', row(data))
     setSaving(false)
     if (res.error) { setError('Erreur à l\'enregistrement : ' + res.error.message); return null }
     if (!mandateId) {
-      setMandateId(res.data.id)
+      setMandateId(res.data)
       // Met l'adresse de la page à jour sans recharger (les envois en cours continuent)
-      window.history.replaceState(null, '', `/dashboard/bien/${res.data.id}`)
+      window.history.replaceState(null, '', `/dashboard/bien/${res.data}`)
     }
     setSavedAt(new Date())
-    return res.data.id
+    return res.data
   }
 
   async function uploadFiles(files: File[]) {
