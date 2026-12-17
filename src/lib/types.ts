@@ -1,3 +1,5 @@
+import type { CriteriaValues, PROPERTY_TYPES } from './criteria-core'
+
 export type AgentPublic = {
   id: string
   name: string
@@ -24,6 +26,7 @@ export type Match = {
 }
 
 export type Buyer = {
+  criteria?: CriteriaValues
   id: string
   agent_id: string
   name: string
@@ -72,12 +75,14 @@ export type Agent = {
 }
 
 export type Property = {
+  criteria?: CriteriaValues
+  ano_construcao?: number | null
   id: string
   agent_id: string
   title: string
   description: string | null
   price: number
-  type: 'villa' | 'apartment' | 'land' | 'commercial' | 'other'
+  type: (typeof PROPERTY_TYPES)[number]
   status: 'active' | 'sold' | 'draft'
   location: string
   district: string | null

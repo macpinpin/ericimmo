@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { computeScore, type Criterion } from '@/lib/criteria-core'
 import { Resend } from 'resend'
 import type { Buyer, Property } from '@/lib/types'
 
@@ -9,80 +10,30 @@ function getClients() {
   }
 }
 
-function computeScore(buyer: Buyer, property: Property): number {
-  let score = 0
-
-  // Budget 30% — BLOQUANT si renseigné
-  if (buyer.budget_min === null && buyer.budget_max === null) {
-    score += 30
-  } else {
-    const inRange =
-      (buyer.budget_min === null || property.price >= buyer.budget_min) &&
-      (buyer.budget_max === null || property.price <= buyer.budget_max)
-    if (inRange) score += 30
-    else if (buyer.budget_max && property.price <= buyer.budget_max * 1.15) score += 15
-    else return 0 // trop loin du budget → pas de match
-  }
-
-  // Type 20% — BLOQUANT si renseigné
-  if (!buyer.property_type) {
-    score += 20
-  } else if (buyer.property_type === property.type) {
-    score += 20
-  } else {
-    return 0 // mauvais type → pas de match
-  }
-
-  // Location 25%
-  if (!buyer.district) {
-    score += 25
-  } else if (buyer.district === property.district) {
-    score += 10
-    if (!buyer.concelho) {
-      score += 15
-    } else if (buyer.concelho === property.concelho) {
-      score += 10
-      if (!buyer.freguesia || buyer.freguesia === property.freguesia) score += 5
-    }
-  }
-
-  // Bedrooms 15%
-  if (!buyer.bedrooms_min || (property.bedrooms ?? 0) >= buyer.bedrooms_min) score += 15
-
-  // Area 10%
-  const propArea = property.area_bruta_privativa || property.area_utile
-  if (!buyer.area_min && !buyer.area_max) {
-    score += 10
-  } else if (propArea) {
-    const inArea =
-      (buyer.area_min === null || propArea >= buyer.area_min) &&
-      (buyer.area_max === null || propArea <= buyer.area_max)
-    if (inArea) score += 10
-  }
-
-  return score
-}
-
 export async function runMatching(debug = false) {
   const { supabase, resend } = getClients()
   // 1. Fetch all data in parallel
-  const [{ data: buyers }, { data: properties }] = await Promise.all([
-    supabase.from('buyers').select('*'),
-    supabase.from('properties').select('*').eq('status', 'active'),
+  const [buyerRows, propertyRows, definitions] = await Promise.all([
+    supabase.from('buyer_forms').select('*'),
+    supabase.from('property_forms').select('*').eq('status', 'active'),
+    supabase.from('criteria_catalog').select('*').eq('on_match', true),
   ])
+  for (const result of [buyerRows, propertyRows, definitions]) {
+    if (result.error) throw result.error
+  }
+  const buyers = buyerRows.data ?? []
+  const properties = propertyRows.data ?? []
+  const criteria = (definitions.data ?? []) as Criterion[]
+  if (!buyers.length || !properties.length) return { matched: 0, buyers: buyers.length, properties: properties.length }
 
-  if (!buyers?.length || !properties?.length) return { matched: 0, buyers: buyers?.length ?? 0, properties: properties?.length ?? 0 }
-
-  // Réinitialiser les matchs existants à chaque run
-  await supabase.from('matches').delete().neq('id', '00000000-0000-0000-0000-000000000000')
-
+  // A diagnostic must be read-only. Keep existing statuses and notifications.
   if (debug) {
     const scores = (buyers as Buyer[]).flatMap(buyer =>
       (properties as Property[]).map(property => ({
         buyer: buyer.name,
         property: property.title,
         status: property.status,
-        score: computeScore(buyer, property),
+        score: computeScore(buyer, property, criteria),
       }))
     )
     return { debug: scores }
@@ -93,7 +44,7 @@ export async function runMatching(debug = false) {
 
   for (const buyer of buyers as Buyer[]) {
     for (const property of properties as Property[]) {
-      const score = computeScore(buyer, property)
+      const score = computeScore(buyer, property, criteria)
       if (score < 60) continue
       newMatchRows.push({ buyer, property, score })
     }
@@ -102,44 +53,30 @@ export async function runMatching(debug = false) {
   if (!newMatchRows.length) return { matched: 0 }
 
   // 3. Check which are already notified (batch query)
-  const { data: existingMatches } = await supabase
+  const { data: existingMatches, error: matchesError } = await supabase
     .from('matches')
-    .select('id, buyer_id, property_id, notified_at')
-    .in('buyer_id', newMatchRows.map(r => r.buyer.id))
-    .in('property_id', newMatchRows.map(r => r.property.id))
-
-  const alreadyNotified = new Set(
-    (existingMatches || [])
-      .filter(m => m.notified_at)
-      .map(m => `${m.buyer_id}:${m.property_id}`)
-  )
+    .select('id, buyer_id, property_id, notified_at, score')
+  if (matchesError) throw matchesError
   const existingMap = new Map(
-    (existingMatches || []).map(m => [`${m.buyer_id}:${m.property_id}`, m.id])
+    (existingMatches || []).map(m => [`${m.buyer_id}:${m.property_id}`, m])
   )
 
-  const toProcess = newMatchRows.filter(r => !alreadyNotified.has(`${r.buyer.id}:${r.property.id}`))
-  if (!toProcess.length) return { matched: 0 }
-
-  // 4. Upsert matches in DB (fast, no email yet)
+  const toProcess: typeof newMatchRows = []
   const now = new Date().toISOString()
-  for (const { buyer, property, score } of toProcess) {
-    const key = `${buyer.id}:${property.id}`
-    const payload = {
-      buyer_id: buyer.id,
-      property_id: property.id,
-      buyer_agent_id: buyer.agent_id,
-      seller_agent_id: property.agent_id,
-      score,
-      status: 'new',
-      notified_at: now,
-    }
-    const existingId = existingMap.get(key)
-    if (existingId) {
-      await supabase.from('matches').update(payload).eq('id', existingId)
-    } else {
-      await supabase.from('matches').insert(payload)
-    }
+  for (const row of newMatchRows) {
+    const { buyer, property, score } = row
+    const previous = existingMap.get(`${buyer.id}:${property.id}`)
+    if (previous?.notified_at && previous.score === score) continue
+    const { error } = previous
+      ? await supabase.from('matches').update({ score, notified_at: previous.notified_at || now }).eq('id', previous.id)
+      : await supabase.from('matches').insert({
+          buyer_id: buyer.id, property_id: property.id, buyer_agent_id: buyer.agent_id,
+          seller_agent_id: property.agent_id, score, status: 'new', notified_at: now,
+        })
+    if (error) throw error
+    if (!previous?.notified_at) toProcess.push(row)
   }
+  if (!toProcess.length) return { matched: 0 }
 
   // 5. Send emails in background (non-blocking)
   sendEmails(toProcess, supabase, resend).catch(console.error)

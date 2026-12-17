@@ -1,5 +1,19 @@
 # Optimisation Schema DB
 
+## 17 décembre 2026 — Critères des biens et des acheteurs en DEV
+
+[Migration](supabase/dev/20261217_criteres.sql) · [Droits et sauvegarde des fiches](supabase/dev/check-criteria.cjs) · [Recherche et scores](supabase/dev/check-matching.cjs)
+
+- Le catalogue commun comprend `categories_criteres`, `criteres` et `criteres_options`. Un agent peut ajouter ses propres définitions dans Paramètres → Gestion des critères. Les agents partagent les définitions. Seul le créateur peut modifier les siennes. Le format reste stable et les choix existants sont conservés. Une définition privée déjà renseignée sur un bien ne peut pas devenir publique.
+- Les huit attributs physiques de chaque bien passent dans `biens_criteres`. Les quatre préférences historiques des acheteurs passent dans `acheteurs_criteres`. Les valeurs sont identifiées par la fiche et le code du critère. Une absence de valeur, un zéro et la réponse « Non » restent distincts. La superficie de référence est la surface brute privative ou, à défaut, la surface utile. Le terrain reste séparé.
+- Les vues `property_forms` et `buyer_forms` reconstruisent les fiches avec les droits de l'appelant. Les RPC `save_property` et `save_buyer` enregistrent chaque fiche et ses valeurs dans la même transaction. Le catalogue et les deux minisites utilisent les mêmes filtres. Un changement de type conserve les valeurs masquées. Les importations et les mandats continuent d'utiliser la fiche reconstituée.
+- Le matching conserve le barème sur 100 et le seuil de 60. Un critère personnalisé activé pour le matching et renseigné par l'acheteur doit correspondre. Les bornes sont inclusives, un choix multiple requiert toutes les options cochées, le texte recherche une sous-chaîne sans distinction de casse. Le diagnostic ne supprime plus de rapprochements. L'historique déjà enregistré est conservé. Les routes de calcul et d'envoi restent désactivées en DEV.
+- La migration compare chaque fiche avant validation et garde les valeurs initiales hors de l'API dans `criteria_private.original_properties` et `criteria_private.original_buyers`. Les comptes Auth, les mandats, les vendeurs, les documents et les rapprochements n'ont aucune transformation à subir.
+
+### Retour arrière
+
+En cas d'échec de la migration, annuler la transaction. Après validation, conserver une sauvegarde fraîche des cinq tables puis rétablir les huit et quatre colonnes avec leurs types et contraintes initiaux à partir des vues courantes avant de rétablir le code `e5c8f06`. Restaurer le droit d'insertion de l'agent sur les biens. Les copies initiales servent à contrôler la reprise et ne reflètent pas les écritures ultérieures. Conserver les tables personnalisées pour éviter toute perte de données. Le code précédent seul ne suffit pas.
+
 ## 17 décembre 2026 — Vendeurs des mandats, DEV uniquement
 
 [Migration SQL](supabase/dev/20261217_vendeurs.sql) · [Tests](supabase/dev/check-vendeurs.cjs)

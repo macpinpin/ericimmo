@@ -124,7 +124,7 @@ export default function DossierPage() {
         setD(applyDefaults(withDefaults(m.data, agent?.name || ''), agent?.cmi_defaults))
         setPropertyId(m.property_id)
         if (m.property_id) {
-          const { data: p } = await supabase.from('properties').select('*').eq('id', m.property_id).single()
+          const { data: p } = await supabase.from('property_forms').select('*').eq('id', m.property_id).single()
           if (p) setProperty(p as Property)
         }
         const { data: files } = await supabase.from('property_documents').select('*').eq('mandate_id', id).order('uploaded_at')

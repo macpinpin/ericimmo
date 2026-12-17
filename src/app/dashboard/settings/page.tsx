@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import CriteriaManager from '@/components/CriteriaManager'
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -95,6 +96,7 @@ export default function SettingsPage() {
       </header>
 
       <div className="max-w-md mx-auto px-6 py-10 flex flex-col gap-6">
+        {userId && <CriteriaManager agentId={userId} />}
 
         {/* Bio */}
         <div className="bg-white rounded-2xl border border-gray-100 p-8">

@@ -1,0 +1,47 @@
+// Run from the repository root with Node 24. No database or email credentials.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const ts = require('typescript')
+function load(name) {
+  const js = ts.transpileModule(fs.readFileSync('src/lib/' + name + '.ts','utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText
+  const exports = {}
+  new Function('exports','require',js)(exports, k => {
+    assert.equal(k,'./criteria-core')
+    return core
+  })
+  return exports
+}
+const core = load('criteria-core')
+const { computeScore, propertyArea, matchesCriteria } = core
+const { filterProperties, EMPTY_FILTERS } = load('property-search')
+const flat = { price:300000,type:'apartment',bedrooms:0,area_bruta_privativa:87.5,area_utile:80,
+  criteria:{lift:false,terrace:9.75,view:['mer','ville'],exposure:'Sud',access:'Métro proche'} }
+const buyer = { property_type:'apartment',area_min:87.5,area_max:87.5 }
+const defs = ['lift','terrace','view','exposure','access'].map((code,i) =>
+  ({ code, kind:['boolean','decimal','multiple','single','text'][i],on_search:true,on_match:true,property_types:['apartment'] }))
+const choices = {lift:false,terrace:{min:9.75,max:10},view:['mer'],exposure:'Sud',access:'métro'}
+assert.equal(propertyArea(flat),87.5)
+assert.equal(propertyArea({...flat,area_bruta_privativa:0}),80)
+assert.equal(propertyArea({plot:350}),null)
+assert.equal(computeScore(buyer,flat),100)
+assert.equal(computeScore({...buyer,bedrooms_min:2},flat),85)
+assert.equal(computeScore({...buyer,area_max:87.49},flat),90)
+assert.equal(computeScore({...buyer,budget_max:280000},flat),85)
+assert.equal(computeScore({...buyer,property_type:'land'},flat),0)
+assert.equal(computeScore({area_min:1},{type:'land',plot:350}),90)
+assert.equal(computeScore({...buyer,criteria:choices},flat,defs),100)
+assert.equal(computeScore({...buyer,criteria:{lift:true}},flat,defs),0)
+assert.equal(computeScore({...buyer,criteria:{lift:true}},flat,[{...defs[0],on_match:false}]),100)
+assert.equal(matchesCriteria({...flat,criteria:{}},{lift:false},defs,'search'),false)
+assert.equal(matchesCriteria(flat,{view:['mer','parc']},defs,'search'),false)
+assert.equal(matchesCriteria(flat,{terrace:{min:10}},defs,'search'),false)
+assert.equal(matchesCriteria({...flat,type:'land'},choices,defs,'search'),false)
+const search = (filters,values={}) => filterProperties([flat,{...flat,is_offmarket:true},{type:'land',plot:350}],{...EMPTY_FILTERS,...filters},values,defs)
+assert.deepEqual(search({minArea:'87.5',maxArea:'87.5'},choices),[flat])
+assert.deepEqual(search({bedrooms:'1'}),[])
+assert.deepEqual(search({type:'land',minArea:'20'}),[])
+assert.deepEqual(search({type:'land',maxArea:'20'}),[{type:'land',plot:350}])
+assert.deepEqual(search({}, {lift:true}),[])
+console.log('Public filters and matching OK')

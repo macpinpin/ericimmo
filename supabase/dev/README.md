@@ -29,3 +29,7 @@ Les huit routes API, les inscriptions et le renvoi de courriels sont désactivé
 2. Configurer les variables de branche puis vérifier la cible DEV avant de lancer une Preview. Conserver la protection Vercel.
 3. Sur DEV uniquement, créer deux comptes de test confirmés sans envoi de mail, vendeur@example.invalid et acheteur@example.invalid. Vérifier les agents générés et la destination réelle de la connexion. Le paramètre de session ericimmo.seed_target doit correspondre à la référence DEV. Ce verrou déclaratif ne vérifie pas le serveur. Charger seed.sql hors migrations et vérifier les accès avec chaque compte.
 4. Associer uniquement test.e-mo-tec.com à la Preview develop. Confirmer la cible CNAME auprès de Vercel avant de créer l'entrée test chez OVH. Vérifier TLS, accès des testeurs, redirections Auth DEV et requêtes réseau vers DEV. Ne modifier ni le domaine racine ni la production.
+
+## Critères des biens
+
+Le jeu historique de test s'installe avant la migration des critères. En base isolée, après la séparation des vendeurs, vérifier que la cible est DEV, définir `set ericimmo.criteria_target='zumzvmeewcdsihecwuck'` dans la même session, puis appliquer une seule fois `20261217_criteres.sql`. Cette migration est coordonnée avec les écrans de la branche develop. Les contrôles de rôles et de transaction sont inclus dans `check-seed.cjs`. Exécuter également `node supabase/dev/check-matching.cjs` pour les filtres et la notation hors ligne.

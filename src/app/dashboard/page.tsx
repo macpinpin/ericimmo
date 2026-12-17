@@ -495,12 +495,12 @@ export default function DashboardPage() {
   }
 
   async function loadProperties(agentId: string) {
-    const { data } = await supabase.from('properties').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('property_forms').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
     setProperties(data || [])
   }
 
   async function loadBuyers(agentId: string) {
-    const { data } = await supabase.from('buyers').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('buyer_forms').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
     setBuyers(data || [])
   }
 
@@ -526,7 +526,7 @@ export default function DashboardPage() {
   async function loadMatches(agentId: string) {
     const { data } = await supabase
       .from('matches')
-      .select('*, buyer:buyers(*), property:properties(*), buyer_agent:agents!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agents!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
+      .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agents!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agents!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
       .order('created_at', { ascending: false })
     setMatches((data || []) as Match[])

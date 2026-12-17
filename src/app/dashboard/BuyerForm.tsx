@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Buyer } from '@/lib/types'
+import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
+import CriteriaFields from '@/components/CriteriaFields'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 
 type Props = {
@@ -40,6 +42,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     last_contact: buyer?.last_contact || new Date().toISOString().split('T')[0],
   })
 
+  const [criteria, setCriteria] = useState<CriteriaValues>(buyer?.criteria ?? {})
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
@@ -55,6 +58,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     const fullName = [form.first_name, form.last_name].filter(Boolean).join(' ')
 
     const payload = {
+      agent_id: agentId,
       name: fullName,
       first_name: form.first_name || null,
       last_name: form.last_name || null,
@@ -79,16 +83,14 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
       last_contact: form.last_contact || null,
     }
 
-    let result
-    if (buyer) {
-      result = await supabase.from('buyers').update(payload)
-        .eq('agent_id', agentId).eq('id', buyer.id).select().single()
-    } else {
-      result = await supabase.from('buyers').insert({ ...payload, agent_id: agentId }).select().single()
-    }
+    const result = await supabase.rpc('save_buyer', {
+      p_id: buyer?.id ?? null,
+      p_values: payload,
+      p_criteria: criteria,
+    }).single<Buyer>()
 
     if (result.error) setError(result.error.message)
-    else onSaved(result.data as Buyer)
+    else onSaved(result.data)
     setLoading(false)
   }
 
@@ -195,11 +197,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
               <label className={lbl}>Type de bien</label>
               <select className={inp} value={form.property_type} onChange={e => set('property_type', e.target.value)}>
                 <option value="">—</option>
-                <option value="villa">Villa / Maison</option>
-                <option value="apartment">Appartement</option>
-                <option value="land">Terrain</option>
-                <option value="commercial">Commercial</option>
-                <option value="other">Autre</option>
+                {PROPERTY_TYPES.map(type => <option key={type} value={type}>{PROPERTY_TYPE_LABELS[type]}</option>)}
               </select>
             </div>
             <div>
@@ -223,13 +221,15 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Surface min (m²)</label>
-              <input className={inp} type="number" value={form.area_min} onChange={e => set('area_min', e.target.value)} placeholder="100" />
+              <input className={inp} type="number" min="0" step="any" value={form.area_min} onChange={e => set('area_min', e.target.value)} placeholder="100" />
             </div>
             <div>
               <label className={lbl}>Surface max (m²)</label>
-              <input className={inp} type="number" value={form.area_max} onChange={e => set('area_max', e.target.value)} placeholder="300" />
+              <input className={inp} type="number" min={form.area_min || '0'} step="any" value={form.area_max} onChange={e => set('area_max', e.target.value)} placeholder="300" />
             </div>
           </div>
+
+          <CriteriaFields mode="buyer" propertyType={form.property_type} values={criteria} onChange={setCriteria} />
 
           {/* Localisation */}
           <div className="grid grid-cols-3 gap-4">
