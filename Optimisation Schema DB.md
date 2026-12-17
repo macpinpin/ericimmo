@@ -10,6 +10,13 @@
 - Le matching conserve le barème sur 100 et le seuil de 60. Un critère personnalisé activé pour le matching et renseigné par l'acheteur doit correspondre. Les bornes sont inclusives, un choix multiple requiert toutes les options cochées, le texte recherche une sous-chaîne sans distinction de casse. Le diagnostic ne supprime plus de rapprochements. L'historique déjà enregistré est conservé. Les routes de calcul et d'envoi restent désactivées en DEV.
 - La migration compare chaque fiche avant validation et garde les valeurs initiales hors de l'API dans `criteria_private.original_properties` et `criteria_private.original_buyers`. Les comptes Auth, les mandats, les vendeurs, les documents et les rapprochements n'ont aucune transformation à subir.
 
+### Contrôles sur DEV
+
+- Migration appliquée et version `8b981a9` testée sur l'URL Vercel de develop avec les deux agents de test. Création et renommage d'un critère, saisie d'un appartement de 87,5 m² avec zéro chambre et d'une recherche de 87,5 à 88 m². Données conservées après rechargement. Le deuxième agent peut exploiter le critère sans le modifier.
+- En navigation déconnectée, la valeur « Oui » isole le bien fictif, « Non » ne sélectionne aucun des biens sans réponse. Vérification du détail, des deux minisites et de la remise à zéro des filtres.
+- Calcul hors ligne avec le code du moteur et les champs utiles de DEV. Les 451 scores des 41 acheteurs face aux 11 biens actifs sont identiques à la simulation précédant la migration. Pour le couple fictif, le score passe de 100 à 0 si le critère demandé n'est pas satisfait. Aucun courriel envoyé.
+- Après retrait des seules fiches d'essai, les empreintes des 12 biens, 41 acheteurs, 85 rapprochements enregistrés, 11 mandats, 3 vendeurs et 20 documents sont identiques aux empreintes initiales. Le catalogue contient 9 définitions de base. Les tables de valeurs comptent 55 lignes pour les biens et 101 pour les acheteurs.
+
 ### Retour arrière
 
 En cas d'échec de la migration, annuler la transaction. Après validation, conserver une sauvegarde fraîche des cinq tables puis rétablir les huit et quatre colonnes avec leurs types et contraintes initiaux à partir des vues courantes avant de rétablir le code `e5c8f06`. Restaurer le droit d'insertion de l'agent sur les biens. Les copies initiales servent à contrôler la reprise et ne reflètent pas les écritures ultérieures. Conserver les tables personnalisées pour éviter toute perte de données. Le code précédent seul ne suffit pas.

@@ -22,6 +22,7 @@ const FILTER_LABELS: Record<string, Record<string, string>> = {
   allTypes:  { fr: 'Tous les types', pt: 'Todos os tipos',en: 'All types',      de: 'Alle Typen',    nl: 'Alle types', zh: '所有类型' },
   allBeds:   { fr: 'Peu importe',    pt: 'Qualquer',      en: 'Any',            de: 'Egal',          nl: 'Maakt niet uit', zh: '不限' },
   noResult:  { fr: 'Aucun bien ne correspond à vos critères.', pt: 'Nenhum imóvel corresponde.', en: 'No properties match.', de: 'Keine Treffer.', nl: 'Geen resultaten.', zh: '无匹配房产。' },
+  property:  { fr: 'bien disponible', pt: 'imóvel disponível', en: 'property available', de: 'Immobilie verfügbar', nl: 'woning beschikbaar', zh: '套房产' },
   properties:{ fr: 'biens disponibles', pt: 'imóveis disponíveis', en: 'properties available', de: 'Immobilien verfügbar', nl: 'woningen beschikbaar', zh: '套房产' },
   villa:     { fr: 'Villa / Maison', pt: 'Moradia / Casa', en: 'Villa / House', de: 'Villa / Haus', nl: 'Villa / Huis', zh: '别墅 / 房子' },
   apartment: { fr: 'Appartement',   pt: 'Apartamento',   en: 'Apartment',      de: 'Wohnung',       nl: 'Appartement',zh: '公寓' },
