@@ -24,7 +24,7 @@ function devMatchSummary({ matched, updated, removed, total }: Record<string, nu
     `${updated} ${updated === 1 ? 'actualisé' : 'actualisés'}`,
     `${removed} ${removed === 1 ? 'masqué' : 'masqués'}`,
   ]
-  return `Matching terminé. ${counts.join(' · ')}. Aucun e-mail envoyé.`
+  return `Matching terminé. ${counts.join(' · ')}.`
 }
 
 const PROPERTY_LIST = {
@@ -69,18 +69,23 @@ function InviteTab() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    const res = await fetch('/api/invite', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    })
-    const data = await res.json()
-    if (data.error) setError(data.error)
-    else {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return setError('Reconnectez-vous pour envoyer une invitation.')
+      const res = await fetch('/api/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify(form),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) return setError(data.error || 'Envoi impossible. Réessayez.')
       setSent(prev => [...prev, form.email])
       setForm({ name: '', email: '' })
+    } catch {
+      setError('Envoi impossible. Réessayez.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   const inp = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
@@ -106,8 +111,12 @@ function InviteTab() {
         </form>
 
         <div className="mt-4 p-4 bg-gray-50 rounded-xl">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Code beta envoyé</p>
-          <p className="text-lg font-bold text-orange-500 tracking-widest">HABITEO2025</p>
+          {isDev ? (
+            <p className="text-sm text-gray-600">En DEV, seuls les SuperUsers peuvent recevoir une invitation. Le lien ouvre la page de connexion.</p>
+          ) : <>
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Code beta envoyé</p>
+            <p className="text-lg font-bold text-orange-500 tracking-widest">HABITEO2025</p>
+          </>}
         </div>
       </div>
 
@@ -330,6 +339,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
 }
 
 function ProfileTab({ userId }: { userId: string }) {
+  const [superuser, setSuperuser] = useState<boolean | null>(null)
   const [form, setForm] = useState({ name: '', agency: '', phone: '', whatsapp: '', bio: '', powered_by: '', slug: '', contact_email: '' })
   const [photoUrl, setPhotoUrl] = useState('')
   const [loading, setLoading] = useState(true)
@@ -337,9 +347,10 @@ function ProfileTab({ userId }: { userId: string }) {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    supabase.from('agents').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email').eq('id', userId).single()
+    supabase.from('agents').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('id', userId).single()
       .then(({ data }) => {
         if (data) {
+          setSuperuser(data.superuser)
           setForm({
             name: data.name || '',
             agency: data.agency || '',
@@ -387,6 +398,11 @@ function ProfileTab({ userId }: { userId: string }) {
   return (
     <div className="max-w-lg">
       <h2 className="text-lg font-semibold text-gray-900 mb-6">Mon profil public</h2>
+      {isDev && superuser !== null && (
+        <p className="mb-4 text-sm text-gray-600">
+          SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Vous ne recevrez aucun e-mail de DEV.'}
+        </p>
+      )}
       <div className="bg-white rounded-2xl border border-gray-100 p-6">
         <div className="mb-6 pb-6 border-b border-gray-100">
           <PhotoCropper currentUrl={photoUrl} onUploaded={handlePhotoUploaded} userId={userId} />
@@ -853,7 +869,7 @@ export default function DashboardPage() {
             className={`mb-4 rounded-xl border px-4 py-3 text-sm ${matchNotice?.error
               ? 'border-red-100 bg-red-50 text-red-700'
               : 'border-gray-200 bg-white text-gray-700'}`}>
-            {running ? 'Recherche des correspondances en cours…' : matchNotice?.text || 'En DEV, le matching se lance manuellement et n’envoie aucun e-mail.'}
+            {running ? 'Recherche des correspondances en cours…' : matchNotice?.text || 'En DEV, le matching est manuel. Seuls les SuperUsers reçoivent les nouvelles correspondances par e-mail.'}
           </p>
         )}
 

@@ -1,17 +1,17 @@
 import { createClient } from '@supabase/supabase-js'
 import { computeScore, type Criterion } from '@/lib/criteria-core'
-import { Resend } from 'resend'
+import { sendAgentMail, isDevMail } from '@/lib/agent-mail'
 import type { Buyer, Property } from '@/lib/types'
 
 function getClients() {
   return {
     supabase: createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!),
-    resend: new Resend(process.env.RESEND_API_KEY),
   }
 }
 
 export async function runMatching(debug = false) {
-  const { supabase, resend } = getClients()
+  if (isDevMail()) throw new Error('Utilisez le matching manuel en DEV.')
+  const { supabase } = getClients()
   // 1. Fetch all data in parallel
   const [buyerRows, propertyRows, definitions] = await Promise.all([
     supabase.from('buyer_forms').select('*'),
@@ -78,14 +78,13 @@ export async function runMatching(debug = false) {
   }
   if (!toProcess.length) return { matched: 0 }
 
-  // 5. Send emails in background (non-blocking)
-  sendEmails(toProcess, supabase, resend).catch(console.error)
+  await sendEmails(toProcess, supabase)
 
   return { matched: toProcess.length }
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; score: number }>, supabase: any, resend: Resend) {
+async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; score: number }>, supabase: any) {
   // Fetch agent profiles (name + contact_email + phone + whatsapp)
   const agentIds = [...new Set(matches.flatMap(m => [m.buyer.agent_id, m.property.agent_id]))]
   type AgentProfile = { id: string; name: string; contact_email: string | null; email: string; phone: string | null; whatsapp: string | null }
@@ -115,7 +114,7 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
           <p style="margin:4px 0 0;font-size:13px;color:#555">✉️ <a href="mailto:${sellerAgentEmail}" style="color:#f97316">${sellerAgentEmail}</a></p>
         </div>` : ''
 
-      await resend.emails.send({
+      await sendAgentMail('match', {
         from: 'Habiteo Matching <invitation@e-mo-tec.com>',
         to: buyerAgentEmail,
         subject: `🔔 Match ${score}% — ${buyer.name} ↔ ${property.title}`,
@@ -157,7 +156,7 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
           <p style="margin:4px 0 0;font-size:13px;color:#555">✉️ <a href="mailto:${buyerAgentEmail}" style="color:#f97316">${buyerAgentEmail}</a></p>
         </div>` : ''
 
-      await resend.emails.send({
+      await sendAgentMail('match', {
         from: 'Habiteo Matching <invitation@e-mo-tec.com>',
         to: sellerAgentEmail,
         subject: `🔔 Match ${score}% — Acheteur potentiel pour "${property.title}"`,

@@ -33,7 +33,26 @@ async function runDevMatching(request: Request) {
   if (error || !data) {
     return Response.json({ error: 'Calcul des correspondances impossible en DEV.' }, { status: 500 })
   }
-  return Response.json(data, { headers: { 'Cache-Control': 'no-store' } })
+  const { new_agents: newAgents, ...counts } = data
+  if (Array.isArray(newAgents) && newAgents.length) {
+    try {
+      // One summary per eligible agent, only on new matches. No private records in the email.
+      const { mailSite, sendAgentMail } = await import('@/lib/agent-mail')
+      const agents = await client.from('agents').select('email').in('id', newAgents)
+        .is('owner_id', null).eq('superuser', true)
+      if (agents.error) throw agents.error
+      for (const agent of agents.data) {
+        await sendAgentMail('match', {
+          from: 'Habiteo Matching <invitation@e-mo-tec.com>', to: agent.email,
+          subject: 'Nouvelles correspondances immobilières',
+          html: `<p>Vous avez de nouvelles correspondances en DEV.</p><p><a href="${mailSite()}/dashboard">Ouvrir mon tableau de bord</a></p>`,
+        }).catch(() => console.error('Notification de matching DEV indisponible.'))
+      }
+    } catch {
+      console.error('Envoi du résumé des correspondances indisponible.')
+    }
+  }
+  return Response.json(counts, { headers: { 'Cache-Control': 'no-store' } })
 }
 
 export async function POST(request: Request) {

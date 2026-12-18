@@ -220,6 +220,7 @@ export function PropertyModal({
   const [contactForm, setContactForm] = useState({ name: '', email: '', phone: '', message: '' })
   const [contactSending, setContactSending] = useState(false)
   const [contactSent, setContactSent] = useState(false)
+  const [contactError, setContactError] = useState('')
   const youtubeId = p.video_url ? getYoutubeId(p.video_url) : null
   const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/agents/${agent.slug}?bien=${p.id}` : ''
   const shareText = encodeURIComponent(`${p.title} - ${shareUrl}`)
@@ -367,13 +368,21 @@ export function PropertyModal({
               <form onSubmit={async e => {
                 e.preventDefault()
                 setContactSending(true)
-                await fetch('/api/contact', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ ...contactForm, agentEmail: agent.email, propertyTitle: p.title, propertyUrl: shareUrl }),
-                })
-                setContactSending(false)
-                setContactSent(true)
+                setContactError('')
+                try {
+                  const res = await fetch('/api/contact', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...contactForm, agentSlug: agent.slug, propertyId: p.id }),
+                  })
+                  const data = await res.json()
+                  if (res.ok && data.success) setContactSent(true)
+                  else setContactError(data.error || 'Envoi impossible. Réessayez.')
+                } catch {
+                  setContactError('Envoi impossible. Réessayez.')
+                } finally {
+                  setContactSending(false)
+                }
               }} className="flex flex-col gap-3">
                 <p className="text-xs tracking-widest uppercase text-gray-500 mb-1">Contacter l&apos;agent</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -382,6 +391,7 @@ export function PropertyModal({
                 </div>
                 <input className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-orange-400 bg-white" placeholder="Téléphone" value={contactForm.phone} onChange={e => setContactForm(f => ({ ...f, phone: e.target.value }))} />
                 <textarea className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-orange-400 bg-white" rows={3} placeholder="Votre message..." value={contactForm.message} onChange={e => setContactForm(f => ({ ...f, message: e.target.value }))} />
+                {contactError && <p role="alert" className="text-sm text-red-600">{contactError}</p>}
                 <button type="submit" disabled={contactSending}
                   className="bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs tracking-widest uppercase font-medium py-2.5 transition-colors">
                   {contactSending ? 'Envoi…' : 'Envoyer ma demande'}

@@ -1,5 +1,15 @@
 # Optimisation Schema DB
 
+## 18 décembre 2026 — SuperUsers et récupération des comptes en DEV
+
+[Migration](supabase/dev/20261218145353_agent_mail_dev.sql) · [Droits](supabase/dev/check-mail-db.cjs) · [Tests des envois](supabase/dev/check-mail-routes.cjs)
+
+- `agents.superuser` est un booléen à NON par défaut. Les deux comptes confirmés désignés sont à OUI, les sept autres comptes et les quatre contacts privés à NON. Le statut est visible en lecture seule sur le profil DEV. Il n’élargit aucun droit sur les dossiers.
+- Les invitations, contacts, évaluations, résumés des nouveaux matchs et réinitialisations utilisent un filtre serveur. En DEV, seul un compte SuperUser dont Supabase Auth confirme l’adresse est admissible. L’adresse de contact éditable ne permet pas de rediriger le courrier de récupération. Le hook PostgreSQL `dev_block_auth_mail` neutralise les envois directs d’Auth. La clé Resend de DEV est distincte.
+- L’écran de connexion permet de demander un lien temporaire à usage unique. La réponse ne distingue pas un compte inconnu, non autorisé ou déjà sollicité. Le lien ouvre une page à double saisie. Seule la validation du nouveau mot de passe consomme le lien. L’envoi seul ne modifie aucun mot de passe.
+- Tests en base isolée et avec doubles HTTP pour les rôles, les limites d’envoi, la séparation DEV/PROD, le refus des destinataires multiples et les liens invalides ou réutilisés. Aucune migration ni publication en production.
+- Pour revenir au code `74ee7dc`, conserver la colonne et les permissions, le hook DEV et les surcharges vides des clés partagées. L’ancienne interface ne permet pas la récupération des comptes.
+
 ## 18 décembre 2026 — Intervenants des mandats et transactions, DEV uniquement
 
 [Migration](supabase/dev/20261218_transactions.sql) · [Tests de reprise et de droits](supabase/dev/check-transactions.cjs)

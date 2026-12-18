@@ -21,7 +21,16 @@ Le fichier local .env.development.local est ignoré par Git. Il reste dans ce do
 | NEXT_PUBLIC_SITE_URL | https://test.e-mo-tec.com (http://localhost:3000 en local) |
 | RESEND_API_KEY, ANTHROPIC_API_KEY, CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
 
-En DEV, seul le lancement manuel du matching est ouvert aux agents authentifiés. Les autres routes API, les inscriptions et le renvoi de courriels restent désactivés. Vérifier les valeurs effectives avant tout déploiement. Si Vercel refuse les surcharges vides, arrêter la configuration.
+Le matching DEV reste manuel. Les inscriptions, l’IA, le cron et le renvoi des confirmations d’inscription restent désactivés. Les règles de messagerie du 18 décembre s’appliquent aux contacts, invitations, nouvelles correspondances et récupérations de compte.
+
+## E-mails et récupération du mot de passe
+
+- Appliquer une seule fois `20261218145353_agent_mail_dev.sql` après les migrations des mandats et du matching. Vérifier la référence du projet puis fournir dans la session `ericimmo.criteria_target` et `ericimmo.mail_accounts` (les deux adresses de connexion confirmées, en minuscules, séparées par une virgule sans espaces). Les adresses de déploiement et les secrets restent hors du dépôt.
+- Activer le hook PostgreSQL Send Email sur `public.dev_block_auth_mail` dans Supabase DEV. Il n’expédie aucun message. Le serveur passe par la fonction Edge `dev-agent-mail` du dossier `agent-mail`, qui vérifie son propre jeton Bearer, utilise les clés natives du projet DEV, contrôle le destinataire et génère les liens de récupération. Le serveur Vercel ne reçoit aucune clé administrateur Supabase DEV.
+- Définir deux secrets pour Preview, branche develop uniquement. `DEV_MAIL_GATEWAY_TOKEN` est une valeur aléatoire de 32 octets encodée en hexadécimal. Seule son empreinte SHA-256 est déployée dans la fonction Edge avec authentification personnalisée. Pour une rotation, mettre à jour l’empreinte et la fonction. `DEV_RESEND_API_KEY` est une clé d’envoi dédiée au domaine de l’expéditeur. Redéployer la Preview après un changement. Sans clé, les envois sont bloqués. Ne pas réutiliser les valeurs de production.
+- Le lien DEV cible l’alias stable Vercel de develop, protégé par Vercel. Il vaut mieux ouvrir la Preview dans le navigateur avant de suivre le lien. Le fragment de récupération est retiré de la barre d’adresse. Après actualisation, rouvrir le lien du message. Le délai entre demandes pour un même compte est de 90 secondes.
+- Le filtre de récupération est réservé au rôle serveur. Un passage futur en production nécessitera une migration adaptée pour la colonne, les droits et la fonction `reserve_agent_mail`. Ne pas y installer le hook de blocage, la fonction Edge ni le matching de DEV. Le code PROD conserve son expéditeur et accepte les agents sans distinction de statut.
+- Exécuter `node supabase/dev/check-mail-routes.cjs` hors ligne et `node supabase/dev/check-seed.cjs` avec PGTEST pour les permissions et la reprise.
 
 ## Activation distante en attente
 
@@ -40,7 +49,7 @@ Après les critères, appliquer une seule fois `20261217_matching_manuel.sql` av
 
 Le calcul concerne les biens actifs et les acheteurs, pour les couples dont l'agent connecté gère au moins une des deux fiches. Les résultats se consultent dans Matchs → Tous. Les annonces confidentielles participent au calcul et conservent leurs restrictions de lecture. Une relance ne crée pas de doublon. Elle masque les correspondances devenues obsolètes et conserve les statuts existants.
 
-Le diagnostic public et le calcul planifié restent bloqués en DEV. Les résultats sont enregistrés sans appel au service de messagerie. Aucun nouveau rapprochement n'est marqué comme notifié. Conserver les protections de `next.config.ts`.
+Le diagnostic public et le calcul planifié restent bloqués en DEV. Depuis le 18 décembre, le calcul renvoie au serveur les identifiants distincts des agents ayant de nouveaux rapprochements. L’application tente un résumé par SuperUser concerné, sans les données des dossiers. Elle ne modifie pas le champ historique `notified_at` et ne renvoie au navigateur que les compteurs. Conserver les protections de `next.config.ts`.
 
 Tests hors ligne depuis la racine du dépôt sous Node 24, avec PGlite pour la suite de base de données.
 
