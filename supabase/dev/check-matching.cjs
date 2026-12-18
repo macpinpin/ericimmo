@@ -15,7 +15,10 @@ function load(name) {
 }
 const core = load('criteria-core')
 const { computeScore, propertyArea, matchesCriteria } = core
-const { filterProperties, EMPTY_FILTERS } = load('property-search')
+const { filterProperties, EMPTY_FILTERS, visibleFilters } = load('property-search')
+const hidden = visibleFilters({...EMPTY_FILTERS,type:'villa',district:'Faro',bedrooms:'3',
+  minArea:'50',maxArea:'120',minPrice:'150000',maxPrice:'250000'},new Set(['type']))
+assert.deepEqual(hidden,{...EMPTY_FILTERS,type:'villa'})
 const flat = { price:300000,type:'apartment',bedrooms:0,area_bruta_privativa:87.5,area_utile:80,
   criteria:{lift:false,terrace:9.75,view:['mer','ville'],exposure:'Sud',access:'Métro proche'} }
 const buyer = { property_type:'apartment',area_min:87.5,area_max:87.5 }

@@ -123,7 +123,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
           <p className="text-xs text-gray-500">Saisie sur la fiche du bien pour tous les agents.</p>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="accent-orange-500" name="on_search" defaultChecked={current?.on_search} />
-            Recherche publique
+            Publier sur les fiches publiques et proposer comme filtre
           </label>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="accent-orange-500" checked={buyer} onChange={event => {

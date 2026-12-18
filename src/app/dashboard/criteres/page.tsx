@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import CriteriaManager from '@/components/CriteriaManager'
+import SearchVisibility from '@/components/SearchVisibility'
 import { DEFAULT_WEIGHTS, WEIGHT_CODES, readWeights } from '@/lib/criteria-core'
 import { supabase } from '@/lib/supabase'
 
@@ -152,6 +153,7 @@ export default function CriteriaPage() {
       </header>
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <h1 className="text-2xl font-bold">Gestion des critères</h1>
+        <SearchVisibility key={'visibility-'+catalog.key} />
         <Scoring key={catalog.key} rows={catalog.rows} agentId={catalog.agentId} reload={()=>setVersion(v=>v+1)} />
       </div>
     </main>

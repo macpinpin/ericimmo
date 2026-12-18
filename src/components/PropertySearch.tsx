@@ -1,8 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { supabase } from '@/lib/supabase'
 import { PROPERTY_TYPES, useCriteria, type CriteriaValues } from '@/lib/property-criteria'
-import { EMPTY_FILTERS, filterProperties } from '@/lib/property-search'
+import { EMPTY_FILTERS, filterProperties, filterCode, visibleFilters } from '@/lib/property-search'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 import type { Lang } from '@/lib/translations'
 import type { Property } from '@/lib/types'
@@ -36,9 +37,35 @@ export function filterLabel(key: string, lang: Lang) {
 }
 
 export function usePropertySearch(properties: Property[]) {
-  const catalogue = useCriteria()
+  const definitions = useCriteria()
+  const [visible, setVisible] = useState<Set<string> | null>(null)
+  const [failed, setFailed] = useState(false)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [values, setValues] = useState<CriteriaValues>({})
+  useEffect(() => {
+    let request = 0
+    async function refresh() {
+      const current = ++request
+      const { data, error } = await supabase.from('search_filters').select('code').eq('search_visible', true)
+      if (current !== request) return
+      if (error) { setFailed(true); return }
+      const codes = new Set<string>(data.map(row => row.code))
+      setFailed(false)
+      setVisible(codes)
+      setFilters(prev => visibleFilters(prev, codes))
+      setValues(prev => Object.fromEntries(Object.entries(prev).filter(([code]) => codes.has(code))))
+    }
+    void refresh()
+    window.addEventListener('focus', refresh)
+    window.addEventListener('pageshow', refresh)
+    return () => {
+      request++
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('pageshow', refresh)
+    }
+  }, [])
+  const criteria = useMemo(() => definitions.criteria.filter(c => visible?.has(c.code)), [definitions.criteria, visible])
+  const catalogue = { ...definitions, criteria }
   const filtered = useMemo(() => filterProperties(properties, filters, values, catalogue.criteria),
     [properties, filters, values, catalogue.criteria])
   const hasFilters = Object.values(filters).some(Boolean) || Object.keys(values).length > 0
@@ -66,7 +93,7 @@ export function usePropertySearch(properties: Property[]) {
     setValues({})
   }
 
-  return { filtered, filters, setFilter, values, setValues, hasFilters, resetFilters, catalogue }
+  return { filtered, filters, setFilter, values, setValues, hasFilters, resetFilters, catalogue, visible, failed }
 }
 
 type SearchProps = { search: ReturnType<typeof usePropertySearch>, lang: Lang, agentSite?: boolean }
@@ -74,8 +101,17 @@ type SearchProps = { search: ReturnType<typeof usePropertySearch>, lang: Lang, a
 export function PropertyFilters({ search, lang, agentSite = false }: SearchProps) {
   const { filters, setFilter, values, setValues, hasFilters, resetFilters, catalogue } = search
   const districts = useMemo(() => getDistricts(), [])
-  const concelhos = useMemo(() => getConcelhos(filters.district), [filters.district])
-  const freguesias = useMemo(() => getFreguesias(filters.district, filters.concelho), [filters.district, filters.concelho])
+  const { visible, failed } = search
+  const allDistricts = !visible?.has('district')
+  const concelhos = useMemo(() => allDistricts
+    ? [...new Set(districts.flatMap(getConcelhos))].sort()
+    : getConcelhos(filters.district), [allDistricts, districts, filters.district])
+  const freguesias = useMemo(() => allDistricts
+    ? [...new Set(districts.flatMap(d => getFreguesias(d, filters.concelho)))].sort()
+    : getFreguesias(filters.district, filters.concelho), [allDistricts, districts, filters.district, filters.concelho])
+  if (!visible) return <p role="status" className="p-4 text-sm text-gray-500">
+    {failed ? 'Filtres indisponibles. Rechargez la page.' : 'Chargement des filtres…'}
+  </p>
   const inputStyle = agentSite
     ? 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-orange-400 transition-colors bg-white'
     : 'w-full bg-white border border-gray-200 px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-orange-400 transition-colors'
@@ -89,14 +125,14 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
     <div className="bg-gray-50 border-b border-gray-100 px-6 py-6">
       <div className={agentSite ? 'max-w-5xl mx-auto' : 'max-w-7xl mx-auto'}>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-          <label className={agentSite ? 'order-last' : undefined}>
+          {visible.has('type') && <label className={agentSite ? 'order-last' : undefined}>
             <span className={labelStyle}>{filterLabel('type', lang)}</span>
             <select className={inputStyle} value={filters.type} onChange={e => setFilter('type', e.target.value)}>
               <option value="">{filterLabel('allTypes', lang)}</option>
               {PROPERTY_TYPES.map(type => <option key={type} value={type}>{filterLabel(type, lang)}</option>)}
             </select>
-          </label>
-          {(['district', 'concelho', 'freguesia'] as const).map(key => (
+          </label>}
+          {(['district', 'concelho', 'freguesia'] as const).filter(key => visible.has(key)).map(key => (
             <label key={key}>
               <span className={labelStyle}>{filterLabel(key, lang)}</span>
               <select className={inputStyle} value={filters[key]} onChange={e => setFilter(key, e.target.value)}>
@@ -107,14 +143,14 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
           ))}
         </div>
         <div className="flex flex-wrap gap-4 items-end">
-          <label className="flex-1 min-w-[100px]">
+          {visible.has('bedrooms') && <label className="flex-1 min-w-[100px]">
             <span className={labelStyle}>{filterLabel('bedrooms', lang)}</span>
             <select className={inputStyle} value={filters.bedrooms} onChange={e => setFilter('bedrooms', e.target.value)}>
               <option value="">{filterLabel('allBeds', lang)}</option>
               {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}+</option>)}
             </select>
-          </label>
-          {(['minArea', 'maxArea', 'minPrice', 'maxPrice'] as const).map(key => (
+          </label>}
+          {(['minArea', 'maxArea', 'minPrice', 'maxPrice'] as const).filter(key => visible.has(filterCode(key))).map(key => (
             <label className="flex-1 min-w-[120px]" key={key}>
               <span className={labelStyle}>{filterLabel(key, lang)}</span>
               <input className={inputStyle} type="number" step="any" value={filters[key]}

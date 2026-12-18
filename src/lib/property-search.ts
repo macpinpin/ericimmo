@@ -6,6 +6,21 @@ export const EMPTY_FILTERS = {
   minArea: '', maxArea: '', minPrice: '', maxPrice: '',
 }
 
+export function visibleFilters(filters: typeof EMPTY_FILTERS, visible: Set<string>) {
+  const result = { ...filters }
+  for (const key of Object.keys(result) as (keyof typeof result)[]) {
+    const code = filterCode(key)
+    if (!visible.has(code)) result[key] = ''
+  }
+  return result
+}
+
+export function filterCode(key: keyof typeof EMPTY_FILTERS) {
+  if (key === 'minPrice' || key === 'maxPrice') return 'budget'
+  if (key === 'minArea' || key === 'maxArea') return 'area'
+  return key
+}
+
 export function filterProperties(
   properties: Property[],
   filters: typeof EMPTY_FILTERS,

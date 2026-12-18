@@ -1,5 +1,10 @@
 # Optimisation Schema DB
 
+## 18 décembre 2026 — Visibilité des filtres en DEV
+
+- [Migration](supabase/dev/20261218211320_search_visibility.sql). Dans Gestion des critères, les SuperUsers peuvent masquer puis réafficher chaque filtre du catalogue et des minisites. La case est cochée par défaut. Les bornes de prix et de superficie sont regroupées par critère.
+- La fonction `set_search_visible` ne modifie que `criteres.search_visible`. Les valeurs publiques, les préférences acheteurs, le matching et les pondérations sont conservés. Une définition privée ne peut pas être rendue publique depuis cette liste.
+
 ## 18 décembre 2026 — Pondérations du matching en DEV
 
 - [Migration](supabase/dev/20261218205244_matching_weights.sql) et [tests](supabase/dev/check-weights.cjs). La colonne `criteres.match_weight` reprend le type (20), le budget (30), le district (10), le concelho (10), la freguesia (5), les chambres (15) et la superficie (10). Les quatre nouvelles définitions de budget et de localisation utilisent les champs existants.
