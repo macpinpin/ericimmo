@@ -5,10 +5,11 @@
 [Migration](supabase/dev/20261218145353_agent_mail_dev.sql) · [Droits](supabase/dev/check-mail-db.cjs) · [Tests des envois](supabase/dev/check-mail-routes.cjs)
 
 - `agents.superuser` est un booléen à NON par défaut. Les deux comptes confirmés désignés sont à OUI, les sept autres comptes et les quatre contacts privés à NON. Le statut est visible en lecture seule sur le profil DEV. Il n’élargit aucun droit sur les dossiers.
-- Les invitations, contacts, évaluations, résumés des nouveaux matchs et réinitialisations utilisent un filtre serveur. En DEV, seul un compte SuperUser dont Supabase Auth confirme l’adresse est admissible. L’adresse de contact éditable ne permet pas de rediriger le courrier de récupération. Le hook PostgreSQL `dev_block_auth_mail` neutralise les envois directs d’Auth. La clé Resend de DEV est distincte.
+- Les invitations, contacts, évaluations, résumés des nouveaux matchs et réinitialisations utilisent un filtre serveur. En DEV, seul un compte SuperUser dont Supabase Auth confirme l’adresse est admissible. L’adresse de contact éditable ne permet pas de rediriger le courrier de récupération. Le hook PostgreSQL `dev_block_auth_mail` neutralise les envois directs d’Auth. Les e-mails DEV portent la mention `[DEV]` et utilisent l’expéditeur `invitation@e-mo-tec.com`.
 - L’écran de connexion permet de demander un lien temporaire à usage unique. La réponse ne distingue pas un compte inconnu, non autorisé ou déjà sollicité. Le lien ouvre une page à double saisie. Seule la validation du nouveau mot de passe consomme le lien. L’envoi seul ne modifie aucun mot de passe.
 - Tests en base isolée et avec doubles HTTP pour les rôles, les limites d’envoi, la séparation DEV/PROD, le refus des destinataires multiples et les liens invalides ou réutilisés. Aucune migration ni publication en production.
-- Pour revenir au code `74ee7dc`, conserver la colonne et les permissions, le hook DEV et les surcharges vides des clés partagées. L’ancienne interface ne permet pas la récupération des comptes.
+- Après deux refus HTTP 403 du compte de test sans domaine vérifié, la Preview `develop` hérite de la clé Resend partagée. Seule la surcharge vide de cette branche a été retirée. Le code ignore les variables de test Resend. Le contrôle de la branche, de la base DEV et du jeton de la fonction Edge précède tout envoi.
+- Pour couper les envois ou reconstruire une version antérieure, rétablir une surcharge vide de `RESEND_API_KEY` sur Preview `develop` et redéployer. Conserver la colonne, les permissions et le hook DEV. Le code `74ee7dc` ne propose pas de récupération des comptes.
 
 ## 18 décembre 2026 — Intervenants des mandats et transactions, DEV uniquement
 

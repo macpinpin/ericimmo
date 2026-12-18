@@ -30,22 +30,26 @@ export function escapeHtml(value: unknown) {
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
-function transport() {
-  const key = isDevMail() ? process.env.DEV_RESEND_API_KEY : process.env.RESEND_API_KEY
-  if (!key?.trim()) throw new Error('Envoi non configuré.')
-  return new Resend(key)
+function devTransportAllowed() {
+  return process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF === 'develop' &&
+    Boolean(process.env.DEV_MAIL_GATEWAY_TOKEN?.trim())
 }
 
 export function mailReady() {
-  return isDevMail() ? Boolean(process.env.DEV_MAIL_GATEWAY_TOKEN && process.env.DEV_RESEND_API_KEY?.trim())
-    : Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.RESEND_API_KEY?.trim())
+  return Boolean(process.env.RESEND_API_KEY?.trim()) &&
+    (isDevMail() ? devTransportAllowed() : Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()))
+}
+
+function transport() {
+  if (!mailReady()) throw new Error('Envoi non configuré.')
+  return new Resend(process.env.RESEND_API_KEY!)
 }
 
 // The gateway authenticates the server and checks the confirmed Auth address.
 // No session or Supabase admin key is sent to or accepted from the browser.
 async function authorizeDev(email: string, kind: Kind | 'recovery') {
   const token = process.env.DEV_MAIL_GATEWAY_TOKEN
-  if (!token || !isDevMail()) throw new Error('Accès DEV non configuré.')
+  if (!token || !isDevMail() || !mailReady()) throw new Error('Accès DEV non configuré.')
   const response = await fetch(devUrl + '/functions/v1/dev-agent-mail', {
     method: 'POST', cache: 'no-store', redirect: 'error',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
@@ -62,7 +66,10 @@ async function deliver(mail: Mail) {
     from: mail.from, to: mail.to, replyTo: mail.replyTo, html: mail.html,
     subject: (dev ? '[DEV] ' : '') + mail.subject,
   })
-  if (error || !data?.id) throw new Error('Envoi refusé.')
+  if (error || !data?.id) {
+    if (dev) console.error('DEV mail rejected', error?.statusCode ?? 'unknown')
+    throw new Error('Envoi refusé.')
+  }
   // Never log a recipient, the request, or the link.
   if (dev) console.info('DEV mail accepted', data.id)
 }

@@ -20,4 +20,15 @@ check({ VERCEL_ENV: 'production' });
 for (const key of ['ANTHROPIC_API_KEY','RESEND_API_KEY','SUPABASE_SERVICE_ROLE_KEY','CRON_SECRET']) {
   check({ [key]: 'dummy' });
 }
-console.log('10 checks OK');
+const shared = { NODE_ENV: 'production', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'develop',
+  DEV_MAIL_GATEWAY_TOKEN: 'dummy', RESEND_API_KEY: 'shared-test' };
+check(shared, true);
+check({ ...shared, DEV_MAIL_GATEWAY_TOKEN: ' ' });
+check({ ...shared, VERCEL_GIT_COMMIT_REF: 'feature' });
+check({ ...shared, VERCEL_ENV: 'development' });
+check({ ...shared, VERCEL_ENV: 'production' });
+check({ ...shared, NEXT_PUBLIC_SUPABASE_URL: 'https://bznztsufkektfabevojb.supabase.co' });
+for (const key of ['ANTHROPIC_API_KEY','SUPABASE_SERVICE_ROLE_KEY','CRON_SECRET']) {
+  check({ ...shared, [key]: 'dummy' });
+}
+console.log('19 checks OK');

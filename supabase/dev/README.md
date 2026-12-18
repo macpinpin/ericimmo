@@ -19,7 +19,8 @@ Le fichier local .env.development.local est ignoré par Git. Il reste dans ce do
 | NEXT_PUBLIC_SUPABASE_URL | https://zumzvmeewcdsihecwuck.supabase.co |
 | NEXT_PUBLIC_SUPABASE_ANON_KEY | clé publique du projet DEV |
 | NEXT_PUBLIC_SITE_URL | https://test.e-mo-tec.com (http://localhost:3000 en local) |
-| RESEND_API_KEY, ANTHROPIC_API_KEY, CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
+| RESEND_API_KEY | clé partagée héritée sur Preview develop, vide en local |
+| ANTHROPIC_API_KEY, CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
 
 Le matching DEV reste manuel. Les inscriptions, l’IA, le cron et le renvoi des confirmations d’inscription restent désactivés. Les règles de messagerie du 18 décembre s’appliquent aux contacts, invitations, nouvelles correspondances et récupérations de compte.
 
@@ -27,7 +28,8 @@ Le matching DEV reste manuel. Les inscriptions, l’IA, le cron et le renvoi des
 
 - Appliquer une seule fois `20261218145353_agent_mail_dev.sql` après les migrations des mandats et du matching. Vérifier la référence du projet puis fournir dans la session `ericimmo.criteria_target` et `ericimmo.mail_accounts` (les deux adresses de connexion confirmées, en minuscules, séparées par une virgule sans espaces). Les adresses de déploiement et les secrets restent hors du dépôt.
 - Activer le hook PostgreSQL Send Email sur `public.dev_block_auth_mail` dans Supabase DEV. Il n’expédie aucun message. Le serveur passe par la fonction Edge `dev-agent-mail` du dossier `agent-mail`, qui vérifie son propre jeton Bearer, utilise les clés natives du projet DEV, contrôle le destinataire et génère les liens de récupération. Le serveur Vercel ne reçoit aucune clé administrateur Supabase DEV.
-- Définir deux secrets pour Preview, branche develop uniquement. `DEV_MAIL_GATEWAY_TOKEN` est une valeur aléatoire de 32 octets encodée en hexadécimal. Seule son empreinte SHA-256 est déployée dans la fonction Edge avec authentification personnalisée. Pour une rotation, mettre à jour l’empreinte et la fonction. `DEV_RESEND_API_KEY` est une clé d’envoi dédiée au domaine de l’expéditeur. Redéployer la Preview après un changement. Sans clé, les envois sont bloqués. Ne pas réutiliser les valeurs de production.
+- Définir `DEV_MAIL_GATEWAY_TOKEN` uniquement sur Preview develop. Ce jeton est une valeur aléatoire de 32 octets encodée en hexadécimal. Seule son empreinte SHA-256 est déployée dans la fonction Edge avec authentification personnalisée. Pour une rotation, mettre à jour l’empreinte et la fonction.
+- Le serveur utilise `RESEND_API_KEY` pour envoyer depuis le domaine vérifié de production. Les variables de test `DEV_RESEND_API_KEY` et `DEV_RESEND_TEST_TO` sont ignorées. La clé partagée est acceptée en DEV uniquement pour Preview develop avec le jeton de la fonction Edge et la base DEV. Le contrôle des destinataires reste obligatoire, y compris pour les réinitialisations. Pour suspendre les envois, surcharger `RESEND_API_KEY` avec une valeur vide sur Preview develop et redéployer.
 - Le lien DEV cible l’alias stable Vercel de develop, protégé par Vercel. Il vaut mieux ouvrir la Preview dans le navigateur avant de suivre le lien. Le fragment de récupération est retiré de la barre d’adresse. Après actualisation, rouvrir le lien du message. Le délai entre demandes pour un même compte est de 90 secondes.
 - Le filtre de récupération est réservé au rôle serveur. Un passage futur en production nécessitera une migration adaptée pour la colonne, les droits et la fonction `reserve_agent_mail`. Ne pas y installer le hook de blocage, la fonction Edge ni le matching de DEV. Le code PROD conserve son expéditeur et accepte les agents sans distinction de statut.
 - Exécuter `node supabase/dev/check-mail-routes.cjs` hors ligne et `node supabase/dev/check-seed.cjs` avec PGTEST pour les permissions et la reprise.

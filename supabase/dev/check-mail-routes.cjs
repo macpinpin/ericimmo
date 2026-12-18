@@ -6,7 +6,7 @@ const dev = {
   NEXT_PUBLIC_APP_ENV: 'dev', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'develop',
   NEXT_PUBLIC_SUPABASE_URL: 'https://zumzvmeewcdsihecwuck.supabase.co',
   NEXT_PUBLIC_SUPABASE_ANON_KEY: 'test-public', DEV_MAIL_GATEWAY_TOKEN: 'preview-token',
-  DEV_RESEND_API_KEY: 'preview-only', RESEND_API_KEY: 'must-not-use-in-dev',
+  DEV_RESEND_API_KEY: 'ignored', RESEND_API_KEY: 'test-live',
 }
 const production = {
   VERCEL_ENV: 'production', VERCEL_GIT_COMMIT_REF: 'main', SUPABASE_SERVICE_ROLE_KEY: 'test-service',
@@ -98,7 +98,8 @@ function scenario(env) {
     await d.tasks.shift()()
   }
   assert.equal(d.mails.length,4)
-  assert.ok(d.mails.every(m=>m.key==='preview-only' && m.body.to===allowed))
+  assert.ok(d.mails.every(m=>m.key==='test-live' && m.body.to===allowed && m.body.subject.startsWith('[DEV] ')))
+  assert.equal(d.mails.at(-1).body.from,'EricImmo <invitation@e-mo-tec.com>')
   assert.ok(d.mails.at(-1).body.html.includes(d.mail.mailSite()+'/reset-password#token_hash='+token))
   assert.ok(!d.mails.at(-1).body.html.includes('untrusted.invalid'))
   const update = {token_hash:token,password:'only-a-fixture',user_id:'untrusted'}
@@ -110,9 +111,16 @@ function scenario(env) {
   assert.equal((await d.change(update)).status,410)
   assert.deepEqual(d.changes,[{password:update.password}])
   assert.deepEqual(d.signouts,[{scope:'local'}])
-  const unconfigured = scenario({...dev,DEV_RESEND_API_KEY:''})
-  assert.equal((await unconfigured.ask(allowed)).status,503)
-  assert.equal(unconfigured.tasks.length,0)
+  for (const extra of [{RESEND_API_KEY:''},{DEV_MAIL_GATEWAY_TOKEN:' '},{VERCEL_ENV:'development'},
+    {VERCEL_GIT_COMMIT_REF:'feature'},{VERCEL_GIT_COMMIT_REF:undefined}]) {
+    const blocked = scenario({...dev,...extra})
+    assert.equal((await blocked.ask(allowed)).status,503)
+    assert.equal(blocked.tasks.length,0)
+    await assert.rejects(blocked.mail.sendAgentMail('match',{to:allowed}))
+    await assert.rejects(blocked.mail.sendPasswordReset(allowed))
+    assert.equal(blocked.calls.length,0)
+    assert.equal(blocked.mails.length,0)
+  }
   assert.throws(()=>scenario({...production,VERCEL_ENV:'preview'}).mail.mailSite())
   assert.throws(()=>scenario({...dev,VERCEL_ENV:'production'}).mail.mailSite())
   const p = scenario(production)
@@ -120,6 +128,8 @@ function scenario(env) {
   await p.tasks.shift()()
   for (const kind of ['contact','match','invite']) await p.mail.sendAgentMail(kind,{to:ordinary,subject:'Test'})
   assert.equal(p.mails.length,4)
+  assert.equal(p.mails[0].body.from,d.mails.at(-1).body.from)
+  assert.ok(p.mails.every(m=>!m.body.subject.startsWith('[DEV] ')))
   assert.ok(p.mails.every(m=>m.key==='test-live' && m.body.to===ordinary))
   assert.equal(p.calls.length,0)
   console.log('Offline mail policy, fixed origin, reset privacy, single-use token and PROD simulation OK')
