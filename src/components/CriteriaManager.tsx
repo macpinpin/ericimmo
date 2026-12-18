@@ -148,7 +148,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
   )
 }
 
-export default function CriteriaManager({ agentId, onSaved }: { agentId: string; onSaved?: () => void }) {
+export default function CriteriaManager({ onSaved }: { onSaved?: () => void }) {
   const { criteria, loading, error, reload } = useCriteria()
   const [edit, setEdit] = useState<Criterion | null | undefined>(undefined)
   const [notice, setNotice] = useState('')
@@ -161,7 +161,7 @@ export default function CriteriaManager({ agentId, onSaved }: { agentId: string;
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-6 text-gray-900">
       <h2 className="mb-1 text-lg font-bold">Critères personnalisés</h2>
-      <p className="mb-5 text-sm text-gray-500">Ces critères complètent les champs de base. Seul leur créateur peut les modifier.</p>
+      <p className="mb-5 text-sm text-gray-500">Tous les SuperUsers peuvent modifier les critères personnalisés du catalogue.</p>
       {edit !== undefined ? (
         <CriterionForm current={edit} criteria={criteria} cancel={() => setEdit(undefined)} saved={name => {
           setNotice(`Critère « ${name} » enregistré.`)
@@ -187,10 +187,8 @@ export default function CriteriaManager({ agentId, onSaved }: { agentId: string;
                       <p className="text-xs text-gray-500">{criterion.category} · {kinds[criterion.kind]}</p>
                       <p className="text-xs text-gray-600">{criterion.on_match ? 'Obligatoire si demandé' : 'Hors matching'}</p>
                     </div>
-                    {criterion.created_by === agentId && (
-                      <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}
-                        className="text-sm font-semibold text-orange-600 hover:underline">Modifier</button>
-                    )}
+                    <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}
+                      className="text-sm font-semibold text-orange-600 hover:underline">Modifier</button>
                   </li>
                 ))}
               </ul>

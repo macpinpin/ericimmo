@@ -20,7 +20,7 @@ const notes: Record<string, string> = {
 }
 const fields = (rows: Row[]) => Object.fromEntries(rows.map(row => [row.code, String(row.match_weight)]))
 
-function Scoring({ rows, agentId, reload }: { rows: Row[]; agentId: string; reload: () => void }) {
+function Scoring({ rows, reload }: { rows: Row[]; reload: () => void }) {
   const [saved, setSaved] = useState(() => fields(rows))
   const [values, setValues] = useState<Fields>(() => fields(rows))
   const [saving, setSaving] = useState(false)
@@ -114,7 +114,7 @@ function Scoring({ rows, agentId, reload }: { rows: Row[]; agentId: string; relo
       </div>
     </form>
     {dirty ? <p className="text-sm text-gray-600">Enregistrez ou annulez les pondérations avant de modifier les critères personnalisés.</p>
-      : <CriteriaManager agentId={agentId} onSaved={reload} />}
+      : <CriteriaManager onSaved={reload} />}
     </>
   )
 }
@@ -122,7 +122,7 @@ function Scoring({ rows, agentId, reload }: { rows: Row[]; agentId: string; relo
 export default function CriteriaPage() {
   const router = useRouter()
   const [version,setVersion] = useState(0)
-  const [catalog,setCatalog] = useState<{rows: Row[]; agentId: string; key: number} | null>(null)
+  const [catalog,setCatalog] = useState<{rows: Row[]; key: number} | null>(null)
   const [failed,setFailed] = useState(false)
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function CriteriaPage() {
       if (!active) return
       if (result.error) throw result.error
       readWeights(result.data)
-      setCatalog({rows:result.data,agentId:user.id,key:version})
+      setCatalog({rows:result.data,key:version})
     }
     void load().catch(()=>{if(active) setFailed(true)})
     return ()=>{active=false}
@@ -154,7 +154,7 @@ export default function CriteriaPage() {
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <h1 className="text-2xl font-bold">Gestion des critères</h1>
         <SearchVisibility key={'visibility-'+catalog.key} />
-        <Scoring key={catalog.key} rows={catalog.rows} agentId={catalog.agentId} reload={()=>setVersion(v=>v+1)} />
+        <Scoring key={catalog.key} rows={catalog.rows} reload={()=>setVersion(v=>v+1)} />
       </div>
     </main>
   )

@@ -41,6 +41,7 @@ module.exports = async function checkMail(db) {
   await db.exec(fs.readFileSync('supabase/dev/20261218202112_superuser_directory.sql', 'utf8'))
   await db.exec(fs.readFileSync('supabase/dev/20261218205244_matching_weights.sql', 'utf8'))
   await db.exec(fs.readFileSync('supabase/dev/20261218211320_search_visibility.sql', 'utf8'))
+  await db.exec(fs.readFileSync('supabase/dev/20261218211934_shared_criteria_management.sql', 'utf8'))
   await db.exec('begin')
   try {
     assert.deepEqual((await rows('select id from agents where superuser')).map(a => a.id).sort(), [seller,buyer].sort())
@@ -69,7 +70,14 @@ module.exports = async function checkMail(db) {
     const def = {label:'Test admin',category:'Tests',kind:'boolean',options:[],property_types:['apartment'],
       on_search:true,on_buyer:true,on_match:true}
     const {code} = await one('select save_criterion(null,$1) code',[def])
+    await login(buyer)
     await db.query('select save_criterion($1,$2)',[code,{...def,label:'Test admin modifié'}])
+    assert.deepEqual(await one('select label,created_by from criteres where code=$1',[code]),
+      {label:'Test admin modifié',created_by:seller})
+    await login(other)
+    await denied("select save_criterion('" + code + "','{}')")
+    await login(seller)
+    console.log('Shared criterion edits and original author OK')
     await require('./check-weights.cjs')(db,login,seller,other,code)
     const snapshot = () => rows('select code,on_search,on_buyer,on_match,match_weight from criteres order by code')
     const beforeVisibility = await snapshot()

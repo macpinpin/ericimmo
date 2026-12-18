@@ -1,5 +1,9 @@
 # Optimisation Schema DB
 
+## 18 décembre 2026 — Gestion partagée des critères en DEV
+
+- [Migration](supabase/dev/20261218211934_shared_criteria_management.sql). Tous les SuperUsers peuvent modifier les critères personnalisés, quel que soit leur créateur. La colonne `created_by` conserve l’auteur initial. Les agents ordinaires gardent leurs droits de lecture et les protections des formats et des valeurs privées restent en place.
+
 ## 18 décembre 2026 — Visibilité des filtres en DEV
 
 - [Migration](supabase/dev/20261218211320_search_visibility.sql). Dans Gestion des critères, les SuperUsers peuvent masquer puis réafficher chaque filtre du catalogue et des minisites. La case est cochée par défaut. Les bornes de prix et de superficie sont regroupées par critère.
