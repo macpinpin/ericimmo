@@ -1,5 +1,17 @@
 # Optimisation Schema DB
 
+## 18 décembre 2026 — Intervenants des mandats et transactions, DEV uniquement
+
+[Migration](supabase/dev/20261218_transactions.sql) · [Tests de reprise et de droits](supabase/dev/check-transactions.cjs)
+
+- Les colonnes facultatives `consultant_agent_id` et `angariador_agent_id` de `property_mandates` référencent `agents.id`. L'agent responsable du dossier reste `agent_id`. Le texte du contrat, le NIF et les pièces restent indépendants des changements de l'annuaire. La saisie libre reste possible.
+- Sur 12 mandats, 10 consultants ont été rattachés au responsable du dossier par correspondance unique du nom, et 10 Angariadores par correspondance unique du nom et du téléphone. Deux mandats sans identification suffisante restent sans lien. Contrôle avant/après des colonnes historiques, vendeurs, agents, biens, acheteurs, documents et rapprochements sans écart.
+- `transactions` rattache une vente à un mandat et à un acheteur. Le bien reste celui du mandat. Le responsable du mandat peut choisir un de ses acheteurs ou la référence d'un acheteur d'un confrère ayant une correspondance active sur le bien. Les coordonnées de ce dernier restent privées.
+- `transactions_agents` mémorise les rôles, les agents, les agences et les parts de commission. La fonction `save_transaction` enregistre les deux tables ensemble, recalcule les montants par différence des cumuls arrondis au centime et refuse les données périmées, les doublons de rôle pour une même personne et les répartitions supérieures à 100 %.
+- Une vente finalisée exige un bien rattaché, une date, un prix positif, un acheteur et au moins un intervenant. La commission doit être intégralement répartie si elle est positive. Une seule vente finalisée par mandat. Les états finalisé et annulé sont en lecture seule. La publication du bien reste gérée séparément.
+- Dans le tableau de bord, Transactions regroupe les ventes de l'agent et ses participations. Le responsable gère le dossier. Un autre agent désigné peut consulter le résumé et ses propres lignes uniquement. Aucun accès anonyme, aucune écriture directe des agents sur ces deux tables.
+- En cas de retour à la version `6b10b39`, conserver les deux tables et les liens. Les appels historiques de `save_mandate` restent compatibles. L'ancien écran ne sait pas présenter une transaction ni signaler correctement le refus de supprimer un dossier lié. Éviter les suppressions de dossiers depuis cette ancienne version.
+
 ## 17 décembre 2026 — Matching manuel en DEV
 
 [Migration DEV](supabase/dev/20261217_matching_manuel.sql) · [Contrôles SQL](supabase/dev/check-manual-matching.cjs) · [Contrôles de la route](supabase/dev/check-match-route.cjs)

@@ -337,6 +337,8 @@ export function fmtDate(s: string): string {
 export type Mandate = {
   id: string
   agent_id: string
+  consultant_agent_id?: string | null
+  angariador_agent_id?: string | null
   property_id: string | null
   contract_type: CmiType
   status: CmiStatus

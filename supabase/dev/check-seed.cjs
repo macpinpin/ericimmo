@@ -71,6 +71,7 @@ assert.equal(await count('agents'),4);
 await require('./check-vendeurs.cjs')(db);
 await require('./check-criteria.cjs')(db);
 await require('./check-manual-matching.cjs')(db);
+await require('./check-transactions.cjs')(db);
 await assert.rejects(db.exec("update properties set agent_id=(select id from colleagues limit 1)"), /foreign key/);
 await db.exec("delete from properties where id in (select property_id from colleagues)");
 assert.equal(await count('colleagues where property_id is not null'),0);

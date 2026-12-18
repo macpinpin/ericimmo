@@ -8,6 +8,7 @@ import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import PropertyForm from './PropertyForm'
 import BuyerForm from './BuyerForm'
 import ColleagueForm from './ColleagueForm'
+import SalesList from './SalesList'
 import { CMI_TYPES, ownersLabel, withDefaults, type Mandate } from '@/lib/cmi'
 import ListToolbar, { applyListFilters, collectPlaces, DEFAULT_FILTERS, type ListFilters } from './ListToolbar'
 
@@ -458,7 +459,7 @@ export default function DashboardPage() {
   const router = useRouter()
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'properties' | 'buyers' | 'colleagues' | 'matches' | 'invite' | 'profile'>('properties')
+  const [tab, setTab] = useState<'properties' | 'buyers' | 'colleagues' | 'matches' | 'sales' | 'invite' | 'profile'>('properties')
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [agentSlug, setAgentSlug] = useState<string | null>(null)
   const [profileComplete, setProfileComplete] = useState(true)
@@ -533,9 +534,11 @@ export default function DashboardPage() {
 
   async function deleteMandate(id: string) {
     if (!confirm('Supprimer ce dossier (mandat et documents) ?')) return
-    const { data: files } = await supabase.from('property_documents').select('file_url').eq('mandate_id', id)
+    const { data: files, error: fileError } = await supabase.from('property_documents').select('file_url').eq('mandate_id', id)
+    if (fileError) return alert('Impossible de vérifier les documents de ce dossier.')
+    const { error } = await supabase.from('property_mandates').delete().eq('id', id).select('id').single()
+    if (error) return alert(error.code === '23503' ? 'Ce mandat est lié à une transaction.' : 'Suppression du dossier impossible.')
     if (files?.length) await supabase.storage.from('property-documents').remove(files.map(f => f.file_url))
-    await supabase.from('property_mandates').delete().eq('id', id)
     setMandates(prev => prev.filter(m => m.id !== id))
   }
 
@@ -608,13 +611,15 @@ export default function DashboardPage() {
 
   async function deleteProperty(id: string) {
     if (!confirm('Supprimer ce bien ?')) return
-    await supabase.from('properties').delete().eq('id', id)
+    const { error } = await supabase.from('properties').delete().eq('id', id).select('id').single()
+    if (error) return alert('Suppression impossible. Vérifiez les transactions liées au bien.')
     setProperties(prev => prev.filter(p => p.id !== id))
   }
 
   async function deleteBuyer(id: string) {
     if (!confirm('Supprimer cet acheteur ?')) return
-    await supabase.from('buyers').delete().eq('id', id)
+    const { error } = await supabase.from('buyers').delete().eq('id', id).select('id').single()
+    if (error) return alert(error.code === '23503' ? 'Cet acheteur est lié à une transaction.' : 'Suppression impossible.')
     setBuyers(prev => prev.filter(b => b.id !== id))
   }
 
@@ -658,7 +663,7 @@ export default function DashboardPage() {
     if (!confirm('Supprimer ce collègue ?')) return
     if (!user) return
     const { error } = await supabase.from('agents').delete().eq('owner_id', user.id).eq('id', id).select('id').single()
-    if (error) return alert(error.message)
+    if (error) return alert(error.code === '23503' ? 'Ce collègue est lié à un mandat ou une transaction.' : 'Suppression impossible.')
     setColleagues(prev => prev.filter(c => c.id !== id))
   }
 
@@ -817,6 +822,10 @@ export default function DashboardPage() {
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🤝 Collègues ({colleagues.length})
           </button>
+          <button onClick={() => setTab('sales')}
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            Transactions
+          </button>
           <button onClick={() => setTab('matches')}
             className={`relative px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🔔 Matchs ({matches.length})
@@ -847,6 +856,8 @@ export default function DashboardPage() {
             {running ? 'Recherche des correspondances en cours…' : matchNotice?.text || 'En DEV, le matching se lance manuellement et n’envoie aucun e-mail.'}
           </p>
         )}
+
+        {tab === 'sales' && <SalesList mandates={mandates} properties={properties} buyers={buyers} />}
 
         {/* ── Onglet Biens ── */}
         {tab === 'properties' && (

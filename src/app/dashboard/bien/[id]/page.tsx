@@ -4,6 +4,7 @@
 //   1. Documents  – dépôt des pièces + lecture automatique
 //   2. Mandat     – contrat de médiation (CMI), imprimable
 //   3. Annonce    – fiche publiée sur le site
+//   4. Transactions – acheteur, rôles et commissions
 // L'id de l'URL est celui du mandat (« nouveau » pour un nouveau dossier).
 
 import { useEffect, useState } from 'react'
@@ -18,11 +19,13 @@ import {
 } from '@/lib/cmi'
 import { mergeExtraction, type Extraction, type MergeReport } from '@/lib/cmi-extraction'
 import CmiForm from '../CmiForm'
+import TransactionsPanel from '../TransactionsPanel'
+import { loadTransactionAgents, type TransactionAgentOption } from '@/lib/transactions'
 import DocumentsPanel, { type DossierDoc } from '../DocumentsPanel'
 import PropertyForm, { type PropertyPrefill } from '../../PropertyForm'
 import { importListing, type ImportedListing } from '@/lib/import-listing'
 
-type Tab = 'documents' | 'mandat' | 'annonce'
+type Tab = 'documents' | 'mandat' | 'annonce' | 'transactions'
 
 const IMAGE_OK = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_PDF = 15 * 1024 * 1024
@@ -86,6 +89,10 @@ export default function DossierPage() {
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>(id === 'nouveau' ? 'documents' : 'mandat')
 
+  const [agents, setAgents] = useState<TransactionAgentOption[]>([])
+  const [agentWarning, setAgentWarning] = useState('')
+  const [consultantId, setConsultantId] = useState<string | null>(null)
+  const [angariadorId, setAngariadorId] = useState<string | null>(null)
   const [type, setType] = useState<CmiType>('exclusivo')
   const [status, setStatus] = useState<CmiStatus>('draft')
   const [d, setD] = useState<CmiData>(withDefaults(null))
@@ -112,16 +119,26 @@ export default function DossierPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/login'); return }
       setUserId(user.id)
+      try {
+        setAgents(await loadTransactionAgents())
+      } catch {
+        setAgentWarning('Liste des agents indisponible. Rechargez la page avant de modifier les intervenants.')
+      }
       const { data: agent } = await supabase.from('agents').select('name, cmi_defaults').eq('id', user.id).single()
       setDefaults(agent?.cmi_defaults || null)
       if (id === 'nouveau') {
+        setConsultantId(user.id)
         setD(applyDefaults(withDefaults(null, agent?.name || ''), agent?.cmi_defaults))
       } else {
         const { data: m, error } = await supabase.from('mandate_forms').select('*').eq('id', id).single()
         if (error || !m) { setError('Dossier introuvable.'); setLoading(false); return }
         setType(m.contract_type)
         setStatus(m.status)
-        setD(applyDefaults(withDefaults(m.data, agent?.name || ''), agent?.cmi_defaults))
+        // Saved text belongs to this CMI, even when an agent changes profile.
+        setD(withDefaults(m.data))
+        setConsultantId(m.consultant_agent_id)
+        setAngariadorId(m.angariador_agent_id)
+        if (window.location.hash === '#transactions') setTab('transactions')
         setPropertyId(m.property_id)
         if (m.property_id) {
           const { data: p } = await supabase.from('property_forms').select('*').eq('id', m.property_id).single()
@@ -145,6 +162,8 @@ export default function DossierPage() {
         contract_type: type,
         status,
         data: mandate,
+        consultant_agent_id: consultantId,
+        angariador_agent_id: data.angariadorNA ? null : angariadorId,
         signed_at: status === 'signed' ? (data.data || new Date().toISOString().slice(0, 10)) : null,
         updated_at: new Date().toISOString(),
         ...summaryColumns(data),
@@ -294,12 +313,14 @@ export default function DossierPage() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-gray-400">Chargement…</p></div>
 
+  const summary = summaryColumns(d)
   const report: MergeReport | null = d.lecture ? { filled: d.lecture.filled, conflicts: d.lecture.conflicts } : null
   const title = property?.title || ownersLabel(d) || d.imovel.morada || 'Nouveau bien'
   const TABS: [Tab, string][] = [
     ['documents', `📎 Documents${docs.length ? ` (${docs.length})` : ''}`],
     ['mandat', '📝 Mandat (CMI)'],
     ['annonce', property ? '🏡 Annonce' : '🏡 Annonce (à créer)'],
+    ['transactions', 'Transactions'],
   ]
 
   return (
@@ -313,7 +334,7 @@ export default function DossierPage() {
       </header>
 
       <div className="max-w-4xl mx-auto px-6 pt-6">
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+        <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           {TABS.map(([t, label]) => (
             <button key={t} type="button" onClick={() => setTab(t)}
               className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -323,7 +344,7 @@ export default function DossierPage() {
         </div>
       </div>
 
-      {!property && (
+      {!property && tab !== 'transactions' && (
         <div className="max-w-4xl mx-auto px-6 pt-5">
           {imported ? (
             <div className="bg-green-50 border border-green-100 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-sm text-green-800">
@@ -350,6 +371,24 @@ export default function DossierPage() {
       )}
 
       <div className="max-w-4xl mx-auto px-6 py-6">
+        {agentWarning && <p role="alert" className="mb-4 text-sm text-red-600">{agentWarning}</p>}
+        {tab === 'transactions' && userId && (
+          mandateId ? (
+            <TransactionsPanel key={mandateId} mandateId={mandateId} propertyId={propertyId}
+              agentId={userId} agents={agents} consultantId={consultantId} angariadorId={angariadorId}
+              price={summary.price ?? property?.price ?? null}
+              commissionType={d.remuneracaoModo === 'percent' ? 'percentage' : 'fixed'}
+              commissionPercentage={summary.commission_percentage}
+              commissionFixedAmount={summary.commission_fixed_amount} />
+          ) : (
+            <div className="rounded-2xl border border-gray-100 bg-white p-6">
+              <p className="text-sm text-gray-600">Enregistrez le mandat pour y rattacher une transaction.</p>
+              <button type="button" onClick={() => save()} disabled={saving}
+                className="mt-4 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">Enregistrer le mandat</button>
+              {error && <p role="alert" className="mt-3 text-red-500">{error}</p>}
+            </div>
+          )
+        )}
         {tab === 'documents' && (
           <DocumentsPanel
             docs={docs} uploading={uploading} analysing={analysing} error={docError}
@@ -359,6 +398,8 @@ export default function DossierPage() {
         )}
         {tab === 'mandat' && (
           <CmiForm d={d} up={up} type={type} setType={setType} status={status} setStatus={setStatus}
+            agents={agents} consultantId={consultantId} angariadorId={angariadorId}
+            onConsultantChange={setConsultantId} onAngariadorChange={setAngariadorId}
             angariadorRemembered={!!defaults && JSON.stringify({ a: defaults.angariador, n: !!defaults.angariadorNA }) === JSON.stringify({ a: d.angariador, n: d.angariadorNA })}
             onRememberAngariador={rememberAngariador} />
         )}
@@ -379,7 +420,7 @@ export default function DossierPage() {
         )}
       </div>
 
-      {tab !== 'annonce' && (
+      {tab !== 'annonce' && tab !== 'transactions' && (
         <div className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-100 px-6 py-3">
           <div className="max-w-4xl mx-auto flex items-center justify-end gap-3">
             {error && <p className="text-sm text-red-500 mr-auto">{error}</p>}

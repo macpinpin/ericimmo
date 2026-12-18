@@ -7,6 +7,7 @@ import {
   amountToWords, percentToWords, missingFields,
   type CmiData, type CmiType, type CmiStatus, type Owner, type Person,
 } from '@/lib/cmi'
+import type { TransactionAgentOption } from '@/lib/transactions'
 
 const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-orange-400 transition-colors'
 
@@ -39,6 +40,33 @@ function Sel<T extends string>({ label, value, onChange, options, className = ''
       <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
       <select className={inp} value={value} onChange={e => onChange(e.target.value as T)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function AgentSelect({ label, agents, value, onChange }: {
+  label: string
+  agents: TransactionAgentOption[]
+  value: string | null
+  onChange: (agent: TransactionAgentOption | null) => void
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
+      <select className={inp} value={value ?? ''} onChange={event => {
+        const id = event.target.value
+        if (!id) return onChange(null)
+        const agent = agents.find(a => a.id === id)
+        if (agent) onChange(agent)
+      }}>
+        <option value="">Saisie libre (sans lien)</option>
+        {value && !agents.some(a => a.id === value) && <option value={value} disabled>Agent lié indisponible</option>}
+        {agents.map(a => (
+          <option key={a.id} value={a.id}>
+            {[a.name || 'Sans nom', a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · ')}
+          </option>
+        ))}
       </select>
     </label>
   )
@@ -94,9 +122,17 @@ function PersonFields({ p, onChange }: { p: Person; onChange: (p: Person) => voi
   )
 }
 
-export default function CmiForm({ d, up, type, setType, status, setStatus, angariadorRemembered, onRememberAngariador }: {
+export default function CmiForm({
+  d, up, type, setType, status, setStatus, angariadorRemembered, onRememberAngariador,
+  agents, consultantId, angariadorId, onConsultantChange, onAngariadorChange,
+}: {
   d: CmiData
   up: (fn: (x: CmiData) => void) => void
+  agents: TransactionAgentOption[]
+  consultantId: string | null
+  angariadorId: string | null
+  onConsultantChange: (id: string | null) => void
+  onAngariadorChange: (id: string | null) => void
   angariadorRemembered: boolean
   onRememberAngariador: () => void
   type: CmiType
@@ -109,6 +145,30 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
   const setIm = <K extends keyof CmiData['imovel']>(k: K, v: CmiData['imovel'][K]) => up(x => { x.imovel[k] = v })
 
   const missing = missingFields(d)
+
+  // The text printed on a contract is independent of later directory edits.
+  // Never update it on page load, on unlink, or on a signed/terminated mandate.
+  function chooseConsultant(agent: TransactionAgentOption | null) {
+    if (agent && status === 'draft' && d.consultor !== agent.name) {
+      if (d.consultor.trim() && !window.confirm('Remplacer le nom du consultant dans le brouillon par celui de l’agent sélectionné ?')) return
+      up(x => { x.consultor = agent.name })
+    }
+    onConsultantChange(agent?.id ?? null)
+  }
+
+  function chooseAngariador(agent: TransactionAgentOption | null) {
+    if (agent && status === 'draft') {
+      const hasData = Object.values(d.angariador).some(v => v?.trim())
+      if (hasData && !window.confirm('Remplacer les coordonnées de l’Angariador dans le brouillon ? Le NIF et le numéro de pièce seront effacés et devront être renseignés pour cet agent.')) return
+      up(x => {
+        x.angariador = {
+          nome: agent.name, telefone: agent.phone || '', email: agent.contact_email || agent.email || '',
+          documento: '', nif: '',
+        }
+      })
+    }
+    onAngariadorChange(agent?.id ?? null)
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -138,10 +198,14 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
             ))}
           </div>
           {type === 'semi_exclusivo' && <p className="text-xs text-gray-400">Si le propriétaire vend lui-même, il doit 50 % de la commission (clause 8).</p>}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 md:grid-cols-3">
             <F label="N.º de registo SAFTI" value={d.registo} onChange={v => up(x => { x.registo = v })} />
-            <F className="col-span-2" label="Consultor (représente la Mediadora)" value={d.consultor} onChange={v => up(x => { x.consultor = v })} />
+            <AgentSelect label="Consultant lié" agents={agents} value={consultantId} onChange={chooseConsultant} />
+            <F label="Consultor (représente la Mediadora)" value={d.consultor} onChange={v => up(x => { x.consultor = v })} />
           </div>
+          <p className="text-xs text-gray-500 -mt-2">{status === 'draft'
+            ? 'Les champs saisis sont ceux du contrat. Choisir « Saisie libre » retire le lien sans effacer ces champs.'
+            : 'Les liens avec les agents peuvent être renseignés sans modifier le texte du contrat.'}</p>
           <div>
             <span className="block text-xs font-medium text-gray-500 mb-2">Objet</span>
             <div className="flex gap-6">
@@ -316,8 +380,12 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
         <Section n={5} title="5. Autres clauses" hint="Pour une clause qui ne s'applique pas, cochez « sans objet » : le contrat affichera « — » au lieu de pointillés.">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Angariador imobiliário (clause 4)</p>
-            <Check label="Sans angariador" checked={d.angariadorNA} onChange={v => up(x => { x.angariadorNA = v })} />
+            <Check label="Sans angariador" checked={d.angariadorNA} onChange={v => {
+              if (v) onAngariadorChange(null)
+              up(x => { x.angariadorNA = v })
+            }} />
           </div>
+          {!d.angariadorNA && <AgentSelect label="Angariador lié" agents={agents} value={angariadorId} onChange={chooseAngariador} />}
           {!d.angariadorNA && <div className="grid grid-cols-3 gap-3">
             <F label="Nom" value={d.angariador.nome} onChange={v => up(x => { x.angariador.nome = v })} />
             <F label="CC / BI n.º" value={d.angariador.documento} onChange={v => up(x => { x.angariador.documento = v })} />

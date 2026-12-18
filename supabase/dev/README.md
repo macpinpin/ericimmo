@@ -48,3 +48,9 @@ Tests hors ligne depuis la racine du dépôt sous Node 24, avec PGlite pour la s
 - `node supabase/dev/check-match-route.cjs`
 - `node supabase/dev/check-matching.cjs`
 - `node supabase/dev/check-seed.cjs` inclut les contrôles de parité du calcul SQL avec `computeScore` et les tests d'isolation. Relancer ces contrôles lors de toute évolution du barème ou des critères.
+
+## Ventes et intervenants
+
+La migration DEV `20261218_transactions.sql` vient après le matching manuel et requiert le même contrôle de cible. Elle est déjà appliquée à la branche DEV. Les tests de `check-transactions.cjs` sont exécutés dans la base jetable de `check-seed.cjs`. Aucun compte distant ni message sortant ne sont nécessaires pour ces tests.
+
+L'onglet Transactions du dossier sert à enregistrer une vente. Le tableau de bord réunit les dossiers et participations accessibles à l'agent. La personne qui finalise vérifie les intervenants, les agences et les parts avant confirmation. La mise en vente ou le passage au statut vendu restent pilotés dans l'onglet Annonce.
