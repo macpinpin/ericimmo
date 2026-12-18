@@ -1,5 +1,11 @@
 # Optimisation Schema DB
 
+## 18 décembre 2026 — Administration et nouvelles images en DEV
+
+- [Migration](supabase/dev/20261218202112_superuser_directory.sql). Le statut SuperUser conditionne la gestion des critères dans Paramètres et les écritures via `save_criterion`. Les autres agents continuent à utiliser le catalogue. Chaque créateur SuperUser conserve la gestion de ses critères.
+- L’annuaire du tableau de bord utilise `agency_directory`. La base vérifie le compte connecté, limite les résultats aux noms et conserve la confidentialité des contacts privés. Les agents sans agence sont regroupés séparément.
+- Les nouvelles images des biens, des annonces importées, des dossiers et des profils sont limitées à 1280 × 720 ou 720 × 1280 avant stockage, sans agrandissement. Les PDF et les images existantes sont conservés. Aucun traitement en masse.
+
 ## 18 décembre 2026 — SuperUsers et récupération des comptes en DEV
 
 [Migration](supabase/dev/20261218145353_agent_mail_dev.sql) · [Droits](supabase/dev/check-mail-db.cjs) · [Tests des envois](supabase/dev/check-mail-routes.cjs)

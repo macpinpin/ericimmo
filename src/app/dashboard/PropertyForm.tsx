@@ -2,6 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
 import CriteriaFields from '@/components/CriteriaFields'
@@ -84,16 +85,22 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
   async function uploadFiles(files: FileList | File[]) {
     setUploading(true)
     const urls: string[] = []
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue
-      const ext = file.name.split('.').pop()
-      const path = `${agentId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error } = await supabase.storage.from('property-images').upload(path, file)
-      if (!error) {
-        const { data } = supabase.storage.from('property-images').getPublicUrl(path)
-        urls.push(data.publicUrl)
+    const failed: string[] = []
+    setError('')
+    for (const original of Array.from(files)) {
+      try {
+        const file = await hdImage(original)
+        const ext = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1]
+        const path = `${agentId}/${crypto.randomUUID()}.${ext}`
+        const bucket = supabase.storage.from('property-images')
+        const { error } = await bucket.upload(path, file, { contentType: file.type })
+        if (error) throw error
+        urls.push(bucket.getPublicUrl(path).data.publicUrl)
+      } catch {
+        failed.push(original.name)
       }
     }
+    if (failed.length) setError('Photos non chargées : ' + failed.join(', '))
     setUploadedImages(prev => [...prev, ...urls])
     setUploading(false)
   }
@@ -429,7 +436,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
                 <>
                   <p className="text-3xl mb-2">📸</p>
                   <p className="text-gray-500 text-sm font-medium">Glissez vos photos ici</p>
-                  <p className="text-gray-400 text-xs mt-1">ou cliquez pour sélectionner depuis votre Mac</p>
+                  <p className="text-gray-500 text-xs mt-1">ou cliquez pour les sélectionner · Réduction HD automatique</p>
                 </>
               )}
             </div>
@@ -529,7 +536,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || uploading}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
             >
               {loading ? 'Enregistrement…' : property ? 'Enregistrer les modifications' : 'Ajouter le bien'}

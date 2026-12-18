@@ -11,6 +11,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
+import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 import {
@@ -27,10 +28,8 @@ import { importListing, type ImportedListing } from '@/lib/import-listing'
 
 type Tab = 'documents' | 'mandat' | 'annonce' | 'transactions'
 
-const IMAGE_OK = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_PDF = 15 * 1024 * 1024
 
-/** Réduit les photos (téléphone) à 2400 px en JPEG pour la lecture et le stockage. */
 async function prepareFile(file: File): Promise<File> {
   if (file.type === 'application/pdf') {
     if (file.size > MAX_PDF) throw new Error(`« ${file.name} » dépasse 15 Mo`)
@@ -39,19 +38,8 @@ async function prepareFile(file: File): Promise<File> {
   if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
     throw new Error(`« ${file.name} » : format non pris en charge (PDF ou photo uniquement)`)
   }
-  let bitmap: ImageBitmap
-  try { bitmap = await createImageBitmap(file) } catch {
-    throw new Error(`« ${file.name} » : impossible d'ouvrir cette photo (format HEIC ?). Exportez-la en JPEG.`)
-  }
-  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height))
-  if (scale === 1 && IMAGE_OK.includes(file.type) && file.size < 3 * 1024 * 1024) return file
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.85))
-  if (!blob) throw new Error(`« ${file.name} » : conversion impossible`)
-  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
+  try { return await hdImage(file) }
+  catch { throw new Error(`« ${file.name} » : conversion HD impossible. Essayez le format JPEG.`) }
 }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()

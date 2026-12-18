@@ -22,13 +22,15 @@ export default function SettingsPage() {
   const [bioLoading, setBioLoading] = useState(false)
   const [bioSuccess, setBioSuccess] = useState(false)
   const [userId, setUserId] = useState<string | null>(null)
+  const [superuser, setSuperuser] = useState(false)
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) return
       setUserId(user.id)
-      supabase.from('agents').select('powered_by, bio').eq('id', user.id).single()
+      supabase.from('agents').select('powered_by, bio, superuser').eq('account_id', user.id).single()
         .then(({ data }) => {
+          setSuperuser(data?.superuser === true)
           if (data?.powered_by) setPoweredBy(data.powered_by)
           if (data?.bio) setBio(data.bio)
         })
@@ -96,7 +98,7 @@ export default function SettingsPage() {
       </header>
 
       <div className="max-w-md mx-auto px-6 py-10 flex flex-col gap-6">
-        {userId && <CriteriaManager agentId={userId} />}
+        {superuser && userId && <CriteriaManager agentId={userId} />}
 
         {/* Bio */}
         <div className="bg-white rounded-2xl border border-gray-100 p-8">
@@ -136,7 +138,7 @@ export default function SettingsPage() {
         {/* Texte "Powered by" */}
         <div className="bg-white rounded-2xl border border-gray-100 p-8">
           <h2 className="text-lg font-bold text-gray-900 mb-1">Texte sous votre nom</h2>
-          <p className="text-xs text-gray-400 mb-5">Affiché en petit sous "Eric Perniaux" sur votre page publique</p>
+          <p className="text-xs text-gray-400 mb-5">Affiché en petit sous « Eric Perniaux » sur votre page publique</p>
           {poweredBySuccess && (
             <div className="bg-green-50 text-green-700 px-4 py-3 rounded-xl mb-4 font-medium text-sm">
               ✅ Enregistré !

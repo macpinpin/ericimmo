@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { hdImage } from '@/lib/hd-image'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
@@ -146,7 +147,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
   const imgRef = useRef<HTMLImageElement | null>(null)
   const SIZE = 230
 
-  function loadFile(file: File) {
+  async function loadFile(file: File) {
     const reader = new FileReader()
     reader.onload = ev => {
       const src = ev.target?.result as string
@@ -154,7 +155,8 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
       setOriginalUrl(null) // nouvelle photo = pas d'original en DB
       setZoom(1); setOffsetX(0); setOffsetY(0)
     }
-    reader.readAsDataURL(file)
+    try { reader.readAsDataURL(await hdImage(file)) }
+    catch { alert('Impossible de préparer cette photo. Essayez une image JPEG ou PNG.') }
   }
 
   function loadOriginalForEdit() {
@@ -478,6 +480,7 @@ export default function DashboardPage() {
   const [tab, setTab] = useState<'properties' | 'buyers' | 'colleagues' | 'matches' | 'sales' | 'invite' | 'profile'>('properties')
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [agentSlug, setAgentSlug] = useState<string | null>(null)
+  const [isSuperuser, setIsSuperuser] = useState(false)
   const [profileComplete, setProfileComplete] = useState(true)
   const isAdmin = user?.email === 'macpinpin@me.com'
 
@@ -509,7 +512,8 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login'); return }
     setUser({ id: user.id, email: user.email! })
-    supabase.from('agents').select('name,slug,phone,bio,photo_url,contact_email').eq('id', user.id).single().then(async ({ data }) => {
+    supabase.from('agents').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
+      setIsSuperuser(data?.superuser === true)
       if (data?.slug) setAgentSlug(data.slug)
       if (!data?.phone && !data?.bio && !data?.photo_url) setProfileComplete(false)
       // Inscription avec confirmation d'e-mail : le nom saisi est resté dans le
@@ -765,7 +769,7 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between">
+      <header className="bg-white border-b border-gray-100 px-6 py-4 flex flex-wrap gap-4 items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="text-2xl">🏠</span>
           <div>
@@ -773,9 +777,10 @@ export default function DashboardPage() {
             <p className="text-xs text-gray-400">{user?.email}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <a href="/biens" className="text-sm text-gray-400 hover:text-gray-600">🌐 Site public</a>
           {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-500 hover:underline font-medium">Voir ma page →</a>}
+          {isSuperuser && <a href="/dashboard/agences" className="text-sm font-medium text-orange-700 hover:text-orange-900">Agences et agents</a>}
           <a href="/dashboard/settings" className="text-sm text-gray-400 hover:text-gray-600">⚙️ Paramètres</a>
           <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-gray-600">Déconnexion</button>
         </div>
