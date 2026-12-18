@@ -1,5 +1,6 @@
 'use client'
 
+import { useId } from 'react'
 import { useCriteria, type CriteriaValues, type Criterion } from '@/lib/property-criteria'
 
 type Catalogue = ReturnType<typeof useCriteria>
@@ -22,6 +23,7 @@ function Field({ criterion, value, range, update }: {
   update: (next?: Value) => void
 }) {
   const { kind, options, unit } = criterion
+  const radioGroup = useId()
   const title = unit ? `${criterion.label} (${unit})` : criterion.label
 
   if (kind === 'multiple') {
@@ -38,6 +40,23 @@ function Field({ criterion, value, range, update }: {
                   update(next.length ? next : undefined)
                 }} />
               <span className="break-all">{option}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    )
+  }
+
+  if (range && kind === 'boolean') {
+    return (
+      <fieldset className="min-w-0">
+        <legend className={label}>{title}</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-2 py-1">
+          {([['Oui',true],['Non',false],['Pas important',undefined]] as const).map(([text, choice]) => (
+            <label key={text} className="flex items-center gap-1.5 text-sm text-gray-700">
+              <input type="radio" name={radioGroup} className="accent-orange-500" value={String(choice ?? '')}
+                checked={(value ?? undefined) === choice} onChange={() => update(choice)} />
+              {text}
             </label>
           ))}
         </div>

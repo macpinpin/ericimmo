@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
-import CriteriaManager from '@/components/CriteriaManager'
+import Link from 'next/link'
 
 export default function SettingsPage() {
   const router = useRouter()
@@ -98,7 +98,12 @@ export default function SettingsPage() {
       </header>
 
       <div className="max-w-md mx-auto px-6 py-10 flex flex-col gap-6">
-        {superuser && userId && <CriteriaManager agentId={userId} />}
+        {superuser && userId && (
+          <Link href="/dashboard/criteres" className="block rounded-2xl border border-orange-100 bg-white p-6 shadow-sm hover:border-orange-400">
+            <span className="flex justify-between font-semibold text-gray-900">Gestion des critères <span aria-hidden="true">→</span></span>
+            <span className="mt-1 block text-sm text-gray-600">Pondérations du matching et critères personnalisés</span>
+          </Link>
+        )}
 
         {/* Bio */}
         <div className="bg-white rounded-2xl border border-gray-100 p-8">

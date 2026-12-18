@@ -52,6 +52,11 @@ module.exports = async function checkCriteria(db) {
   const prefs = {[pool]:false,[area]:{min:23.75,max:24}}
   const b = await saveBuyer(null,prefs)
   assert.deepEqual(b.criteria,prefs)
+  // “Pas important” removes the preference. False remains a real requirement.
+  const neutral = {[area]:prefs[area]}
+  assert.deepEqual((await saveBuyer(b.id,neutral)).criteria,neutral)
+  assert.deepEqual((await one('select criteria from buyer_forms where id=$1',[b.id])).criteria,neutral)
+  assert.deepEqual((await saveBuyer(b.id,prefs)).criteria,prefs)
   assert.equal(b.bedrooms_min,0)
   assert.equal(Number(b.area_min),12.5)
   await assert.rejects(saveBuyer(b.id,{[area]:{min:20,max:1}}),/Valeur invalide/)

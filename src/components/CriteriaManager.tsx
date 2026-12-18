@@ -62,7 +62,8 @@ function CriterionForm({ current, criteria, cancel, saved }: {
         },
       })
       if (result.error) {
-        setError(result.error.code === '23505' ? 'Ce nom ou ce choix existe déjà.' : result.error.message)
+        setError(result.error.message.includes('match_weight_valid') ? 'Ramenez le poids de ce critère à zéro avant de désactiver son matching.'
+          : result.error.code === '23505' ? 'Ce nom ou ce choix existe déjà.' : result.error.message)
       } else {
         saved(name)
       }
@@ -147,7 +148,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
   )
 }
 
-export default function CriteriaManager({ agentId }: { agentId: string }) {
+export default function CriteriaManager({ agentId, onSaved }: { agentId: string; onSaved?: () => void }) {
   const { criteria, loading, error, reload } = useCriteria()
   const [edit, setEdit] = useState<Criterion | null | undefined>(undefined)
   const [notice, setNotice] = useState('')
@@ -159,13 +160,14 @@ export default function CriteriaManager({ agentId }: { agentId: string }) {
 
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-6 text-gray-900">
-      <h2 className="mb-1 text-lg font-bold">Gestion des critères</h2>
+      <h2 className="mb-1 text-lg font-bold">Critères personnalisés</h2>
       <p className="mb-5 text-sm text-gray-500">Ces critères complètent les champs de base. Seul leur créateur peut les modifier.</p>
       {edit !== undefined ? (
         <CriterionForm current={edit} criteria={criteria} cancel={() => setEdit(undefined)} saved={name => {
           setNotice(`Critère « ${name} » enregistré.`)
           setEdit(undefined)
           reload()
+          onSaved?.()
         }} />
       ) : (
         <>
@@ -183,6 +185,7 @@ export default function CriteriaManager({ agentId }: { agentId: string }) {
                     <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold">{criterion.label}{criterion.unit && ` (${criterion.unit})`}</p>
                       <p className="text-xs text-gray-500">{criterion.category} · {kinds[criterion.kind]}</p>
+                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Obligatoire si demandé' : 'Hors matching'}</p>
                     </div>
                     {criterion.created_by === agentId && (
                       <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}

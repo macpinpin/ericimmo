@@ -1,5 +1,12 @@
 # Optimisation Schema DB
 
+## 18 décembre 2026 — Pondérations du matching en DEV
+
+- [Migration](supabase/dev/20261218205244_matching_weights.sql) et [tests](supabase/dev/check-weights.cjs). La colonne `criteres.match_weight` reprend le type (20), le budget (30), le district (10), le concelho (10), la freguesia (5), les chambres (15) et la superficie (10). Les quatre nouvelles définitions de budget et de localisation utilisent les champs existants.
+- Dans Paramètres → Gestion des critères, les SuperUsers répartissent 100 points entiers. Le budget pair conserve un demi-score en cas de tolérance. Le seuil de 60 et les comparaisons restent identiques. Une écriture concurrente périmée est refusée.
+- Un critère personnalisé actif vaut zéro au départ. Si l’acheteur le demande, sa satisfaction rapporte les points configurés et un échec exclut le bien, même à zéro point. « Pas important » efface la préférence. Le poids absent est exclu du total applicable et le score est ramené sur 100, arrondi à l’entier le plus proche. Si aucun point ne s’applique, le score est nul. Remettre le poids à zéro avant de désactiver le critère.
+- Le prochain calcul manuel utilise les nouveaux poids. L’enregistrement ne relance aucun calcul ni envoi. Pour restaurer le barème historique, choisir « Barème initial » puis enregistrer.
+
 ## 18 décembre 2026 — Administration et nouvelles images en DEV
 
 - [Migration](supabase/dev/20261218202112_superuser_directory.sql). Le statut SuperUser conditionne la gestion des critères dans Paramètres et les écritures via `save_criterion`. Les autres agents continuent à utiliser le catalogue. Chaque créateur SuperUser conserve la gestion de ses critères.

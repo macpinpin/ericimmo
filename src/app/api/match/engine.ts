@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import { computeScore, type Criterion } from '@/lib/criteria-core'
+import { computeScore, readWeights, type Criterion } from '@/lib/criteria-core'
 import { sendAgentMail, isDevMail } from '@/lib/agent-mail'
 import type { Buyer, Property } from '@/lib/types'
 
@@ -13,14 +13,16 @@ export async function runMatching(debug = false) {
   if (isDevMail()) throw new Error('Utilisez le matching manuel en DEV.')
   const { supabase } = getClients()
   // 1. Fetch all data in parallel
-  const [buyerRows, propertyRows, definitions] = await Promise.all([
+  const [buyerRows, propertyRows, definitions, weights] = await Promise.all([
     supabase.from('buyer_forms').select('*'),
     supabase.from('property_forms').select('*').eq('status', 'active'),
     supabase.from('criteria_catalog').select('*').eq('on_match', true),
+    supabase.from('criteres').select('code,match_weight').eq('on_match', true),
   ])
-  for (const result of [buyerRows, propertyRows, definitions]) {
+  for (const result of [buyerRows, propertyRows, definitions, weights]) {
     if (result.error) throw result.error
   }
+  const scoring = readWeights(weights.data ?? [])
   const buyers = buyerRows.data ?? []
   const properties = propertyRows.data ?? []
   const criteria = (definitions.data ?? []) as Criterion[]
@@ -33,7 +35,7 @@ export async function runMatching(debug = false) {
         buyer: buyer.name,
         property: property.title,
         status: property.status,
-        score: computeScore(buyer, property, criteria),
+        score: computeScore(buyer, property, criteria, scoring),
       }))
     )
     return { debug: scores }
@@ -44,7 +46,7 @@ export async function runMatching(debug = false) {
 
   for (const buyer of buyers as Buyer[]) {
     for (const property of properties as Property[]) {
-      const score = computeScore(buyer, property, criteria)
+      const score = computeScore(buyer, property, criteria, scoring)
       if (score < 60) continue
       newMatchRows.push({ buyer, property, score })
     }

@@ -39,6 +39,7 @@ module.exports = async function checkMail(db) {
   await db.query('update auth.users set email_confirmed_at=now() where id=$1', [buyer])
   await db.exec(migration)
   await db.exec(fs.readFileSync('supabase/dev/20261218202112_superuser_directory.sql', 'utf8'))
+  await db.exec(fs.readFileSync('supabase/dev/20261218205244_matching_weights.sql', 'utf8'))
   await db.exec('begin')
   try {
     assert.deepEqual((await rows('select id from agents where superuser')).map(a => a.id).sort(), [seller,buyer].sort())
@@ -66,6 +67,7 @@ module.exports = async function checkMail(db) {
       on_search:true,on_buyer:true,on_match:true}
     const {code} = await one('select save_criterion(null,$1) code',[def])
     await db.query('select save_criterion($1,$2)',[code,{...def,label:'Test admin modifié'}])
+    await require('./check-weights.cjs')(db,login,seller,other,code)
     await login(buyer)
     assert.ok((await rows('select * from agency_directory()')).length)
     await db.exec('reset role; set local role anon')
