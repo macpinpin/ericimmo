@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Property, Agent } from '@/lib/types'
 import { PropertyCard, PropertyModal, type AgentContact } from '@/components/PropertyCard'
-import { LANGS, type Lang } from '@/lib/translations'
+import { LANGS } from '@/lib/translations'
+import { usePublicLanguage } from '@/lib/usePublicLanguage'
 import { filterLabel, PropertyFilters, usePropertySearch } from '@/components/PropertySearch'
 
 export default function BiensPage() {
@@ -12,16 +13,13 @@ export default function BiensPage() {
   const [agents, setAgents] = useState<Map<string, Agent>>(new Map())
   const [selected, setSelected] = useState<Property | null>(null)
   const [loading, setLoading] = useState(true)
-  const [lang, setLang] = useState<Lang>('fr')
+  const [lang, setLang] = usePublicLanguage()
   const [langOpen, setLangOpen] = useState(false)
 
   const search = usePropertySearch(properties)
   const { filtered, hasFilters, resetFilters } = search
 
   useEffect(() => {
-    const saved = localStorage.getItem('ep_lang') as Lang
-    if (saved) setLang(saved)
-
     Promise.all([
       supabase.from('property_forms').select('*').eq('status', 'active').eq('is_offmarket', false).order('created_at', { ascending: false }),
       supabase.from('agent_forms').select('*').is('owner_id', null),
@@ -35,8 +33,7 @@ export default function BiensPage() {
   }, [])
 
   function switchLang(code: string) {
-    setLang(code as Lang)
-    localStorage.setItem('ep_lang', code)
+    setLang(code)
     setLangOpen(false)
   }
 

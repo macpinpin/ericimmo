@@ -105,7 +105,7 @@ export default function RegisterPage() {
 
             {/* Code beta */}
             <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-2">
-              <label className="block text-sm font-semibold text-orange-700 mb-1">🔑 Code d'accès beta *</label>
+              <label className="block text-sm font-semibold text-orange-700 mb-1">🔑 Code d&apos;accès beta *</label>
               <input className={inp} value={form.beta} onChange={e => set('beta', e.target.value)} required placeholder="Votre code d'invitation" />
               <p className="text-xs text-orange-500 mt-1">Plateforme en accès beta — contactez Eric Perniaux pour obtenir votre code.</p>
             </div>
@@ -146,7 +146,7 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-center text-xs text-gray-300 mt-6">
-          En vous inscrivant, vous acceptez les conditions d'utilisation de Habiteo.
+          En vous inscrivant, vous acceptez les conditions d&apos;utilisation de Habiteo.
         </p>
       </div>
     </div>

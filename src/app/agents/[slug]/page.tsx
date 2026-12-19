@@ -5,7 +5,8 @@ import { useParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import type { Property, Agent } from '@/lib/types'
 import { PropertyCard, PropertyModal } from '@/components/PropertyCard'
-import { LANGS, t, type Lang } from '@/lib/translations'
+import { LANGS, t } from '@/lib/translations'
+import { usePublicLanguage } from '@/lib/usePublicLanguage'
 import { filterLabel, PropertyFilters, usePropertySearch } from '@/components/PropertySearch'
 
 export default function AgentSlugPage() {
@@ -17,22 +18,14 @@ export default function AgentSlugPage() {
   const [properties, setProperties] = useState<Property[]>([])
   const [selected, setSelected] = useState<Property | null>(null)
   const [fromDirectLink, setFromDirectLink] = useState(false)
-  const [lang, setLang] = useState<Lang>('fr')
+  const [lang, setLang] = usePublicLanguage()
   const [langOpen, setLangOpen] = useState(false)
-  const [pendingBienId, setPendingBienId] = useState<string | null>(null)
 
   const search = usePropertySearch(properties)
   const { filtered, hasFilters, resetFilters } = search
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const bienId = params.get('bien')
-    if (bienId) setPendingBienId(bienId)
-    const saved = localStorage.getItem('ep_lang') as Lang
-    if (saved) setLang(saved)
-  }, [])
-
-  useEffect(() => {
+    let active = true
     if (!slug) return
     supabase
       .from('agent_forms')
@@ -41,6 +34,7 @@ export default function AgentSlugPage() {
       .eq('slug', slug)
       .single()
       .then(({ data, error }) => {
+        if (!active) return
         if (error || !data) { setNotFound(true); return }
         setAgent(data as Agent)
         supabase
@@ -49,21 +43,21 @@ export default function AgentSlugPage() {
           .eq('agent_id', data.id)
           .eq('status', 'active').eq('is_offmarket', false)
           .order('created_at', { ascending: false })
-          .then(({ data: props }) => setProperties((props || []) as Property[]))
+          .then(({ data: props }) => {
+            if (!active) return
+            const list = (props || []) as Property[]
+            setProperties(list)
+            const bienId = new URLSearchParams(window.location.search).get('bien')
+            const linked = list.find(p => p.id === bienId)
+            setSelected(linked ?? null)
+            setFromDirectLink(!!linked)
+          })
       })
+    return () => { active = false }
   }, [slug])
 
-  useEffect(() => {
-    if (pendingBienId && properties.length > 0) {
-      const prop = properties.find(p => p.id === pendingBienId)
-      if (prop) { setSelected(prop); setFromDirectLink(true) }
-      setPendingBienId(null)
-    }
-  }, [pendingBienId, properties])
-
   function switchLang(code: string) {
-    setLang(code as Lang)
-    localStorage.setItem('ep_lang', code)
+    setLang(code)
     setLangOpen(false)
   }
 

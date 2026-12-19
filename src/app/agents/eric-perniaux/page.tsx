@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Property } from '@/lib/types'
 import { PropertyCard, PropertyModal } from '@/components/PropertyCard'
-import { LANGS, t, type Lang } from '@/lib/translations'
+import { LANGS, t } from '@/lib/translations'
+import { usePublicLanguage } from '@/lib/usePublicLanguage'
 import ValuationModal from './ValuationModal'
 import { filterLabel, PropertyFilters, usePropertySearch } from '@/components/PropertySearch'
 
@@ -21,7 +22,7 @@ export default function AgentPage() {
   const [properties, setProperties] = useState<Property[]>([])
   const [selected, setSelected] = useState<Property | null>(null)
   const [fromDirectLink, setFromDirectLink] = useState(false)
-  const [lang, setLang] = useState<Lang>('fr')
+  const [lang, setLang] = usePublicLanguage()
   const [langOpen, setLangOpen] = useState(false)
   const [valuationOpen, setValuationOpen] = useState(false)
   const [poweredBy, setPoweredBy] = useState('Powered by SAFTI')
@@ -31,34 +32,26 @@ export default function AgentPage() {
   const [agentName, setAgentName] = useState<string>(AGENT.name)
   const [agentPhone, setAgentPhone] = useState<string>(AGENT.phone)
   const [agentWhatsapp, setAgentWhatsapp] = useState<string>(AGENT.whatsapp)
-  const [pendingBienId, setPendingBienId] = useState<string | null>(null)
 
   const search = usePropertySearch(properties)
   const { filtered, hasFilters, resetFilters } = search
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
-    const bienId = params.get('bien')
-    if (bienId) setPendingBienId(bienId)
-  }, [])
-
-  useEffect(() => {
-    if (pendingBienId && properties.length > 0) {
-      const prop = properties.find(p => p.id === pendingBienId)
-      if (prop) { setSelected(prop); setFromDirectLink(true) }
-      setPendingBienId(null)
-    }
-  }, [pendingBienId, properties])
-
-  useEffect(() => {
-    const saved = localStorage.getItem('ep_lang') as Lang
-    if (saved) setLang(saved)
+    let active = true
     supabase
       .from('property_forms')
       .select('*')
       .eq('status', 'active').eq('is_offmarket', false)
       .order('created_at', { ascending: false })
-      .then(({ data }) => setProperties((data || []) as Property[]))
+      .then(({ data: props }) => {
+        if (!active) return
+        const list = (props || []) as Property[]
+        setProperties(list)
+        const bienId = new URLSearchParams(window.location.search).get('bien')
+        const linked = list.find(p => p.id === bienId)
+        setSelected(linked ?? null)
+        setFromDirectLink(!!linked)
+      })
     supabase
       .from('agent_forms')
       .select('name, phone, whatsapp, photo_url, powered_by, bio, bio_translations')
@@ -66,7 +59,7 @@ export default function AgentPage() {
       .eq('email', 'macpinpin@me.com')
       .single()
       .then(({ data }) => {
-        if (!data) return
+        if (!active || !data) return
         if (data.powered_by) setPoweredBy(data.powered_by)
         if (data.bio) setBioFr(data.bio)
         if (data.bio_translations) setBioTranslations(data.bio_translations)
@@ -75,11 +68,11 @@ export default function AgentPage() {
         if (data.phone) setAgentPhone(data.phone)
         if (data.whatsapp) setAgentWhatsapp(data.whatsapp)
       })
+    return () => { active = false }
   }, [])
 
   function switchLang(code: string) {
-    setLang(code as Lang)
-    localStorage.setItem('ep_lang', code)
+    setLang(code)
     setLangOpen(false)
   }
 
