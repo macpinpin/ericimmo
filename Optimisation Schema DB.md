@@ -167,3 +167,10 @@ Les empreintes MD5 des lignes JSON triées par UUID, limitées aux colonnes hist
 ### Retour à l'interface précédente
 
 La version Git `dee332c` peut utiliser la vue de compatibilité en conservant le schéma fusionné. Pour une séparation physique ultérieure, sauvegarder d'abord les données courantes, y compris les agences et liens créés depuis la fusion. Reconstituer les contacts depuis la vue et vérifier toutes les références avant de rétablir les anciennes contraintes. Le snapshot du 15 décembre ne contient aucune donnée et ne permet pas de les restaurer. Ne pas rejouer la migration sur une base déjà fusionnée.
+
+## Tableau des agents et recherche dans les annuaires (DEV)
+
+- Paramètres → Agents et contacts. Accès réservé aux SuperUsers dans le menu et en base via agent_relations().
+- Une ligne par couple agent et vendeur distinct. Les agents sans vendeur restent visibles. Les collègues partagent la même agence renseignée. Les acheteurs sont regroupés par personne, même en cas de recherches multiples.
+- Les quatre colonnes sont triables. Les listes sont triées par nom et le premier contact détermine le tri de la colonne.
+- Recherche par nom, prénom ou e-mail sur les deux annuaires, sans distinction de casse ou d’accents. Aucun changement des données existantes.

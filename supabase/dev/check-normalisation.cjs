@@ -72,10 +72,16 @@ module.exports = async function checkPeople(db) {
     await db.exec('reset role')
     await db.exec(require('node:fs').readFileSync('supabase/dev/20261219180000_personne_unique.sql','utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,''))
     await db.exec(require('node:fs').readFileSync('supabase/dev/20261219190000_person_directory.sql','utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,''))
+    await db.exec(require('node:fs').readFileSync('supabase/dev/20261219200000_agent_relations.sql','utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,''))
     // Disposable database only. One seller has two buyer searches, but must occupy one row.
     await db.query('update agents set superuser=(id=$1) where owner_id is null',[b])
     const expected = (await one('select count(*)::int as n from personnes')).n
     await login(b)
+    const relations = (await db.query('select * from agent_relations()')).rows
+    const portfolio = relations.find(row=>row.agent_id===a)
+    for (const list of [portfolio.acheteurs,portfolio.vendeurs])
+      assert.equal(list.filter(item=>item.email==='shared@example.invalid').length,1)
+    assert.ok(!portfolio.collegues?.some(item=>item.email===account.email))
     const directory = (await db.query('select * from person_directory()')).rows
     assert.equal(directory.length,expected)
     assert.equal(new Set(directory.map(row=>row.personne_id)).size,expected)
@@ -83,8 +89,10 @@ module.exports = async function checkPeople(db) {
     assert.deepEqual([shared.agent,shared.vendeur,shared.acheteur],[false,true,true])
     assert.equal(directory.find(row=>row.personne_id===account.personne_id).agent,true)
     await login(a)
+    await denied(()=>db.exec('select * from agent_relations()'))
     await denied(()=>db.exec('select * from person_directory()'))
     await db.exec('reset role; set local role anon')
+    await denied(()=>db.exec('select * from agent_relations()'))
     await denied(()=>db.exec('select * from person_directory()'))
     await db.exec('reset role')
     console.log('Person directory: multi-role, repeated searches, SuperUser only OK')

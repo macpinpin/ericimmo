@@ -1,52 +1,18 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '@/lib/supabase'
-import { nextOrder, roles, sortedPeople, type PersonRow, type SortColumn, type SortOrder } from '@/lib/person-directory'
+import { useMemo, useState } from 'react'
+import { DirectorySearch, useDirectory } from '@/lib/use-directory'
+import { matchesContacts, nextOrder, roles, sortedPeople, type PersonRow, type SortColumn, type SortOrder } from '@/lib/person-directory'
 
 const labels = { identity_name: 'Personne', agent: 'Agent', vendeur: 'Vendeur', acheteur: 'Acheteur' }
 const columns: SortColumn[] = ['identity_name', ...roles]
 
 export default function PersonDirectory() {
-  const router = useRouter()
-  const [rows, setRows] = useState<PersonRow[] | null>(null)
-  const [failed, setFailed] = useState(false)
+  const { rows, failed } = useDirectory<PersonRow>('person_directory')
+  const [query, setQuery] = useState('')
   const [order, setOrder] = useState<SortOrder>({ column:'identity_name', descending:false })
-  const sorted = useMemo(() => sortedPeople(rows ?? [], order), [rows, order])
-
-  useEffect(() => {
-    let active = true
-    let account: string | undefined
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || (account && session?.user.id !== account)) {
-        active = false
-        setRows(null)
-        router.replace('/login')
-      }
-    })
-    async function load() {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!active) return
-      if (!user) return router.replace('/login')
-      account = user.id
-      const people: PersonRow[] = []
-      const size = 500
-      while (active) {
-        const { data, error } = await supabase.rpc('person_directory')
-          .order('personne_id').range(people.length, people.length + size - 1)
-        if (!active) return
-        if (error?.code === '42501') return router.replace('/dashboard')
-        if (error) throw error
-        people.push(...data)
-        if (data.length < size) break
-      }
-      if (active) setRows(people)
-    }
-    void load().catch(() => { if (active) setFailed(true) })
-    return () => { active = false; subscription.unsubscribe() }
-  }, [router])
+  const sorted = useMemo(() => sortedPeople((rows ?? []).filter(row => matchesContacts([row], query)), order), [rows, order, query])
 
   if (!rows) return <p role="status" className="p-8 text-gray-600">{failed ? 'Annuaire indisponible.' : 'Chargement…'}</p>
 
@@ -59,9 +25,10 @@ export default function PersonDirectory() {
         <div className="mb-5 flex items-center justify-between gap-2 px-2">
           <h1 className="text-xl font-bold sm:text-2xl">Personnes et rôles</h1>
           <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-medium text-orange-800">
-            {rows.length} {rows.length === 1 ? 'personne' : 'personnes'}
+            {sorted.length} {sorted.length === 1 ? 'personne' : 'personnes'}
           </span>
         </div>
+        <DirectorySearch value={query} onChange={setQuery} />
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full table-fixed text-sm">
             <caption className="sr-only">Rôles par personne. Cliquez sur un en-tête pour trier les lignes.</caption>
@@ -97,7 +64,7 @@ export default function PersonDirectory() {
               ))}
             </tbody>
           </table>
-          {!rows.length && <p className="p-6 text-center text-gray-600">Aucune personne enregistrée.</p>}
+          {!sorted.length && <p className="p-6 text-center text-gray-600">Aucune personne trouvée.</p>}
         </div>
       </div>
     </main>
