@@ -74,3 +74,21 @@ for (const mode of ['search','buyer']) {
   }
 }
 console.log('Search and buyer dropdowns OK')
+
+// Role columns put X first on the first click and retain alphabetical tie-breaking.
+const { sortedPeople, nextOrder, roles } = require('../../src/lib/person-directory.ts')
+const people = [
+  { personne_id:'c',identity_name:'Zulu',email:null,agent:true,vendeur:true,acheteur:false },
+  { personne_id:'b',identity_name:'Bernard',email:null,agent:false,vendeur:false,acheteur:true },
+  { personne_id:'a',identity_name:'André',email:null,agent:true,vendeur:true,acheteur:true },
+]
+const initial = { column:'identity_name', descending:false }
+const ids = order => sortedPeople(people,order).map(row=>row.personne_id).join('')
+assert.equal(ids(initial),'abc')
+assert.equal(ids(nextOrder(initial,'identity_name')),'cba')
+for (const role of roles) {
+  const first = nextOrder(initial,role)
+  assert.equal(ids(first),role==='acheteur'?'abc':'acb')
+  assert.equal(ids(nextOrder(first,role)),role==='acheteur'?'cab':'bac')
+}
+console.log('All four person directory sort orders OK')

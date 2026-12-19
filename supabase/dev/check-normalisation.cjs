@@ -71,6 +71,23 @@ module.exports = async function checkPeople(db) {
     assert.equal(await one('select id from personnes where id=$1',[y.personne_id]),undefined)
     await db.exec('reset role')
     await db.exec(require('node:fs').readFileSync('supabase/dev/20261219180000_personne_unique.sql','utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,''))
+    await db.exec(require('node:fs').readFileSync('supabase/dev/20261219190000_person_directory.sql','utf8').replace(/^begin;$/m,'').replace(/^commit;$/m,''))
+    // Disposable database only. One seller has two buyer searches, but must occupy one row.
+    await db.query('update agents set superuser=(id=$1) where owner_id is null',[b])
+    const expected = (await one('select count(*)::int as n from personnes')).n
+    await login(b)
+    const directory = (await db.query('select * from person_directory()')).rows
+    assert.equal(directory.length,expected)
+    assert.equal(new Set(directory.map(row=>row.personne_id)).size,expected)
+    const shared = directory.find(row=>row.personne_id===x.personne_id)
+    assert.deepEqual([shared.agent,shared.vendeur,shared.acheteur],[false,true,true])
+    assert.equal(directory.find(row=>row.personne_id===account.personne_id).agent,true)
+    await login(a)
+    await denied(()=>db.exec('select * from person_directory()'))
+    await db.exec('reset role; set local role anon')
+    await denied(()=>db.exec('select * from person_directory()'))
+    await db.exec('reset role')
+    console.log('Person directory: multi-role, repeated searches, SuperUser only OK')
     const find = () => one("select * from find_personne(' TEST ', ' aNA ', ' SHARED@example.invalid ')")
     await login(a)
     assert.equal((await find()).personne_id,x.personne_id)

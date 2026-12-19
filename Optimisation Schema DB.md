@@ -1,5 +1,11 @@
 # Optimisation Schema DB
 
+## 19 décembre 2026 — Personnes et rôles en DEV
+
+- Paramètres → Personnes et rôles. Une ligne par identifiant de personne et quatre colonnes triables. Les rôles proviennent des liens avec agents, vendeurs et acheteurs, indépendamment du nombre de recherches ou mandats.
+- La fonction `person_directory` vérifie le statut SuperUser en base. Elle réunit tous les portefeuilles et ne renvoie que l’identifiant technique, le nom affiché, l’e-mail et les trois indicateurs de rôle. Les droits de consultation des fiches détaillées restent inchangés.
+- Migration `supabase/dev/20261219190000_person_directory.sql`. Les tests couvrent les rôles cumulés, les recherches multiples, les accès et les deux sens de tri.
+
 ## 19 décembre 2026 — Contrôle des doublons en DEV
 
 - Index global `personnes_nom_prenom_email_unique` sur nom, prénom et e-mail. La comparaison ignore la casse, les espaces en bordure et les espaces répétés. Les accents et les valeurs originales sont conservés.

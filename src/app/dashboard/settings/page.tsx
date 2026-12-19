@@ -99,6 +99,13 @@ export default function SettingsPage() {
 
       <div className="max-w-md mx-auto px-6 py-10 flex flex-col gap-6">
         {superuser && userId && (
+          <Link href="/dashboard/personnes" className="block rounded-2xl border border-orange-100 bg-white p-6 shadow-sm hover:border-orange-400">
+            <span className="flex justify-between font-semibold text-gray-900">Personnes et rôles <span aria-hidden="true">→</span></span>
+            <span className="mt-1 block text-sm text-gray-600">Nom, prénom, e-mail et rôles de chaque personne</span>
+          </Link>
+        )}
+
+        {superuser && userId && (
           <Link href="/dashboard/criteres" className="block rounded-2xl border border-orange-100 bg-white p-6 shadow-sm hover:border-orange-400">
             <span className="flex justify-between font-semibold text-gray-900">Gestion des critères <span aria-hidden="true">→</span></span>
             <span className="mt-1 block text-sm text-gray-600">Pondérations du matching et critères personnalisés</span>
