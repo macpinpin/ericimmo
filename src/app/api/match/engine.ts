@@ -90,7 +90,7 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
   // Fetch agent profiles (name + contact_email + phone + whatsapp)
   const agentIds = [...new Set(matches.flatMap(m => [m.buyer.agent_id, m.property.agent_id]))]
   type AgentProfile = { id: string; name: string; contact_email: string | null; email: string; phone: string | null; whatsapp: string | null }
-  const { data: agentProfiles } = await supabase.from('agents').select('id,name,contact_email,email,phone,whatsapp').is('owner_id', null).in('id', agentIds)
+  const { data: agentProfiles } = await supabase.from('agent_forms').select('id,name,contact_email,email,phone,whatsapp').is('owner_id', null).in('id', agentIds)
   const agentMap = new Map<string, AgentProfile>()
   for (const a of (agentProfiles || []) as AgentProfile[]) agentMap.set(a.id, a)
 

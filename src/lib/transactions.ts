@@ -44,7 +44,7 @@ export type Sale = {
 export type SaleBuyer = { id: string; label: string; agent_id: string }
 
 export async function loadTransactionAgents(): Promise<TransactionAgentOption[]> {
-  const { data, error } = await supabase.from('agents')
+  const { data, error } = await supabase.from('agent_forms')
     .select('id, name, first_name, last_name, owner_id, phone, email, contact_email, agency, agency_id')
   if (error) throw new Error('Impossible de charger les agents du dossier.')
   return (data ?? []).map(a => ({
@@ -64,7 +64,7 @@ export async function loadSales(mandateId?: string): Promise<Sale[]> {
 }
 
 export async function loadSaleBuyers(propertyId: string | null, agentId: string, agents: TransactionAgentOption[]): Promise<SaleBuyer[]> {
-  const { data, error } = await supabase.from('buyers').select('id,name,agent_id')
+  const { data, error } = await supabase.from('buyer_forms').select('id,name,agent_id')
     .eq('agent_id', agentId).order('name')
   if (error) throw new Error('Impossible de charger les acheteurs.')
   const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: b.name, agent_id: b.agent_id }))

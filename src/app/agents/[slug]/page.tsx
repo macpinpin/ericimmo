@@ -35,7 +35,7 @@ export default function AgentSlugPage() {
   useEffect(() => {
     if (!slug) return
     supabase
-      .from('agents')
+      .from('agent_forms')
       .select('*')
       .is('owner_id', null)
       .eq('slug', slug)

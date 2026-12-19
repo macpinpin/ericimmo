@@ -27,7 +27,7 @@ export function usePersonnes(contacts = false) {
         if (data.length < 500) break
       }
       if (!contacts) return setRows(people)
-      const {data,error} = await supabase.from('agents').select('personne_id').not('owner_id','is',null)
+      const {data,error} = await supabase.from('agent_forms').select('personne_id').not('owner_id','is',null)
       if (error) throw error
       const used = new Set(data.map(c=>c.personne_id))
       if (active) setRows(people.filter(p=>p.kind==='physique' && p.first_name && p.last_name && !used.has(p.id)))

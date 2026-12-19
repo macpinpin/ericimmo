@@ -22,7 +22,7 @@ async function propertyContact(propertyId: unknown, agentSlug: unknown) {
   // Le minisite d’Eric regroupe les annonces publiques de plusieurs agents.
   let to = eric
   if (agentSlug !== 'eric-perniaux') {
-    const { data: agent, error } = await client.from('agents').select('email,contact_email,slug')
+    const { data: agent, error } = await client.from('agent_forms').select('email,contact_email,slug')
       .eq('id', property.agent_id).is('owner_id', null).maybeSingle()
     if (error) throw error
     if (!agent || (agent.slug || '') !== agentSlug) return null

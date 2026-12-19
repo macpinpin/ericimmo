@@ -60,7 +60,7 @@ export default function AgentPage() {
       .order('created_at', { ascending: false })
       .then(({ data }) => setProperties((data || []) as Property[]))
     supabase
-      .from('agents')
+      .from('agent_forms')
       .select('name, phone, whatsapp, photo_url, powered_by, bio, bio_translations')
       .is('owner_id', null)
       .eq('email', 'macpinpin@me.com')

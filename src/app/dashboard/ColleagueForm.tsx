@@ -62,12 +62,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
       notes: form.notes || null,
     }
 
-    let result
-    if (colleague) {
-      result = await supabase.from('agents').update(payload).eq('owner_id', agentId).eq('id', colleague.id).select().single()
-    } else {
-      result = await supabase.from('agents').insert(payload).select().single()
-    }
+    const result = await supabase.rpc('save_agent', { p_id: colleague?.id ?? null, p_values: payload }).single()
 
     if (result.error) setError(result.error.message)
     else onSaved(result.data as Colleague)

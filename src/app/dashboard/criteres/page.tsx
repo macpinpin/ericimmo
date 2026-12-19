@@ -131,7 +131,7 @@ export default function CriteriaPage() {
       const {data:{user}} = await supabase.auth.getUser()
       if (!active) return
       if (!user) return router.replace('/login')
-      const agent = await supabase.from('agents').select('superuser').eq('account_id',user.id).maybeSingle()
+      const agent = await supabase.from('agent_forms').select('superuser').eq('account_id',user.id).maybeSingle()
       if (!active) return
       if (!agent.data?.superuser) return router.replace('/dashboard')
       const result = await supabase.from('criteres').select('code,label,builtin,match_weight').eq('on_match',true)

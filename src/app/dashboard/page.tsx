@@ -299,7 +299,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
                   </button>
                   <button type="button" onClick={async () => {
                     if (!confirm('Supprimer la photo ?')) return
-                    await supabase.from('agents').update({ photo_url: null }).eq('id', userId)
+                    await supabase.rpc('save_agent', { p_id: userId, p_values: { photo_url: null } })
                     onUploaded('')
                   }} className="text-white text-xs font-semibold bg-white/20 hover:bg-red-500/70 px-2 py-1 rounded-lg">
                     🗑️ Supprimer
@@ -349,7 +349,7 @@ function ProfileTab({ userId }: { userId: string }) {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    supabase.from('agents').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('id', userId).single()
+    supabase.from('agent_forms').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('id', userId).single()
       .then(({ data }) => {
         if (data) {
           setSuperuser(data.superuser)
@@ -371,13 +371,13 @@ function ProfileTab({ userId }: { userId: string }) {
 
   async function handlePhotoUploaded(url: string) {
     setPhotoUrl(url)
-    await supabase.from('agents').update({ photo_url: url }).eq('id', userId)
+    await supabase.rpc('save_agent', { p_id: userId, p_values: { photo_url: url } })
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    const { error } = await supabase.from('agents').update({
+    const { error } = await supabase.rpc('save_agent', { p_id: userId, p_values: {
       name: form.name,
       agency: form.agency.trim() || null,
       phone: form.phone,
@@ -386,7 +386,7 @@ function ProfileTab({ userId }: { userId: string }) {
       powered_by: form.powered_by,
       slug: form.slug,
       contact_email: form.contact_email || null,
-    }).eq('id', userId)
+    } })
     setSaving(false)
     if (error) return alert(error.message)
     setSaved(true)
@@ -512,7 +512,7 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login'); return }
     setUser({ id: user.id, email: user.email! })
-    supabase.from('agents').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
+    supabase.from('agent_forms').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
       setIsSuperuser(data?.superuser === true)
       if (data?.slug) setAgentSlug(data.slug)
       if (!data?.phone && !data?.bio && !data?.photo_url) setProfileComplete(false)
@@ -522,7 +522,7 @@ export default function DashboardPage() {
       if (data && !data.name && metaName) {
         const base = metaName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
         for (const slug of data.slug ? [data.slug] : [base, `${base}-${user.id.slice(0, 4)}`]) {
-          const { error } = await supabase.from('agents').update({ name: metaName, slug, contact_email: data.contact_email || user.email }).eq('id', user.id)
+          const { error } = await supabase.rpc('save_agent', { p_id: user.id, p_values: { name: metaName, slug, contact_email: data.contact_email || user.email } })
           if (!error) { setAgentSlug(slug); break }
         }
       }
@@ -542,7 +542,7 @@ export default function DashboardPage() {
   }
 
   async function loadColleagues(agentId: string) {
-    const { data } = await supabase.from('agents').select('*').eq('owner_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('agent_forms').select('*').eq('owner_id', agentId).order('created_at', { ascending: false })
     setColleagues(data || [])
   }
 
@@ -565,7 +565,7 @@ export default function DashboardPage() {
   async function loadMatches(agentId: string) {
     const query = supabase
       .from('matches')
-      .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agents!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agents!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
+      .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agent_forms!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agent_forms!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
       .order('created_at', { ascending: false })
     if (isDev) query.eq('dev_active', true)

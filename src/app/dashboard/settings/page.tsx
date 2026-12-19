@@ -28,7 +28,7 @@ export default function SettingsPage() {
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) return
       setUserId(user.id)
-      supabase.from('agents').select('powered_by, bio, superuser').eq('account_id', user.id).single()
+      supabase.from('agent_forms').select('powered_by, bio, superuser').eq('account_id', user.id).single()
         .then(({ data }) => {
           setSuperuser(data?.superuser === true)
           if (data?.powered_by) setPoweredBy(data.powered_by)

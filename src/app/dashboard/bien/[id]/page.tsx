@@ -91,6 +91,7 @@ export default function DossierPage() {
   const [consultantId, setConsultantId] = useState<string | null>(null)
   const [angariadorId, setAngariadorId] = useState<string | null>(null)
   const [type, setType] = useState<CmiType>('exclusivo')
+  const [sellersFrozen, setSellersFrozen] = useState(false)
   const [status, setStatus] = useState<CmiStatus>('draft')
   const [d, setD] = useState<CmiData>(withDefaults(null))
   const [propertyId, setPropertyId] = useState<string | null>(null)
@@ -121,7 +122,7 @@ export default function DossierPage() {
       } catch {
         setAgentWarning('Liste des agents indisponible. Rechargez la page avant de modifier les intervenants.')
       }
-      const { data: agent } = await supabase.from('agents').select('name, cmi_defaults').eq('id', user.id).single()
+      const { data: agent } = await supabase.from('agent_forms').select('name, cmi_defaults').eq('id', user.id).single()
       setDefaults(agent?.cmi_defaults || null)
       if (id === 'nouveau') {
         setConsultantId(user.id)
@@ -131,6 +132,7 @@ export default function DossierPage() {
         if (error || !m) { setError('Dossier introuvable.'); setLoading(false); return }
         setType(m.contract_type)
         setStatus(m.status)
+        setSellersFrozen(m.sellers_frozen)
         // Saved text belongs to this CMI, even when an agent changes profile.
         setD(withSellerLinks(withDefaults(m.data),m.seller_links))
         setConsultantId(m.consultant_agent_id)
@@ -185,9 +187,12 @@ export default function DossierPage() {
       window.history.replaceState(null, '', `/dashboard/bien/${res.data}`)
     }
     setSavedAt(new Date())
-    const {data: saved,error: linkError} = await supabase.from('mandate_forms').select('seller_links').eq('id',res.data).single()
+    const {data: saved,error: linkError} = await supabase.from('mandate_forms').select('seller_links,sellers_frozen').eq('id',res.data).single()
     if (linkError) setError('Mandat enregistré. Rechargez la page pour actualiser les liens des vendeurs.')
-    else setD(current=>current===data ? withSellerLinks(current,saved.seller_links) : current)
+    else {
+      setSellersFrozen(saved.sellers_frozen)
+      setD(current=>current===data ? withSellerLinks(current,saved.seller_links) : current)
+    }
     return res.data
   }
 
@@ -249,6 +254,7 @@ export default function DossierPage() {
       const names = json.documents || []
       const docName = (i: number | null | undefined) => (i && names[i - 1]?.file_name) || ''
       const { data: merged, report } = mergeExtraction(d, ex, docName)
+      if (sellersFrozen) Object.assign(merged,{owners:d.owners,empresa:d.empresa,ownerKind:d.ownerKind})
       merged.lecture = { at: new Date().toISOString(), filled: report.filled, conflicts: report.conflicts, alertas: ex.alertas }
       setD(merged)
       // Types et résumés détectés
@@ -400,7 +406,7 @@ export default function DossierPage() {
             onGoToMandate={() => setTab('mandat')} />
         )}
         {tab === 'mandat' && (
-          <CmiForm d={d} up={up} type={type} setType={setType} status={status} setStatus={setStatus}
+          <CmiForm d={d} sellersFrozen={sellersFrozen} up={up} type={type} setType={setType} status={status} setStatus={setStatus}
             agents={agents} consultantId={consultantId} angariadorId={angariadorId}
             onConsultantChange={setConsultantId} onAngariadorChange={setAngariadorId}
             angariadorRemembered={!!defaults && JSON.stringify({ a: defaults.angariador, n: !!defaults.angariadorNA }) === JSON.stringify({ a: d.angariador, n: d.angariadorNA })}

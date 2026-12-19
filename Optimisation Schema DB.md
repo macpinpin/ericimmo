@@ -1,5 +1,14 @@
 # Optimisation Schema DB
 
+## 19 décembre 2026 — Normalisation finale de Personne en DEV
+
+- Migration `supabase/dev/20261219111000_normalisation_personnes.sql`. Les tables agents, buyers et vendeurs perdent respectivement 7, 8 et 24 colonnes. Suppression des déclencheurs personne_prepare et personne_sync, maintien du nettoyage différé des personnes sans rôle.
+- Les vues agent_forms, buyer_forms et seller_forms lisent les identités de personnes. Les écritures passent par save_agent, save_buyer et save_mandate. Les comptes Auth, les clés des rôles et les règles de visibilité des portefeuilles sont conservés.
+- Les brouillons partagent les coordonnées. Après signature, les vendeurs affichés proviennent de mandate_signatures. Les profils publics utilisent seulement les champs de la fiche agent.
+- La transaction compare agents, acheteurs, vendeurs et formulaires avant validation. Pour les quatre contacts dont le nom complet était vide, la vue affiche désormais le prénom et le nom de la personne.
+- Tests locaux dans check-normalisation.cjs et simulation DEV avec les identités des deux agents de test. Vérification des accès publics et privés, des rôles cumulés et de la signature.
+- Retour arrière coordonné nécessaire. Avant de redéployer une ancienne version de l’application, reconstituer les anciennes colonnes depuis les vues et restaurer les fonctions et déclencheurs de la migration précédente. Ne pas supprimer les personnes ni les archives.
+
 ## 19 décembre 2026 — Personne en DEV
 
 - Migration `supabase/dev/20261219094829_personnes.sql` réservée au projet DEV. Une personne par fiche initiale (13 agents dont 4 contacts, 42 acheteurs et 3 vendeurs). Aucune fusion selon le nom ou l’adresse électronique. Les identifiants des rôles et les comptes Auth restent inchangés.

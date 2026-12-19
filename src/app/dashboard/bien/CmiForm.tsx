@@ -1,5 +1,6 @@
 'use client'
 
+import { supabase } from '@/lib/supabase'
 import { PersonneSelect, usePersonnes } from '@/components/PersonneSelect'
 
 // Formulaire du contrat de médiation (CMI), affiché dans le dossier du bien.
@@ -125,10 +126,11 @@ function PersonFields({ p, onChange }: { p: Person; onChange: (p: Person) => voi
 }
 
 export default function CmiForm({
-  d, up, type, setType, status, setStatus, angariadorRemembered, onRememberAngariador,
+  d, sellersFrozen, up, type, setType, status, setStatus, angariadorRemembered, onRememberAngariador,
   agents, consultantId, angariadorId, onConsultantChange, onAngariadorChange,
 }: {
   d: CmiData
+  sellersFrozen: boolean
   up: (fn: (x: CmiData) => void) => void
   agents: TransactionAgentOption[]
   consultantId: string | null
@@ -143,6 +145,44 @@ export default function CmiForm({
   setStatus: (s: CmiStatus) => void
 }) {
   const people = usePersonnes()
+  // Fetch sensitive fields only after selection in the agent's own portfolio.
+  async function linkSeller(id: string, index?: number) {
+    const { data: p, error } = await supabase.from('personnes').select('*').eq('id',id).single()
+    if (error || !p) return alert('Impossible de charger cette personne.')
+    up(x => {
+      if (index === undefined) {
+        if (x.empresa.firma || x.empresa.personne_id) return
+        Object.assign(x.empresa, {
+          personne_id: id, firma:p.company || p.name, naturezaJuridica:p.legal_form ?? '',
+          capital:p.capital ?? '', conservatoria:p.registry ?? '', sede:p.address ?? ''
+        })
+      } else {
+        const owner = x.owners[index]
+        if (!owner || owner.nome || owner.apelidos || owner.nif || owner.personne_id) return
+        Object.assign(owner, {
+          personne_id:id, nome:p.first_name || (!p.last_name ? p.name : ''),
+          civ:p.civility ?? '',
+          apelidos:p.last_name ?? '',
+          nascimento:p.birthday ?? '',
+          naturalidade:p.birth_place ?? '',
+          pais:p.birth_country ?? '',
+          nacionalidade:p.nationality ?? '',
+          morada:p.address ?? '',
+          codigoPostal:p.postal_code ?? '',
+          localidade:p.city ?? '',
+          paisMorada:p.country ?? '',
+          telefone:p.phone ?? '',
+          email:p.email ?? '',
+          docTipo:p.document_type ?? '',
+          docNumero:p.document_number ?? '',
+          docValidade:p.document_expiry ?? '',
+          nif:p.tax_number ?? '',
+          estadoCivil:p.marital_status ?? '',
+          regimeBens:p.marital_regime ?? ''
+        })
+      }
+    })
+  }
   const setOwner = (i: number, o: Owner) => up(x => { x.owners[i] = o })
   const im = d.imovel
   const setIm = <K extends keyof CmiData['imovel']>(k: K, v: CmiData['imovel'][K]) => up(x => { x.imovel[k] = v })
@@ -219,6 +259,8 @@ export default function CmiForm({
           </div>
         </Section>
 
+        {sellersFrozen && <p className="text-sm">Les vendeurs sont figés à la date de signature.</p>}
+        <fieldset disabled={sellersFrozen}>
         <Section n={2} title="2. Vendeur(s) – Segundo Contraente" hint="Le contrat doit être signé par tous les propriétaires (ou leur représentant par procuration).">
           <div className="flex gap-2">
             {(['singular', 'coletiva'] as const).map(k => (
@@ -240,11 +282,8 @@ export default function CmiForm({
                     )}
                   </div>
                   {o.personne_id
-                    ? <p className="text-sm">Personne liée. Les coordonnées du mandat restent une copie contractuelle. <button type="button" className="underline" onClick={()=>setOwner(i,{...o,personne_id:undefined})}>Détacher la fiche</button></p>
-                    : !o.nome && !o.apelidos && !o.nif && <PersonneSelect list={people} kind="physique" onSelect={p=>p && setOwner(i,{
-                        ...o, personne_id:p.id, nome:p.first_name || (!p.last_name ? p.name : ''), apelidos:p.last_name ?? '',
-                        email:p.email ?? '', telefone:p.phone ?? '', nascimento:p.birthday ?? '', nacionalidade:p.nationality ?? ''
-                      })} />}
+                    ? <p className="text-sm">Personne liée. Les modifications du brouillon sont partagées avec les autres rôles. <button type="button" className="underline" onClick={()=>setOwner(i,{...o,personne_id:undefined})}>Détacher la fiche</button></p>
+                    : !o.nome && !o.apelidos && !o.nif && <PersonneSelect list={people} kind="physique" onSelect={p=>p && void linkSeller(p.id,i)} />}
                   <PersonFields p={o} onChange={p => setOwner(i, { ...o, ...p })} />
                   <div className="grid grid-cols-3 gap-3">
                     <Sel label="État civil" value={o.estadoCivil} onChange={v => setOwner(i, { ...o, estadoCivil: v })}
@@ -267,10 +306,7 @@ export default function CmiForm({
                 <div className="col-span-2">
                   {d.empresa.personne_id
                     ? <button type="button" className="text-sm underline" onClick={()=>up(x=>{delete x.empresa.personne_id})}>Détacher la société</button>
-                    : !d.empresa.firma && <PersonneSelect list={people} kind="morale" onSelect={p=>p && up(x=>{
-                        x.empresa.firma=p.company || p.name
-                        x.empresa.personne_id=p.id
-                      })} />}
+                    : !d.empresa.firma && <PersonneSelect list={people} kind="morale" onSelect={p=>p && void linkSeller(p.id)} />}
                 </div>
                 <F label="Firma (raison sociale)" value={d.empresa.firma} onChange={v => up(x => { x.empresa.firma = v })} />
                 <F label="Nature juridique" value={d.empresa.naturezaJuridica} onChange={v => up(x => { x.empresa.naturezaJuridica = v })} placeholder="Sociedade por quotas, Lda…" />
@@ -287,6 +323,7 @@ export default function CmiForm({
           )}
         </Section>
 
+        </fieldset>
         <Section n={3} title="3. Le bien – Imóvel">
           <div className="grid grid-cols-4 gap-3">
             <Sel className="col-span-2" label="Destination" value={im.destino} onChange={v => setIm('destino', v)}

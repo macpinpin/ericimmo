@@ -38,7 +38,7 @@ async function runDevMatching(request: Request) {
     try {
       // One summary per eligible agent, only on new matches. No private records in the email.
       const { mailSite, sendAgentMail } = await import('@/lib/agent-mail')
-      const agents = await client.from('agents').select('email').in('id', newAgents)
+      const agents = await client.from('agent_forms').select('email').in('id', newAgents)
         .is('owner_id', null).eq('superuser', true)
       if (agents.error) throw agents.error
       for (const agent of agents.data) {
