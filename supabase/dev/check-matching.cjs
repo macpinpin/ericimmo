@@ -97,16 +97,21 @@ console.log('All four person directory sort orders OK')
 const { matchesContacts, relationRows, fields } = require('../../src/lib/person-directory.ts')
 assert(matchesContacts(people,'ANDRE'))
 const groups = [
-  { agent_id:'1', agent:people[0], collegues:[people[1]], acheteurs:[people[2]], vendeurs:[people[1],people[2]] },
-  { agent_id:'2', agent:people[1], collegues:[people[0]], acheteurs:[{ identity_name:'Zoé',email:'z@example.invalid' }] }
+  { agent_id:'1', agent:people[0], collegues:[people[1]], acheteurs:[people[2]], vendeurs:[people[1],people[2],{ identity_name:'Victor' }] },
+  { agent_id:'2', agent:people[1], collegues:[people[0]], acheteurs:[{ identity_name:'Zoé',email:'z@example.invalid' }], vendeurs:[people[0]] }
 ]
 assert.equal(relationRows(groups,'Z@EXAMPLE','agent',false).length,1)
-assert.equal(relationRows(groups,'andre zulu','agent',false).length,2)
+assert.equal(relationRows(groups,'andre zulu','agent',false).length,1)
 assert.equal(relationRows(groups,'absent','agent',false).length,0)
 for (const field of fields) {
   const first = reverse => relationRows(groups,'',field,reverse)[0][field][0].identity_name
   assert.notEqual(first(true),first(false))
-  assert.equal(relationRows(groups,'',field,false).length,3)
+  assert.equal(relationRows(groups,'',field,false).length,2)
 }
+const filtered = relationRows(groups,'victor','agent',false)
+assert.equal(filtered.length,1)
+assert.equal(filtered[0].key,'1')
+assert.deepEqual(filtered[0].vendeurs.map(c=>c.identity_name),['André','Bernard','Victor'])
+assert.deepEqual(relationRows([{agent_id:'3',agent:people[0]}],'','vendeurs',false)[0].vendeurs,[])
 console.log('Agent relations: search, all four sorts, missing and multiple sellers OK')
 }

@@ -174,3 +174,7 @@ La version Git `dee332c` peut utiliser la vue de compatibilité en conservant le
 - Une ligne par couple agent et vendeur distinct. Les agents sans vendeur restent visibles. Les collègues partagent la même agence renseignée. Les acheteurs sont regroupés par personne, même en cas de recherches multiples.
 - Les quatre colonnes sont triables. Les listes sont triées par nom et le premier contact détermine le tri de la colonne.
 - Recherche par nom, prénom ou e-mail sur les deux annuaires, sans distinction de casse ou d’accents. Aucun changement des données existantes.
+
+## Agents et contacts — une ligne par agent (DEV)
+
+Les vendeurs sont désormais regroupés par agent et triés par nom comme les acheteurs. Le filtre recherche dans la liste complète. Aucun changement de schéma ni de données.

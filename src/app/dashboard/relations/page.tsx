@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { DirectorySearch, useDirectory } from '@/lib/use-directory'
 import { fields, relationRows, type Field, type Relations } from '@/lib/person-directory'
 
-const labels = { agent: 'Agent', collegues: 'Collègues', acheteurs: 'Acheteurs', vendeur: 'Vendeur' }
+const labels = { agent: 'Agent', collegues: 'Collègues', acheteurs: 'Acheteurs', vendeurs: 'Vendeurs' }
 
 export default function AgentRelations() {
   const { rows, failed } = useDirectory<Relations>('agent_relations')
@@ -24,13 +24,13 @@ export default function AgentRelations() {
         <div className="mb-5 flex items-center justify-between gap-2 px-2">
           <h1 className="text-xl font-bold sm:text-2xl">Agents et contacts</h1>
           <span className="rounded-full bg-orange-50 px-3 py-1 text-sm font-medium text-orange-800">
-            {sorted.length} {sorted.length === 1 ? 'ligne' : 'lignes'}
+            {sorted.length} {sorted.length === 1 ? 'agent' : 'agents'}
           </span>
         </div>
         <DirectorySearch value={query} onChange={setQuery} />
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full min-w-[800px] table-fixed text-sm">
-            <caption className="sr-only">Contacts par agent et vendeur. Cliquez sur un en-tête pour trier les lignes.</caption>
+            <caption className="sr-only">Contacts par agent. Cliquez sur un en-tête pour trier les lignes.</caption>
             <thead className="border-b border-gray-200 bg-gray-50">
               <tr>
                 {fields.map(column => {
@@ -63,7 +63,7 @@ export default function AgentRelations() {
                         {contacts.length ? items.slice(0, visible.length) : '—'}
                         {visible.length < items.length && (
                           <details>
-                            <summary className="mb-2 cursor-pointer text-orange-700">{items.length - visible.length} autres</summary>
+                            <summary className="mb-2 cursor-pointer text-orange-700">{items.length - visible.length} {items.length - visible.length === 1 ? 'autre' : 'autres'}</summary>
                             {items.slice(visible.length)}
                           </details>
                         )}

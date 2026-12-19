@@ -35,7 +35,7 @@ export type Relations = {
   acheteurs: Contact[] | null
   vendeurs: Contact[] | null
 }
-export const fields = ['agent', 'collegues', 'acheteurs', 'vendeur'] as const
+export const fields = ['agent', 'collegues', 'acheteurs', 'vendeurs'] as const
 export type Field = typeof fields[number]
 
 function normalize(text: string) {
@@ -57,19 +57,19 @@ function compareContacts(a: Contact, b: Contact) {
 }
 
 export function relationRows(data: Relations[], query: string, column: Field, descending: boolean) {
-  return data.flatMap(entry => {
-    const collegues = [...(entry.collegues ?? [])].sort(compareContacts)
-    const acheteurs = [...(entry.acheteurs ?? [])].sort(compareContacts)
-    return (entry.vendeurs?.length ? entry.vendeurs : [null]).map((seller, index) => ({
-      key: entry.agent_id + '-' + index, agent: [entry.agent], collegues, acheteurs, vendeur: seller ? [seller] : []
-    }))
-  }).filter(row => matchesContacts(fields.flatMap(field => row[field]), query))
+  return data.map(entry => ({
+    key: entry.agent_id,
+    agent: [entry.agent],
+    collegues: [...(entry.collegues ?? [])].sort(compareContacts),
+    acheteurs: [...(entry.acheteurs ?? [])].sort(compareContacts),
+    vendeurs: [...(entry.vendeurs ?? [])].sort(compareContacts)
+  })).filter(row => matchesContacts(fields.flatMap(field => row[field]), query))
     .sort((a,b) => {
       const left = a[column], right = b[column]
       if (!left.length || !right.length) return Number(!left.length) - Number(!right.length)
         || compareContacts(a.agent[0], b.agent[0])
       const primary = compareContacts(left[0], right[0])
       return (descending ? -primary : primary) || compareContacts(a.agent[0], b.agent[0])
-        || french.compare(a.vendeur.map(contactText).join(), b.vendeur.map(contactText).join())
+        || a.key.localeCompare(b.key)
     })
 }
