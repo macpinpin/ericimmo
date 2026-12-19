@@ -32,7 +32,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         {isDev && <div className="bg-amber-200 text-black text-center py-1 text-sm">
-          TEST · Copie de données réelles · Modifications limitées à DEV · E-mails et IA désactivés
+          TEST · Copie de données réelles · Modifications limitées à DEV · E-mails réservés aux SuperUsers · IA désactivée
         </div>}
         {children}
       </body>

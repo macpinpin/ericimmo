@@ -4,12 +4,16 @@
 //   1. Documents  – dépôt des pièces + lecture automatique
 //   2. Mandat     – contrat de médiation (CMI), imprimable
 //   3. Annonce    – fiche publiée sur le site
+//   4. Transactions – acheteur, rôles et commissions
 // L'id de l'URL est celui du mandat (« nouveau » pour un nouveau dossier).
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useDuplicateDialog } from '@/components/DuplicateDialog'
+import { identityError, resolveSellers } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
+import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 import {
@@ -18,16 +22,16 @@ import {
 } from '@/lib/cmi'
 import { mergeExtraction, type Extraction, type MergeReport } from '@/lib/cmi-extraction'
 import CmiForm from '../CmiForm'
+import TransactionsPanel from '../TransactionsPanel'
+import { loadTransactionAgents, type TransactionAgentOption } from '@/lib/transactions'
 import DocumentsPanel, { type DossierDoc } from '../DocumentsPanel'
 import PropertyForm, { type PropertyPrefill } from '../../PropertyForm'
 import { importListing, type ImportedListing } from '@/lib/import-listing'
 
-type Tab = 'documents' | 'mandat' | 'annonce'
+type Tab = 'documents' | 'mandat' | 'annonce' | 'transactions'
 
-const IMAGE_OK = ['image/jpeg', 'image/png', 'image/webp']
 const MAX_PDF = 15 * 1024 * 1024
 
-/** Réduit les photos (téléphone) à 2400 px en JPEG pour la lecture et le stockage. */
 async function prepareFile(file: File): Promise<File> {
   if (file.type === 'application/pdf') {
     if (file.size > MAX_PDF) throw new Error(`« ${file.name} » dépasse 15 Mo`)
@@ -36,19 +40,8 @@ async function prepareFile(file: File): Promise<File> {
   if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) {
     throw new Error(`« ${file.name} » : format non pris en charge (PDF ou photo uniquement)`)
   }
-  let bitmap: ImageBitmap
-  try { bitmap = await createImageBitmap(file) } catch {
-    throw new Error(`« ${file.name} » : impossible d'ouvrir cette photo (format HEIC ?). Exportez-la en JPEG.`)
-  }
-  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height))
-  if (scale === 1 && IMAGE_OK.includes(file.type) && file.size < 3 * 1024 * 1024) return file
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  const blob = await new Promise<Blob | null>(res => canvas.toBlob(res, 'image/jpeg', 0.85))
-  if (!blob) throw new Error(`« ${file.name} » : conversion impossible`)
-  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' })
+  try { return await hdImage(file) }
+  catch { throw new Error(`« ${file.name} » : conversion HD impossible. Essayez le format JPEG.`) }
 }
 
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -78,6 +71,15 @@ function prefillFromCmi(d: CmiData): PropertyPrefill {
   return out
 }
 
+function withSellerLinks(data: CmiData, links?: Record<string,string> | null): CmiData {
+  if (!links) return data
+  return {
+    ...data,
+    owners: data.owners.map((o,i)=>({...o, personne_id: links['singular:'+(i+1)]})),
+    empresa: {...data.empresa, personne_id: links['coletiva:1']}
+  }
+}
+
 export default function DossierPage() {
   const router = useRouter()
   const { id } = useParams<{ id: string }>()
@@ -86,7 +88,12 @@ export default function DossierPage() {
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<Tab>(id === 'nouveau' ? 'documents' : 'mandat')
 
+  const [agents, setAgents] = useState<TransactionAgentOption[]>([])
+  const [agentWarning, setAgentWarning] = useState('')
+  const [consultantId, setConsultantId] = useState<string | null>(null)
+  const [angariadorId, setAngariadorId] = useState<string | null>(null)
   const [type, setType] = useState<CmiType>('exclusivo')
+  const [sellersFrozen, setSellersFrozen] = useState(false)
   const [status, setStatus] = useState<CmiStatus>('draft')
   const [d, setD] = useState<CmiData>(withDefaults(null))
   const [propertyId, setPropertyId] = useState<string | null>(null)
@@ -105,6 +112,7 @@ export default function DossierPage() {
   const [defaults, setDefaults] = useState<CmiDefaults | null>(null)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -112,19 +120,30 @@ export default function DossierPage() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/login'); return }
       setUserId(user.id)
-      const { data: agent } = await supabase.from('agents').select('name, cmi_defaults').eq('id', user.id).single()
+      try {
+        setAgents(await loadTransactionAgents())
+      } catch {
+        setAgentWarning('Liste des agents indisponible. Rechargez la page avant de modifier les intervenants.')
+      }
+      const { data: agent } = await supabase.from('agent_forms').select('name, cmi_defaults').eq('id', user.id).single()
       setDefaults(agent?.cmi_defaults || null)
       if (id === 'nouveau') {
+        setConsultantId(user.id)
         setD(applyDefaults(withDefaults(null, agent?.name || ''), agent?.cmi_defaults))
       } else {
-        const { data: m, error } = await supabase.from('property_mandates').select('*').eq('id', id).single()
+        const { data: m, error } = await supabase.from('mandate_forms').select('*').eq('id', id).single()
         if (error || !m) { setError('Dossier introuvable.'); setLoading(false); return }
         setType(m.contract_type)
         setStatus(m.status)
-        setD(applyDefaults(withDefaults(m.data, agent?.name || ''), agent?.cmi_defaults))
+        setSellersFrozen(m.sellers_frozen)
+        // Saved text belongs to this CMI, even when an agent changes profile.
+        setD(withSellerLinks(withDefaults(m.data),m.seller_links))
+        setConsultantId(m.consultant_agent_id)
+        setAngariadorId(m.angariador_agent_id)
+        if (window.location.hash === '#transactions') setTab('transactions')
         setPropertyId(m.property_id)
         if (m.property_id) {
-          const { data: p } = await supabase.from('properties').select('*').eq('id', m.property_id).single()
+          const { data: p } = await supabase.from('property_forms').select('*').eq('id', m.property_id).single()
           if (p) setProperty(p as Property)
         }
         const { data: files } = await supabase.from('property_documents').select('*').eq('mandate_id', id).order('uploaded_at')
@@ -137,14 +156,23 @@ export default function DossierPage() {
   const up = (fn: (x: CmiData) => void) => setD(prev => { const next = structuredClone(prev); fn(next); return next })
 
   function row(data: CmiData) {
+    const { ownerKind, owners, empresa, ...mandate } = data
     return {
-      agent_id: userId!,
-      contract_type: type,
-      status,
-      data,
-      signed_at: status === 'signed' ? (data.data || new Date().toISOString().slice(0, 10)) : null,
-      updated_at: new Date().toISOString(),
-      ...summaryColumns(data),
+      p_id: mandateId,
+      p_parties: {
+        ownerKind, owners: owners.map(o=>({...o, personne_id:o.personne_id ?? null})),
+        empresa: {...empresa, personne_id:empresa.personne_id ?? null}
+      },
+      p_values: {
+        contract_type: type,
+        status,
+        data: mandate,
+        consultant_agent_id: consultantId,
+        angariador_agent_id: data.angariadorNA ? null : angariadorId,
+        signed_at: status === 'signed' ? (data.data || new Date().toISOString().slice(0, 10)) : null,
+        updated_at: new Date().toISOString(),
+        ...summaryColumns(data),
+      },
     }
   }
 
@@ -153,18 +181,30 @@ export default function DossierPage() {
     if (!userId) return null
     setSaving(true)
     setError('')
-    const res = mandateId
-      ? await supabase.from('property_mandates').update(row(data)).eq('id', mandateId).select('id').single()
-      : await supabase.from('property_mandates').insert(row(data)).select('id').single()
+    let resolved: CmiData
+    try {
+      resolved = sellersFrozen ? data : await resolveSellers(data, ask)
+    } catch (error) {
+      setSaving(false)
+      setError(error instanceof Error ? error.message : 'Vérification des vendeurs impossible.')
+      return null
+    }
+    const res = await supabase.rpc('save_mandate', row(resolved))
     setSaving(false)
-    if (res.error) { setError('Erreur à l\'enregistrement : ' + res.error.message); return null }
+    if (res.error) { setError('Erreur à l\'enregistrement : ' + identityError(res.error)); return null }
     if (!mandateId) {
-      setMandateId(res.data.id)
+      setMandateId(res.data)
       // Met l'adresse de la page à jour sans recharger (les envois en cours continuent)
-      window.history.replaceState(null, '', `/dashboard/bien/${res.data.id}`)
+      window.history.replaceState(null, '', `/dashboard/bien/${res.data}`)
     }
     setSavedAt(new Date())
-    return res.data.id
+    const {data: saved,error: linkError} = await supabase.from('mandate_forms').select('seller_links,sellers_frozen').eq('id',res.data).single()
+    if (linkError) setError('Mandat enregistré. Rechargez la page pour actualiser les liens des vendeurs.')
+    else {
+      setSellersFrozen(saved.sellers_frozen)
+      setD(current=>current===data ? withSellerLinks(resolved,saved.seller_links) : current)
+    }
+    return res.data
   }
 
   async function uploadFiles(files: File[]) {
@@ -225,6 +265,7 @@ export default function DossierPage() {
       const names = json.documents || []
       const docName = (i: number | null | undefined) => (i && names[i - 1]?.file_name) || ''
       const { data: merged, report } = mergeExtraction(d, ex, docName)
+      if (sellersFrozen) Object.assign(merged,{owners:d.owners,empresa:d.empresa,ownerKind:d.ownerKind})
       merged.lecture = { at: new Date().toISOString(), filled: report.filled, conflicts: report.conflicts, alertas: ex.alertas }
       setD(merged)
       // Types et résumés détectés
@@ -292,16 +333,19 @@ export default function DossierPage() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-gray-400">Chargement…</p></div>
 
+  const summary = summaryColumns(d)
   const report: MergeReport | null = d.lecture ? { filled: d.lecture.filled, conflicts: d.lecture.conflicts } : null
   const title = property?.title || ownersLabel(d) || d.imovel.morada || 'Nouveau bien'
   const TABS: [Tab, string][] = [
     ['documents', `📎 Documents${docs.length ? ` (${docs.length})` : ''}`],
     ['mandat', '📝 Mandat (CMI)'],
     ['annonce', property ? '🏡 Annonce' : '🏡 Annonce (à créer)'],
+    ['transactions', 'Transactions'],
   ]
 
   return (
     <main className="min-h-screen bg-gray-50 pb-28">
+      {dialog}
       <header className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link href="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 whitespace-nowrap">← Mes biens</Link>
@@ -311,7 +355,7 @@ export default function DossierPage() {
       </header>
 
       <div className="max-w-4xl mx-auto px-6 pt-6">
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+        <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           {TABS.map(([t, label]) => (
             <button key={t} type="button" onClick={() => setTab(t)}
               className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -321,7 +365,7 @@ export default function DossierPage() {
         </div>
       </div>
 
-      {!property && (
+      {!property && tab !== 'transactions' && (
         <div className="max-w-4xl mx-auto px-6 pt-5">
           {imported ? (
             <div className="bg-green-50 border border-green-100 rounded-2xl px-5 py-3 flex items-center justify-between gap-3 text-sm text-green-800">
@@ -348,6 +392,24 @@ export default function DossierPage() {
       )}
 
       <div className="max-w-4xl mx-auto px-6 py-6">
+        {agentWarning && <p role="alert" className="mb-4 text-sm text-red-600">{agentWarning}</p>}
+        {tab === 'transactions' && userId && (
+          mandateId ? (
+            <TransactionsPanel key={mandateId} mandateId={mandateId} propertyId={propertyId}
+              agentId={userId} agents={agents} consultantId={consultantId} angariadorId={angariadorId}
+              price={summary.price ?? property?.price ?? null}
+              commissionType={d.remuneracaoModo === 'percent' ? 'percentage' : 'fixed'}
+              commissionPercentage={summary.commission_percentage}
+              commissionFixedAmount={summary.commission_fixed_amount} />
+          ) : (
+            <div className="rounded-2xl border border-gray-100 bg-white p-6">
+              <p className="text-sm text-gray-600">Enregistrez le mandat pour y rattacher une transaction.</p>
+              <button type="button" onClick={() => save()} disabled={saving}
+                className="mt-4 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white">Enregistrer le mandat</button>
+              {error && <p role="alert" className="mt-3 text-red-500">{error}</p>}
+            </div>
+          )
+        )}
         {tab === 'documents' && (
           <DocumentsPanel
             docs={docs} uploading={uploading} analysing={analysing} error={docError}
@@ -356,7 +418,9 @@ export default function DossierPage() {
             onGoToMandate={() => setTab('mandat')} />
         )}
         {tab === 'mandat' && (
-          <CmiForm d={d} up={up} type={type} setType={setType} status={status} setStatus={setStatus}
+          <CmiForm d={d} sellersFrozen={sellersFrozen} up={up} type={type} setType={setType} status={status} setStatus={setStatus}
+            agents={agents} consultantId={consultantId} angariadorId={angariadorId}
+            onConsultantChange={setConsultantId} onAngariadorChange={setAngariadorId}
             angariadorRemembered={!!defaults && JSON.stringify({ a: defaults.angariador, n: !!defaults.angariadorNA }) === JSON.stringify({ a: d.angariador, n: d.angariadorNA })}
             onRememberAngariador={rememberAngariador} />
         )}
@@ -377,7 +441,7 @@ export default function DossierPage() {
         )}
       </div>
 
-      {tab !== 'annonce' && (
+      {tab !== 'annonce' && tab !== 'transactions' && (
         <div className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-100 px-6 py-3">
           <div className="max-w-4xl mx-auto flex items-center justify-end gap-3">
             {error && <p className="text-sm text-red-500 mr-auto">{error}</p>}

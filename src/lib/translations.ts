@@ -75,11 +75,11 @@ export const T: Record<string, Record<string, string>> = {
     it: 'Superficie utile', es: 'Superficie útil', ru: 'Полезная площадь', ar: 'المساحة المفيدة',
   },
   sqm: {
-    fr: 'm² hab.', pt: 'm² hab.', en: 'sq.ft hab.', es: 'm² hab.',
+    fr: 'm² hab.', pt: 'm² hab.', en: 'm² living area', es: 'm² hab.',
     de: 'm² Wfl.', zh: '平方米', it: 'm² ab.', nl: 'm² woon.', ru: 'м² жил.', ar: 'م² مسكن',
   },
   land: {
-    fr: 'm² terrain', pt: 'm² terreno', en: 'sq.ft land', es: 'm² terreno',
+    fr: 'm² terrain', pt: 'm² terreno', en: 'm² land', es: 'm² terreno',
     de: 'm² Grund.', zh: '平方米地块', it: 'm² terreno', nl: 'm² grond', ru: 'м² участок', ar: 'م² أرض',
   },
   rooms: {

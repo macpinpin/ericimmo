@@ -32,7 +32,7 @@ export default function CmiPrintPage() {
     (async () => {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) { router.push('/login'); return }
-      const { data: m, error } = await supabase.from('property_mandates').select('contract_type,data,updated_at').eq('id', id).single()
+      const { data: m, error } = await supabase.from('mandate_forms').select('contract_type,data,updated_at').eq('id', id).single()
       if (error || !m) { setError('Contrat introuvable.'); return }
       const d = withDefaults(m.data)
       setState({ d, type: m.contract_type, updatedAt: m.updated_at })
@@ -46,7 +46,9 @@ export default function CmiPrintPage() {
     setSaving(true)
     const d = { ...state.d, contratEditado }
     // updated_at n'est pas touché : il sert à repérer un formulaire modifié après la correction
-    const { error } = await supabase.from('property_mandates').update({ data: d }).eq('id', id)
+    const { error } = await supabase.rpc('edit_mandate_print', {
+      p_id: id, p_edit: contratEditado ?? null, p_updated_at: state.updatedAt,
+    })
     setSaving(false)
     if (error) { alert('Erreur : ' + error.message); return }
     setState({ ...state, d })

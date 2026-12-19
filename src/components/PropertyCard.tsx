@@ -3,21 +3,16 @@
 import { useState, useEffect, useRef } from 'react'
 import type { Property } from '@/lib/types'
 import { t, type Lang } from '@/lib/translations'
+import { PropertyFacts, TYPE_LABELS } from '@/components/PropertyFacts'
+import { propertyArea, type Criterion } from '@/lib/property-criteria'
 
 function fmtPrice(price: number) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(price)
 }
 
-const TYPE_LABELS: Record<string, Record<string, string>> = {
-  villa:      { fr:'Villa', pt:'Moradia', en:'Villa', es:'Villa', de:'Villa', zh:'别墅', it:'Villa', nl:'Villa', ru:'Вилла', ar:'فيلا' },
-  apartment:  { fr:'Appartement', pt:'Apartamento', en:'Apartment', es:'Apartamento', de:'Wohnung', zh:'公寓', it:'Appartamento', nl:'Appartement', ru:'Квартира', ar:'شقة' },
-  land:       { fr:'Terrain', pt:'Terreno', en:'Land', es:'Terreno', de:'Grundstück', zh:'土地', it:'Terreno', nl:'Grond', ru:'Участок', ar:'أرض' },
-  commercial: { fr:'Commercial', pt:'Comercial', en:'Commercial', es:'Comercial', de:'Gewerbe', zh:'商业', it:'Commerciale', nl:'Commercieel', ru:'Коммерция', ar:'تجاري' },
-  other:      { fr:'Autre', pt:'Outro', en:'Other', es:'Otro', de:'Sonstiges', zh:'其他', it:'Altro', nl:'Anders', ru:'Другое', ar:'أخرى' },
-}
-
 export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onOpen: () => void }) {
   const [imgIdx, setImgIdx] = useState(0)
+  const area = propertyArea(p)
 
   function prev(e: React.MouseEvent) {
     e.stopPropagation()
@@ -105,21 +100,21 @@ export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onO
         </h3>
         <p className="text-xs text-gray-400 mb-3">{p.location}</p>
         <div className="flex gap-4 text-xs text-gray-400 border-t border-gray-50 pt-3">
-          {p.bedrooms && (
+          {p.bedrooms != null && (
             <span className="flex flex-col items-center">
               <span className="text-gray-800 font-medium">{p.bedrooms}</span>
               <span className="text-[10px] tracking-wide">{t('rooms', lang)}</span>
             </span>
           )}
-          {p.bathrooms && (
+          {p.bathrooms != null && (
             <span className="flex flex-col items-center">
               <span className="text-gray-800 font-medium">{p.bathrooms}</span>
               <span className="text-[10px] tracking-wide">{t('baths', lang)}</span>
             </span>
           )}
-          {(p.area_bruta_privativa || p.area_utile) && (
+          {area != null && (
             <span className="flex flex-col items-center">
-              <span className="text-gray-800 font-medium">{p.area_bruta_privativa || p.area_utile}</span>
+              <span className="text-gray-800 font-medium">{area.toLocaleString(lang, { maximumFractionDigits: 20 })}</span>
               <span className="text-[10px] tracking-wide">m²</span>
             </span>
           )}
@@ -206,13 +201,14 @@ export type AgentContact = {
 }
 
 export function PropertyModal({
-  p, lang, onClose, fromDirectLink, agent
+  p, lang, onClose, fromDirectLink, agent, criteria
 }: {
   p: Property
   lang: Lang
   onClose: () => void
   fromDirectLink?: boolean
   agent: AgentContact
+  criteria: Criterion[]
 }) {
   const [imgIdx, setImgIdx] = useState(0)
   const [showVideo, setShowVideo] = useState(false)
@@ -224,6 +220,7 @@ export function PropertyModal({
   const [contactForm, setContactForm] = useState({ name: '', email: '', phone: '', message: '' })
   const [contactSending, setContactSending] = useState(false)
   const [contactSent, setContactSent] = useState(false)
+  const [contactError, setContactError] = useState('')
   const youtubeId = p.video_url ? getYoutubeId(p.video_url) : null
   const shareUrl = typeof window !== 'undefined' ? `${window.location.origin}/agents/${agent.slug}?bien=${p.id}` : ''
   const shareText = encodeURIComponent(`${p.title} - ${shareUrl}`)
@@ -371,13 +368,21 @@ export function PropertyModal({
               <form onSubmit={async e => {
                 e.preventDefault()
                 setContactSending(true)
-                await fetch('/api/contact', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ ...contactForm, agentEmail: agent.email, propertyTitle: p.title, propertyUrl: shareUrl }),
-                })
-                setContactSending(false)
-                setContactSent(true)
+                setContactError('')
+                try {
+                  const res = await fetch('/api/contact', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ...contactForm, agentSlug: agent.slug, propertyId: p.id }),
+                  })
+                  const data = await res.json()
+                  if (res.ok && data.success) setContactSent(true)
+                  else setContactError(data.error || 'Envoi impossible. Réessayez.')
+                } catch {
+                  setContactError('Envoi impossible. Réessayez.')
+                } finally {
+                  setContactSending(false)
+                }
               }} className="flex flex-col gap-3">
                 <p className="text-xs tracking-widest uppercase text-gray-500 mb-1">Contacter l&apos;agent</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -386,6 +391,7 @@ export function PropertyModal({
                 </div>
                 <input className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-orange-400 bg-white" placeholder="Téléphone" value={contactForm.phone} onChange={e => setContactForm(f => ({ ...f, phone: e.target.value }))} />
                 <textarea className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-orange-400 bg-white" rows={3} placeholder="Votre message..." value={contactForm.message} onChange={e => setContactForm(f => ({ ...f, message: e.target.value }))} />
+                {contactError && <p role="alert" className="text-sm text-red-600">{contactError}</p>}
                 <button type="submit" disabled={contactSending}
                   className="bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white text-xs tracking-widest uppercase font-medium py-2.5 transition-colors">
                   {contactSending ? 'Envoi…' : 'Envoyer ma demande'}
@@ -405,44 +411,7 @@ export function PropertyModal({
           <p className="text-sm text-gray-400 mb-6">{p.location}</p>
 
           {/* Stats */}
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-0 border border-gray-100 mb-6">
-            {p.area_bruta_privativa && (
-              <div className="text-center py-4 border-r border-gray-100">
-                <p className="font-semibold text-gray-900">{p.area_bruta_privativa}</p>
-                <p className="text-[10px] tracking-wide text-gray-400 mt-0.5">{t('areaBrutaPrivativa', lang)}</p>
-              </div>
-            )}
-            {p.area_bruta_dependente && (
-              <div className="text-center py-4 border-r border-gray-100">
-                <p className="font-semibold text-gray-900">{p.area_bruta_dependente}</p>
-                <p className="text-[10px] tracking-wide text-gray-400 mt-0.5">{t('areaBrutaDependente', lang)}</p>
-              </div>
-            )}
-            {p.area_utile && (
-              <div className="text-center py-4 border-r border-gray-100">
-                <p className="font-semibold text-gray-900">{p.area_utile}</p>
-                <p className="text-[10px] tracking-wide text-gray-400 mt-0.5">{t('areaUtile', lang)}</p>
-              </div>
-            )}
-            {p.plot && (
-              <div className="text-center py-4 border-r border-gray-100">
-                <p className="font-semibold text-gray-900">{p.plot.toLocaleString()}</p>
-                <p className="text-[10px] tracking-wide text-gray-400 mt-0.5">{t('land', lang)}</p>
-              </div>
-            )}
-            {p.bedrooms && (
-              <div className="text-center py-4 border-r border-gray-100">
-                <p className="font-semibold text-gray-900">{p.bedrooms}</p>
-                <p className="text-[10px] tracking-wide text-gray-400 mt-0.5">{t('rooms', lang)}</p>
-              </div>
-            )}
-            {p.bathrooms && (
-              <div className="text-center py-4">
-                <p className="font-semibold text-gray-900">{p.bathrooms}</p>
-                <p className="text-[10px] tracking-wide text-gray-400 mt-0.5">{t('baths', lang)}</p>
-              </div>
-            )}
-          </div>
+          <PropertyFacts p={p} lang={lang} criteria={criteria} />
 
           {/* Description */}
           {(p.translations?.description?.[lang] || p.description) && (

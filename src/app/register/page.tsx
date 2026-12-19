@@ -64,20 +64,19 @@ export default function RegisterPage() {
       return
     }
 
-    // Insert agent profile with auto-generated slug
+    // Auth already provisioned the account and its private identity.
     if (data.user) {
       const slug = form.name
         .toLowerCase()
         .normalize('NFD').replace(/[̀-ͯ]/g, '')
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
-      await supabase.from('agents').upsert({
-        id: data.user.id,
-        email: form.email,
+      const { error: profileError } = await supabase.rpc('save_agent', { p_id: data.user.id, p_values: {
         contact_email: form.email,
         name: form.name,
         slug,
-      })
+      } })
+      if (profileError) { setError(profileError.message); setLoading(false); return }
     }
 
     router.push('/dashboard')
@@ -106,7 +105,7 @@ export default function RegisterPage() {
 
             {/* Code beta */}
             <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-2">
-              <label className="block text-sm font-semibold text-orange-700 mb-1">🔑 Code d'accès beta *</label>
+              <label className="block text-sm font-semibold text-orange-700 mb-1">🔑 Code d&apos;accès beta *</label>
               <input className={inp} value={form.beta} onChange={e => set('beta', e.target.value)} required placeholder="Votre code d'invitation" />
               <p className="text-xs text-orange-500 mt-1">Plateforme en accès beta — contactez Eric Perniaux pour obtenir votre code.</p>
             </div>
@@ -147,7 +146,7 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-center text-xs text-gray-300 mt-6">
-          En vous inscrivant, vous acceptez les conditions d'utilisation de Habiteo.
+          En vous inscrivant, vous acceptez les conditions d&apos;utilisation de Habiteo.
         </p>
       </div>
     </div>

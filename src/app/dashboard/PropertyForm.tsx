@@ -2,7 +2,10 @@
 
 import { useState, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
+import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
+import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
+import CriteriaFields from '@/components/CriteriaFields'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 import { importListing, listingToPrefill, missingAfterImport, type ImportedListing, type PropertyPrefill } from '@/lib/import-listing'
 
@@ -35,7 +38,9 @@ type Props = {
 }
 
 export default function PropertyForm({ agentId, property, onSaved, onClose, inline = false, prefill: basePrefill = {}, imported = null }: Props) {
-  const prefill: PropertyPrefill = { ...basePrefill, ...(imported ? listingToPrefill(imported) : {}) }
+  // Ne pas écraser le CMI avec les champs absents de l’import, ni rétablir les champs effacés d’un bien existant.
+  const importedFields = imported ? Object.entries(listingToPrefill(imported)).filter(([, value]) => value !== undefined) : []
+  const prefill: PropertyPrefill = property ? {} : { ...basePrefill, ...Object.fromEntries(importedFields) }
   const [uploadedImages, setUploadedImages] = useState<string[]>(property?.images || prefill.images || [])
   const [uploading, setUploading] = useState(false)
   const [dragOver, setDragOver] = useState(false)
@@ -68,26 +73,34 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     plot: property?.plot?.toString() || prefill.plot || '',
     bedrooms: property?.bedrooms?.toString() || prefill.bedrooms || '',
     bathrooms: property?.bathrooms?.toString() || prefill.bathrooms || '',
+    ano_construcao: property?.ano_construcao?.toString() ?? '',
     images: property?.images?.join('\n') || '',
     matterport_url: property?.matterport_url || prefill.matterport_url || '',
     video_url: property?.video_url || prefill.video_url || '',
     ref: property?.ref || prefill.ref || '',
   })
   const [isOffmarket, setIsOffmarket] = useState(property?.is_offmarket ?? false)
+  const [criteria, setCriteria] = useState<CriteriaValues>(property?.criteria ?? {})
 
   async function uploadFiles(files: FileList | File[]) {
     setUploading(true)
     const urls: string[] = []
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue
-      const ext = file.name.split('.').pop()
-      const path = `${agentId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error } = await supabase.storage.from('property-images').upload(path, file)
-      if (!error) {
-        const { data } = supabase.storage.from('property-images').getPublicUrl(path)
-        urls.push(data.publicUrl)
+    const failed: string[] = []
+    setError('')
+    for (const original of Array.from(files)) {
+      try {
+        const file = await hdImage(original)
+        const ext = file.type === 'image/jpeg' ? 'jpg' : file.type.split('/')[1]
+        const path = `${agentId}/${crypto.randomUUID()}.${ext}`
+        const bucket = supabase.storage.from('property-images')
+        const { error } = await bucket.upload(path, file, { contentType: file.type })
+        if (error) throw error
+        urls.push(bucket.getPublicUrl(path).data.publicUrl)
+      } catch {
+        failed.push(original.name)
       }
     }
+    if (failed.length) setError('Photos non chargées : ' + failed.join(', '))
     setUploadedImages(prev => [...prev, ...urls])
     setUploading(false)
   }
@@ -165,7 +178,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
       body: JSON.stringify({ text: form.description, title: form.title }),
     })
     const text = await res.text()
-    let data: any = {}
+    let data: { translations?: Property['translations']; error?: string }
     try { data = JSON.parse(text) } catch { setError('Erreur serveur : ' + text.slice(0, 200)); setTranslating(false); return }
     if (data.translations?.title && data.translations?.description) {
       setTranslations(data.translations)
@@ -197,8 +210,9 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
       area_bruta_dependente: form.area_bruta_dependente ? parseFloat(form.area_bruta_dependente) : null,
       area_utile: form.area_utile ? parseFloat(form.area_utile) : null,
       plot: form.plot ? parseFloat(form.plot) : null,
-      bedrooms: form.bedrooms ? parseInt(form.bedrooms) : null,
-      bathrooms: form.bathrooms ? parseInt(form.bathrooms) : null,
+      bedrooms: form.bedrooms ? Number(form.bedrooms) : null,
+      bathrooms: form.bathrooms ? Number(form.bathrooms) : null,
+      ano_construcao: form.ano_construcao ? Number(form.ano_construcao) : null,
       images,
       matterport_url: form.matterport_url || null,
       video_url: form.video_url || null,
@@ -207,17 +221,16 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
       translations: Object.keys(translations).length > 0 ? translations : null,
     }
 
-    let result
-    if (property) {
-      result = await supabase.from('properties').update(payload).eq('id', property.id).select().single()
-    } else {
-      result = await supabase.from('properties').insert(payload).select().single()
-    }
+    const result = await supabase.rpc('save_property', {
+      p_id: property?.id ?? null,
+      p_values: payload,
+      p_criteria: criteria,
+    }).single<Property>()
 
     if (result.error) {
       setError(result.error.message)
     } else {
-      onSaved(result.data as Property)
+      onSaved(result.data)
     }
     setLoading(false)
   }
@@ -291,11 +304,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
             <div>
               <label className={labelClass}>Type *</label>
               <select className={inputClass} value={form.type} onChange={e => set('type', e.target.value)}>
-                <option value="villa">Villa / Maison</option>
-                <option value="apartment">Appartement</option>
-                <option value="land">Terrain</option>
-                <option value="commercial">Commercial</option>
-                <option value="other">Autre</option>
+                {PROPERTY_TYPES.map(type => <option key={type} value={type}>{PROPERTY_TYPE_LABELS[type]}</option>)}
               </select>
             </div>
             <div>
@@ -334,7 +343,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
           {/* Localisation */}
           <div>
-            <label className={labelClass}>Localisation (affichée sur l'annonce) *</label>
+            <label className={labelClass}>Localisation (affichée sur l’annonce) *</label>
             <input className={inputClass} value={form.location} onChange={e => set('location', e.target.value)} required placeholder="Carvoeiro, Lagoa, Algarve" />
           </div>
 
@@ -367,35 +376,41 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>Surface brute privative (m²)</label>
-              <input className={inputClass} type="number" value={form.area_bruta_privativa} onChange={e => set('area_bruta_privativa', e.target.value)} placeholder="292" />
+              <input className={inputClass} type="number" min="0" step="any" value={form.area_bruta_privativa} onChange={e => set('area_bruta_privativa', e.target.value)} placeholder="292" />
             </div>
             <div>
               <label className={labelClass}>Surface brute dépendante (m²)</label>
-              <input className={inputClass} type="number" value={form.area_bruta_dependente} onChange={e => set('area_bruta_dependente', e.target.value)} placeholder="45" />
+              <input className={inputClass} type="number" min="0" step="any" value={form.area_bruta_dependente} onChange={e => set('area_bruta_dependente', e.target.value)} placeholder="45" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>Surface utile (m²)</label>
-              <input className={inputClass} type="number" value={form.area_utile} onChange={e => set('area_utile', e.target.value)} placeholder="240" />
+              <input className={inputClass} type="number" min="0" step="any" value={form.area_utile} onChange={e => set('area_utile', e.target.value)} placeholder="240" />
             </div>
             <div>
               <label className={labelClass}>Surface terrain (m²)</label>
-              <input className={inputClass} type="number" value={form.plot} onChange={e => set('plot', e.target.value)} placeholder="9140" />
+              <input className={inputClass} type="number" min="0" step="any" value={form.plot} onChange={e => set('plot', e.target.value)} placeholder="9140" />
             </div>
           </div>
 
-          {/* Chambres + SDB */}
-          <div className="grid grid-cols-2 gap-4">
+          {/* Pièces et construction */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
             <div>
               <label className={labelClass}>Chambres</label>
-              <input className={inputClass} type="number" value={form.bedrooms} onChange={e => set('bedrooms', e.target.value)} placeholder="5" />
+              <input className={inputClass} type="number" min="0" value={form.bedrooms} onChange={e => set('bedrooms', e.target.value)} placeholder="5" />
             </div>
             <div>
               <label className={labelClass}>Salles de bain</label>
-              <input className={inputClass} type="number" value={form.bathrooms} onChange={e => set('bathrooms', e.target.value)} placeholder="4" />
+              <input className={inputClass} type="number" min="0" value={form.bathrooms} onChange={e => set('bathrooms', e.target.value)} placeholder="4" />
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <label className={labelClass} htmlFor="construction-year">Année de construction</label>
+              <input id="construction-year" className={inputClass} type="number" min="1" max="9999" value={form.ano_construcao} onChange={e => set('ano_construcao', e.target.value)} placeholder="2005" />
             </div>
           </div>
+
+          <CriteriaFields mode="property" propertyType={form.type} values={criteria} onChange={setCriteria} />
 
           {/* Photos */}
           <div>
@@ -421,13 +436,13 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
                 <>
                   <p className="text-3xl mb-2">📸</p>
                   <p className="text-gray-500 text-sm font-medium">Glissez vos photos ici</p>
-                  <p className="text-gray-400 text-xs mt-1">ou cliquez pour sélectionner depuis votre Mac</p>
+                  <p className="text-gray-500 text-xs mt-1">ou cliquez pour les sélectionner · Réduction HD automatique</p>
                 </>
               )}
             </div>
             {uploadedImages.length > 0 && (
               <div className="mt-3">
-                <p className="text-xs text-gray-400 mb-2">📌 Glissez pour changer l'ordre · {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} · La 1ère sera la photo principale</p>
+                <p className="text-xs text-gray-400 mb-2">📌 Glissez pour changer l’ordre · {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} · La 1ère sera la photo principale</p>
                 <div className="grid grid-cols-4 gap-2">
                   {uploadedImages.map((url, i) => (
                     <div
@@ -438,7 +453,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
                       onDragEnd={handleSortDragEnd}
                       className={`relative group cursor-grab active:cursor-grabbing rounded-lg overflow-hidden ${dragSortIdx === i ? 'opacity-50 ring-2 ring-orange-400' : ''}`}
                     >
-                      <img src={url} className="w-full h-20 object-cover" />
+                      <img src={url} alt={`Photo ${i + 1} du bien`} className="w-full h-20 object-cover" />
                       <span className="absolute top-1 left-1 bg-black/60 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-bold">
                         {i + 1}
                       </span>
@@ -521,7 +536,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || uploading}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
             >
               {loading ? 'Enregistrement…' : property ? 'Enregistrer les modifications' : 'Ajouter le bien'}

@@ -1,8 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { useDuplicateDialog } from '@/components/DuplicateDialog'
+import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
 import type { Buyer } from '@/lib/types'
+import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
+import CriteriaFields from '@/components/CriteriaFields'
+import { PersonneSelect, usePersonnes, type Personne } from '@/components/PersonneSelect'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 
 type Props = {
@@ -16,6 +21,10 @@ const SOURCES = ['Site web', 'WhatsApp', 'SAFTI', 'Bouche-à-oreille', 'Réseaux
 const NATIONALITIES = ['Portugaise', 'Française', 'Britannique', 'Allemande', 'Néerlandaise', 'Belge', 'Suisse', 'Américaine', 'Brésilienne', 'Chinoise', 'Autre']
 
 export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
+  const people = usePersonnes()
+  const [linked, setLinked] = useState<Personne>()
+  const [companyOnly, setCompanyOnly] = useState(buyer?.personne_kind === 'morale')
+  const locked = Boolean(linked || buyer?.agent_identity)
   const [form, setForm] = useState({
     first_name: buyer?.first_name || '',
     last_name: buyer?.last_name || '',
@@ -40,7 +49,9 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     last_contact: buyer?.last_contact || new Date().toISOString().split('T')[0],
   })
 
+  const [criteria, setCriteria] = useState<CriteriaValues>(buyer?.criteria ?? {})
   const [loading, setLoading] = useState(false)
+  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   function set(field: string, value: string) {
@@ -52,12 +63,27 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     setLoading(true)
     setError('')
 
-    const fullName = [form.first_name, form.last_name].filter(Boolean).join(' ')
+    let personId = linked?.id
+    if (!buyer && !companyOnly && !personId) {
+      try {
+        personId = await confirmedPerson(form, 'acheteur', ask) ?? undefined
+      } catch (error) {
+        setLoading(false)
+        setError(error instanceof Error ? error.message : 'Vérification des doublons impossible.')
+        return
+      }
+    }
+
+    const sameName = buyer && form.first_name === (buyer.first_name ?? '') && form.last_name === (buyer.last_name ?? '')
+    const fullName = companyOnly ? form.company.trim() : sameName ? buyer.name
+      : [form.first_name, form.last_name].filter(Boolean).join(' ')
 
     const payload = {
+      agent_id: agentId,
+      personne_id: personId ?? buyer?.personne_id ?? null,
       name: fullName,
-      first_name: form.first_name || null,
-      last_name: form.last_name || null,
+      first_name: companyOnly ? null : form.first_name || null,
+      last_name: companyOnly ? null : form.last_name || null,
       company: form.company || null,
       email: form.email || null,
       phone: form.phone || null,
@@ -77,18 +103,20 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
       notes: form.notes || null,
       first_contact: form.first_contact || null,
       last_contact: form.last_contact || null,
+      ...(buyer?.agent_identity && {
+        name:buyer.name,first_name:buyer.first_name,last_name:buyer.last_name,email:buyer.email,
+        phone:buyer.phone,company:buyer.company,birthday:buyer.birthday,nationality:buyer.nationality,
+      }),
     }
 
-    let result
-    if (buyer) {
-      result = await supabase.from('buyers').update(payload)
-        .eq('agent_id', agentId).eq('id', buyer.id).select().single()
-    } else {
-      result = await supabase.from('buyers').insert({ ...payload, agent_id: agentId }).select().single()
-    }
+    const result = await supabase.rpc('save_buyer', {
+      p_id: buyer?.id ?? null,
+      p_values: payload,
+      p_criteria: criteria,
+    }).single<Buyer>()
 
-    if (result.error) setError(result.error.message)
-    else onSaved(result.data as Buyer)
+    if (result.error) setError(identityError(result.error))
+    else onSaved(result.data)
     setLoading(false)
   }
 
@@ -98,6 +126,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
+      {dialog}
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">
@@ -131,21 +160,33 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
 
           {/* Coordonnées */}
           <p className={section}>Coordonnées</p>
-          <div className="grid grid-cols-2 gap-4">
+          {!buyer && <PersonneSelect list={people} value={linked?.id} onSelect={setLinked} />}
+          {!buyer && !linked && <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={companyOnly} onChange={e=>setCompanyOnly(e.target.checked)} />
+            L’acheteur est une société
+          </label>}
+          {locked && <p className="rounded-xl bg-orange-50 p-3 text-sm text-gray-800">
+            {linked?.name ?? buyer?.name} · {linked ? 'Cette recherche utilisera les coordonnées de la personne sélectionnée.' : 'Coordonnées gérées depuis la fiche agent.'}
+          </p>}
+          {buyer?.shared_identity && !locked && <p className="text-sm text-orange-800">Ces coordonnées sont partagées avec les autres recherches de cette personne.</p>}
+          {buyer && !companyOnly && !buyer.first_name && !buyer.last_name && !locked &&
+            <p className="text-sm">Nom enregistré · {buyer.name}</p>}
+          <fieldset disabled={locked} hidden={!!linked} className="space-y-4">
+          {!companyOnly && <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Prénom *</label>
-              <input className={inp} value={form.first_name} onChange={e => set('first_name', e.target.value)} required placeholder="Jean" />
+              <input className={inp} value={form.first_name} onChange={e => set('first_name', e.target.value)} required={!buyer || !!buyer.first_name} placeholder="Jean" />
             </div>
             <div>
               <label className={lbl}>Nom *</label>
-              <input className={inp} value={form.last_name} onChange={e => set('last_name', e.target.value)} required placeholder="Dupont" />
+              <input className={inp} value={form.last_name} onChange={e => set('last_name', e.target.value)} required={!buyer || !!buyer.last_name} placeholder="Dupont" />
             </div>
-          </div>
+          </div>}
           <div>
             <label className={lbl}>Société</label>
-            <input className={inp} value={form.company} onChange={e => set('company', e.target.value)} placeholder="Nom de la société (optionnel)" />
+            <input className={inp} value={form.company} onChange={e => set('company', e.target.value)} required={companyOnly} placeholder="Nom de la société" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          {!companyOnly && <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Nationalité</label>
               <select className={inp} value={form.nationality} onChange={e => set('nationality', e.target.value)}>
@@ -157,7 +198,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
               <label className={lbl}>Date de naissance</label>
               <input className={inp} type="date" value={form.birthday} onChange={e => set('birthday', e.target.value)} />
             </div>
-          </div>
+          </div>}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Email</label>
@@ -168,6 +209,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
               <input className={inp} value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="+33 6 00 00 00 00" />
             </div>
           </div>
+          </fieldset>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Source</label>
@@ -195,11 +237,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
               <label className={lbl}>Type de bien</label>
               <select className={inp} value={form.property_type} onChange={e => set('property_type', e.target.value)}>
                 <option value="">—</option>
-                <option value="villa">Villa / Maison</option>
-                <option value="apartment">Appartement</option>
-                <option value="land">Terrain</option>
-                <option value="commercial">Commercial</option>
-                <option value="other">Autre</option>
+                {PROPERTY_TYPES.map(type => <option key={type} value={type}>{PROPERTY_TYPE_LABELS[type]}</option>)}
               </select>
             </div>
             <div>
@@ -223,13 +261,15 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Surface min (m²)</label>
-              <input className={inp} type="number" value={form.area_min} onChange={e => set('area_min', e.target.value)} placeholder="100" />
+              <input className={inp} type="number" min="0" step="any" value={form.area_min} onChange={e => set('area_min', e.target.value)} placeholder="100" />
             </div>
             <div>
               <label className={lbl}>Surface max (m²)</label>
-              <input className={inp} type="number" value={form.area_max} onChange={e => set('area_max', e.target.value)} placeholder="300" />
+              <input className={inp} type="number" min={form.area_min || '0'} step="any" value={form.area_max} onChange={e => set('area_max', e.target.value)} placeholder="300" />
             </div>
           </div>
+
+          <CriteriaFields mode="buyer" inputStyle={inp} propertyType={form.property_type} values={criteria} onChange={setCriteria} />
 
           {/* Localisation */}
           <div className="grid grid-cols-3 gap-4">

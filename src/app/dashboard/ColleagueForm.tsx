@@ -1,7 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { useDuplicateDialog } from '@/components/DuplicateDialog'
+import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
+import { PersonneSelect, usePersonnes, type Personne } from '@/components/PersonneSelect'
 import type { Colleague, Property } from '@/lib/types'
 import { getDistricts, getConcelhos } from '@/lib/portugal'
 
@@ -17,6 +20,8 @@ const TITLES = ['Agent', 'Employé', 'Responsable', 'Directeur', 'Autre']
 const SPECIALTIES = ['Résidentiel', 'Commercial', 'Luxe', 'Terrain', 'Location', 'Investissement', 'Autre']
 
 export default function ColleagueForm({ agentId, colleague, properties, onSaved, onClose }: Props) {
+  const people = usePersonnes(true)
+  const [linked, setLinked] = useState<Personne>()
   const [form, setForm] = useState({
     first_name: colleague?.first_name || '',
     last_name: colleague?.last_name || '',
@@ -32,6 +37,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
   })
 
   const [loading, setLoading] = useState(false)
+  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   function set(field: string, value: string) {
@@ -43,8 +49,20 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
     setLoading(true)
     setError('')
 
+    let personId = linked?.id
+    if (!colleague && !personId) {
+      try {
+        personId = await confirmedPerson(form, 'agent', ask) ?? undefined
+      } catch (error) {
+        setLoading(false)
+        setError(error instanceof Error ? error.message : 'Vérification des doublons impossible.')
+        return
+      }
+    }
+
     const payload = {
       owner_id: agentId,
+      ...(personId && { personne_id:personId }),
       first_name: form.first_name,
       last_name: form.last_name,
       title: form.title || null,
@@ -58,14 +76,9 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
       notes: form.notes || null,
     }
 
-    let result
-    if (colleague) {
-      result = await supabase.from('agents').update(payload).eq('owner_id', agentId).eq('id', colleague.id).select().single()
-    } else {
-      result = await supabase.from('agents').insert(payload).select().single()
-    }
+    const result = await supabase.rpc('save_agent', { p_id: colleague?.id ?? null, p_values: payload }).single()
 
-    if (result.error) setError(result.error.message)
+    if (result.error) setError(identityError(result.error))
     else onSaved(result.data as Colleague)
     setLoading(false)
   }
@@ -76,6 +89,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
+      {dialog}
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">
@@ -87,16 +101,18 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
 
           <p className={section}>Identité</p>
-          <div className="grid grid-cols-2 gap-4">
+          {!colleague && <PersonneSelect list={people} value={linked?.id} onSelect={setLinked} />}
+          {linked && <p className="text-sm text-orange-800">Le contact reprendra l’identité et les coordonnées de cette personne.</p>}
+          <fieldset disabled={!!linked} className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Prénom *</label>
-              <input className={inp} value={form.first_name} onChange={e => set('first_name', e.target.value)} required placeholder="Jean" />
+              <input className={inp} value={linked ? linked.first_name ?? '' : form.first_name} onChange={e => set('first_name', e.target.value)} required placeholder="Jean" />
             </div>
             <div>
               <label className={lbl}>Nom *</label>
-              <input className={inp} value={form.last_name} onChange={e => set('last_name', e.target.value)} required placeholder="Dupont" />
+              <input className={inp} value={linked ? linked.last_name ?? '' : form.last_name} onChange={e => set('last_name', e.target.value)} required placeholder="Dupont" />
             </div>
-          </div>
+          </fieldset>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Titre</label>
@@ -112,16 +128,16 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
           </div>
 
           <p className={section}>Coordonnées</p>
-          <div className="grid grid-cols-2 gap-4">
+          <fieldset disabled={!!linked} className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Téléphone / WhatsApp</label>
-              <input className={inp} value={form.phone} onChange={e => set('phone', e.target.value)} placeholder="+351 91 000 00 00" />
+              <input className={inp} value={linked ? linked.phone ?? '' : form.phone} onChange={e => set('phone', e.target.value)} placeholder="+351 91 000 00 00" />
             </div>
             <div>
               <label className={lbl}>Email</label>
-              <input className={inp} type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="jean@agence.com" />
+              <input className={inp} type="email" value={linked ? linked.email ?? '' : form.email} onChange={e => set('email', e.target.value)} placeholder="jean@agence.com" />
             </div>
-          </div>
+          </fieldset>
 
           <p className={section}>Activité</p>
           <div className="grid grid-cols-2 gap-4">

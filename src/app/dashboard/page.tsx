@@ -2,14 +2,31 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { hdImage } from '@/lib/hd-image'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import PropertyForm from './PropertyForm'
 import BuyerForm from './BuyerForm'
 import ColleagueForm from './ColleagueForm'
+import SalesList from './SalesList'
 import { CMI_TYPES, ownersLabel, withDefaults, type Mandate } from '@/lib/cmi'
 import ListToolbar, { applyListFilters, collectPlaces, DEFAULT_FILTERS, type ListFilters } from './ListToolbar'
+
+const isDev = process.env.NEXT_PUBLIC_APP_ENV === 'dev'
+
+function devMatchSummary({ matched, updated, removed, total }: Record<string, number>) {
+  if (![matched, updated, removed, total].every(n => Number.isInteger(n) && n >= 0)) {
+    throw new Error('Résultat du matching incomplet. Rechargez la page pour vérifier les matchs.')
+  }
+  const counts = [
+    `${total} ${total === 1 ? 'match actif' : 'matchs actifs'}`,
+    `${matched} ${matched === 1 ? 'nouveau' : 'nouveaux'}`,
+    `${updated} ${updated === 1 ? 'actualisé' : 'actualisés'}`,
+    `${removed} ${removed === 1 ? 'masqué' : 'masqués'}`,
+  ]
+  return `Matching terminé. ${counts.join(' · ')}.`
+}
 
 const PROPERTY_LIST = {
   nameFields: (p: Property) => [p.title, p.ref],
@@ -53,18 +70,23 @@ function InviteTab() {
     e.preventDefault()
     setLoading(true)
     setError('')
-    const res = await fetch('/api/invite', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form),
-    })
-    const data = await res.json()
-    if (data.error) setError(data.error)
-    else {
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      if (!session) return setError('Reconnectez-vous pour envoyer une invitation.')
+      const res = await fetch('/api/invite', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify(form),
+      })
+      const data = await res.json()
+      if (!res.ok || !data.success) return setError(data.error || 'Envoi impossible. Réessayez.')
       setSent(prev => [...prev, form.email])
       setForm({ name: '', email: '' })
+    } catch {
+      setError('Envoi impossible. Réessayez.')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   const inp = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
@@ -90,8 +112,12 @@ function InviteTab() {
         </form>
 
         <div className="mt-4 p-4 bg-gray-50 rounded-xl">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Code beta envoyé</p>
-          <p className="text-lg font-bold text-orange-500 tracking-widest">HABITEO2025</p>
+          {isDev ? (
+            <p className="text-sm text-gray-600">En DEV, seuls les SuperUsers peuvent recevoir une invitation. Le lien ouvre la page de connexion.</p>
+          ) : <>
+            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Code beta envoyé</p>
+            <p className="text-lg font-bold text-orange-500 tracking-widest">HABITEO2025</p>
+          </>}
         </div>
       </div>
 
@@ -121,7 +147,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
   const imgRef = useRef<HTMLImageElement | null>(null)
   const SIZE = 230
 
-  function loadFile(file: File) {
+  async function loadFile(file: File) {
     const reader = new FileReader()
     reader.onload = ev => {
       const src = ev.target?.result as string
@@ -129,7 +155,8 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
       setOriginalUrl(null) // nouvelle photo = pas d'original en DB
       setZoom(1); setOffsetX(0); setOffsetY(0)
     }
-    reader.readAsDataURL(file)
+    try { reader.readAsDataURL(await hdImage(file)) }
+    catch { alert('Impossible de préparer cette photo. Essayez une image JPEG ou PNG.') }
   }
 
   function loadOriginalForEdit() {
@@ -272,7 +299,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
                   </button>
                   <button type="button" onClick={async () => {
                     if (!confirm('Supprimer la photo ?')) return
-                    await supabase.from('agents').update({ photo_url: null }).eq('id', userId)
+                    await supabase.rpc('save_agent', { p_id: userId, p_values: { photo_url: null } })
                     onUploaded('')
                   }} className="text-white text-xs font-semibold bg-white/20 hover:bg-red-500/70 px-2 py-1 rounded-lg">
                     🗑️ Supprimer
@@ -314,6 +341,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
 }
 
 function ProfileTab({ userId }: { userId: string }) {
+  const [superuser, setSuperuser] = useState<boolean | null>(null)
   const [form, setForm] = useState({ name: '', agency: '', phone: '', whatsapp: '', bio: '', powered_by: '', slug: '', contact_email: '' })
   const [photoUrl, setPhotoUrl] = useState('')
   const [loading, setLoading] = useState(true)
@@ -321,9 +349,10 @@ function ProfileTab({ userId }: { userId: string }) {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    supabase.from('agents').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email').eq('id', userId).single()
+    supabase.from('agent_forms').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('id', userId).single()
       .then(({ data }) => {
         if (data) {
+          setSuperuser(data.superuser)
           setForm({
             name: data.name || '',
             agency: data.agency || '',
@@ -342,13 +371,13 @@ function ProfileTab({ userId }: { userId: string }) {
 
   async function handlePhotoUploaded(url: string) {
     setPhotoUrl(url)
-    await supabase.from('agents').update({ photo_url: url }).eq('id', userId)
+    await supabase.rpc('save_agent', { p_id: userId, p_values: { photo_url: url } })
   }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    const { error } = await supabase.from('agents').update({
+    const { error } = await supabase.rpc('save_agent', { p_id: userId, p_values: {
       name: form.name,
       agency: form.agency.trim() || null,
       phone: form.phone,
@@ -357,7 +386,7 @@ function ProfileTab({ userId }: { userId: string }) {
       powered_by: form.powered_by,
       slug: form.slug,
       contact_email: form.contact_email || null,
-    }).eq('id', userId)
+    } })
     setSaving(false)
     if (error) return alert(error.message)
     setSaved(true)
@@ -371,6 +400,11 @@ function ProfileTab({ userId }: { userId: string }) {
   return (
     <div className="max-w-lg">
       <h2 className="text-lg font-semibold text-gray-900 mb-6">Mon profil public</h2>
+      {isDev && superuser !== null && (
+        <p className="mb-4 text-sm text-gray-600">
+          SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Vous ne recevrez aucun e-mail de DEV.'}
+        </p>
+      )}
       <div className="bg-white rounded-2xl border border-gray-100 p-6">
         <div className="mb-6 pb-6 border-b border-gray-100">
           <PhotoCropper currentUrl={photoUrl} onUploaded={handlePhotoUploaded} userId={userId} />
@@ -443,9 +477,10 @@ export default function DashboardPage() {
   const router = useRouter()
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'properties' | 'buyers' | 'colleagues' | 'matches' | 'invite' | 'profile'>('properties')
+  const [tab, setTab] = useState<'properties' | 'buyers' | 'colleagues' | 'matches' | 'sales' | 'invite' | 'profile'>('properties')
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [agentSlug, setAgentSlug] = useState<string | null>(null)
+  const [isSuperuser, setIsSuperuser] = useState(false)
   const [profileComplete, setProfileComplete] = useState(true)
   const isAdmin = user?.email === 'macpinpin@me.com'
 
@@ -469,6 +504,7 @@ export default function DashboardPage() {
   const [matches, setMatches] = useState<Match[]>([])
   const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>('new')
   const [running, setRunning] = useState(false)
+  const [matchNotice, setMatchNotice] = useState<{ error: boolean; text: string } | null>(null)
 
   useEffect(() => { checkUser() }, [])
 
@@ -476,7 +512,8 @@ export default function DashboardPage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push('/login'); return }
     setUser({ id: user.id, email: user.email! })
-    supabase.from('agents').select('name,slug,phone,bio,photo_url,contact_email').eq('id', user.id).single().then(async ({ data }) => {
+    supabase.from('agent_forms').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
+      setIsSuperuser(data?.superuser === true)
       if (data?.slug) setAgentSlug(data.slug)
       if (!data?.phone && !data?.bio && !data?.photo_url) setProfileComplete(false)
       // Inscription avec confirmation d'e-mail : le nom saisi est resté dans le
@@ -485,7 +522,7 @@ export default function DashboardPage() {
       if (data && !data.name && metaName) {
         const base = metaName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
         for (const slug of data.slug ? [data.slug] : [base, `${base}-${user.id.slice(0, 4)}`]) {
-          const { error } = await supabase.from('agents').update({ name: metaName, slug, contact_email: data.contact_email || user.email }).eq('id', user.id)
+          const { error } = await supabase.rpc('save_agent', { p_id: user.id, p_values: { name: metaName, slug, contact_email: data.contact_email || user.email } })
           if (!error) { setAgentSlug(slug); break }
         }
       }
@@ -495,72 +532,114 @@ export default function DashboardPage() {
   }
 
   async function loadProperties(agentId: string) {
-    const { data } = await supabase.from('properties').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('property_forms').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
     setProperties(data || [])
   }
 
   async function loadBuyers(agentId: string) {
-    const { data } = await supabase.from('buyers').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('buyer_forms').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
     setBuyers(data || [])
   }
 
   async function loadColleagues(agentId: string) {
-    const { data } = await supabase.from('agents').select('*').eq('owner_id', agentId).order('created_at', { ascending: false })
+    const { data } = await supabase.from('agent_forms').select('*').eq('owner_id', agentId).order('created_at', { ascending: false })
     setColleagues(data || [])
   }
 
   async function loadMandates(agentId: string) {
-    const { data } = await supabase.from('property_mandates').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('mandate_forms').select('*').eq('agent_id', agentId).order('created_at', { ascending: false })
+    if (error) { alert('Chargement des mandats impossible : ' + error.message); return }
     setMandates((data || []) as Mandate[])
   }
 
   async function deleteMandate(id: string) {
     if (!confirm('Supprimer ce dossier (mandat et documents) ?')) return
-    const { data: files } = await supabase.from('property_documents').select('file_url').eq('mandate_id', id)
+    const { data: files, error: fileError } = await supabase.from('property_documents').select('file_url').eq('mandate_id', id)
+    if (fileError) return alert('Impossible de vérifier les documents de ce dossier.')
+    const { error } = await supabase.from('property_mandates').delete().eq('id', id).select('id').single()
+    if (error) return alert(error.code === '23503' ? 'Ce mandat est lié à une transaction.' : 'Suppression du dossier impossible.')
     if (files?.length) await supabase.storage.from('property-documents').remove(files.map(f => f.file_url))
-    await supabase.from('property_mandates').delete().eq('id', id)
     setMandates(prev => prev.filter(m => m.id !== id))
   }
 
   async function loadMatches(agentId: string) {
-    const { data } = await supabase
+    const query = supabase
       .from('matches')
-      .select('*, buyer:buyers(*), property:properties(*), buyer_agent:agents!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agents!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
+      .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agent_forms!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agent_forms!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
       .order('created_at', { ascending: false })
+    if (isDev) query.eq('dev_active', true)
+    const { data, error } = await query
+    if (error && isDev) {
+      setMatchNotice({ error: true, text: 'Impossible de charger les matchs. Rechargez la page pour actualiser la liste.' })
+      return false
+    }
     setMatches((data || []) as Match[])
+    return true
   }
 
   async function triggerMatching() {
+    if (running || !user) return
     setRunning(true)
-    try {
-      const res = await fetch('/api/match/run', { method: 'POST' })
-      const data = await res.json()
-      if (data.error) throw new Error(data.error)
-      await loadMatches(user!.id)
+    if (isDev) {
+      setMatchNotice(null)
       setTab('matches')
-      alert(`Matching terminé — ${data.matched} nouveau(x) match(s) trouvé(s)`)
-    } catch (e: any) {
-      alert(`Erreur : ${e.message}`)
+    }
+    try {
+      const request: RequestInit = { method: 'POST' }
+      if (isDev) {
+        const { data: { session }, error } = await supabase.auth.getSession()
+        if (error || !session?.access_token || session.user.id !== user.id) {
+          throw new Error('Session expirée. Reconnectez-vous pour lancer le matching.')
+        }
+        request.headers = { Authorization: `Bearer ${session.access_token}` }
+        request.redirect = 'error'
+      }
+      const res = await fetch('/api/match/run', request)
+      const data = await res.json()
+      if (!res.ok || data.error) throw new Error(data.error || 'Impossible de lancer le matching.')
+      const summary = isDev ? devMatchSummary(data) : ''
+      if (!await loadMatches(user.id)) return
+      setTab('matches')
+      if (isDev) {
+        setMatchFilter('all')
+        setMatchNotice({ error: false, text: summary })
+      } else {
+        alert(`Matching terminé — ${data.matched} nouveau(x) match(s) trouvé(s)`)
+      }
+    } catch (e) {
+      const message = e instanceof Error && !(e instanceof SyntaxError || e instanceof TypeError)
+        ? e.message : 'Le service de matching est indisponible. Réessayez dans un instant.'
+      if (isDev) setMatchNotice({ error: true, text: message })
+      else alert(`Erreur : ${message}`)
     } finally {
       setRunning(false)
     }
   }
 
   async function updateMatchStatus(id: string, status: 'seen' | 'dismissed') {
-    await supabase.from('matches').update({ status }).eq('id', id)
+    const query = supabase.from('matches').update({ status }).eq('id', id)
+    if (isDev) {
+      const { error } = await query.eq('dev_active', true).select('id').single()
+      if (error) {
+        setMatchNotice({ error: true, text: 'Impossible de modifier ce match. Rechargez la page pour actualiser la liste.' })
+        return
+      }
+    } else await query
     setMatches(prev => prev.map(m => m.id === id ? { ...m, status } : m))
   }
 
   async function deleteProperty(id: string) {
     if (!confirm('Supprimer ce bien ?')) return
-    await supabase.from('properties').delete().eq('id', id)
+    const { error } = await supabase.from('properties').delete().eq('id', id).select('id').single()
+    if (error) return alert('Suppression impossible. Vérifiez les transactions liées au bien.')
     setProperties(prev => prev.filter(p => p.id !== id))
   }
 
   async function deleteBuyer(id: string) {
     if (!confirm('Supprimer cet acheteur ?')) return
-    await supabase.from('buyers').delete().eq('id', id)
+    const { error } = await supabase.from('buyers').delete().eq('id', id).select('id').single()
+    if (error) return alert(error.code === '23503' ? 'Cet acheteur est lié à une transaction.' : 'Suppression impossible.')
     setBuyers(prev => prev.filter(b => b.id !== id))
   }
 
@@ -604,8 +683,9 @@ export default function DashboardPage() {
     if (!confirm('Supprimer ce collègue ?')) return
     if (!user) return
     const { error } = await supabase.from('agents').delete().eq('owner_id', user.id).eq('id', id).select('id').single()
-    if (error) return alert(error.message)
+    if (error) return alert(error.code === '23503' ? 'Ce collègue est lié à un mandat ou une transaction.' : 'Suppression impossible.')
     setColleagues(prev => prev.filter(c => c.id !== id))
+    if (user) void loadBuyers(user.id)
   }
 
   async function exportColleagueVCard(c: Colleague) {
@@ -644,6 +724,7 @@ export default function DashboardPage() {
   }
 
   function handleColleagueSaved(c: Colleague) {
+    if (user) void loadBuyers(user.id)
     if (editColleague) setColleagues(prev => prev.map(x => x.id === c.id ? c : x))
     else setColleagues(prev => [c, ...prev])
     setShowColleagueForm(false)
@@ -663,6 +744,7 @@ export default function DashboardPage() {
   }
 
   function handleBuyerSaved(buyer: Buyer) {
+    if (user) void loadBuyers(user.id)
     if (editBuyer) setBuyers(prev => prev.map(b => b.id === buyer.id ? buyer : b))
     else setBuyers(prev => [buyer, ...prev])
     setShowBuyerForm(false)
@@ -690,7 +772,7 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-gray-50">
-      <header className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between">
+      <header className="bg-white border-b border-gray-100 px-6 py-4 flex flex-wrap gap-4 items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="text-2xl">🏠</span>
           <div>
@@ -698,9 +780,10 @@ export default function DashboardPage() {
             <p className="text-xs text-gray-400">{user?.email}</p>
           </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <a href="/biens" className="text-sm text-gray-400 hover:text-gray-600">🌐 Site public</a>
           {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-500 hover:underline font-medium">Voir ma page →</a>}
+          {isSuperuser && <a href="/dashboard/agences" className="text-sm font-medium text-orange-700 hover:text-orange-900">Agences et agents</a>}
           <a href="/dashboard/settings" className="text-sm text-gray-400 hover:text-gray-600">⚙️ Paramètres</a>
           <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-gray-600">Déconnexion</button>
         </div>
@@ -749,8 +832,8 @@ export default function DashboardPage() {
         </div>
 
         {/* Onglets */}
-        <div className="flex items-center justify-between mb-6">
-        <div className="flex gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           <button onClick={() => setTab('properties')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
@@ -762,6 +845,10 @@ export default function DashboardPage() {
           <button onClick={() => setTab('colleagues')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🤝 Collègues ({colleagues.length})
+          </button>
+          <button onClick={() => setTab('sales')}
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            Transactions
           </button>
           <button onClick={() => setTab('matches')}
             className={`relative px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -784,6 +871,17 @@ export default function DashboardPage() {
           {running ? '⏳ Matching…' : '🔍 Lancer le matching'}
         </button>
         </div>
+
+        {isDev && (tab === 'matches' || (tab === 'buyers' && matchNotice?.error)) && (
+          <p role={matchNotice?.error ? 'alert' : 'status'}
+            className={`mb-4 rounded-xl border px-4 py-3 text-sm ${matchNotice?.error
+              ? 'border-red-100 bg-red-50 text-red-700'
+              : 'border-gray-200 bg-white text-gray-700'}`}>
+            {running ? 'Recherche des correspondances en cours…' : matchNotice?.text || 'En DEV, le matching est manuel. Seuls les SuperUsers reçoivent les nouvelles correspondances par e-mail.'}
+          </p>
+        )}
+
+        {tab === 'sales' && <SalesList mandates={mandates} properties={properties} buyers={buyers} />}
 
         {/* ── Onglet Biens ── */}
         {tab === 'properties' && (
@@ -822,7 +920,7 @@ export default function DashboardPage() {
             {properties.length === 0 && drafts.length > 0 ? null : properties.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🏡</p>
-                <p className="text-gray-500 mb-4">Aucun bien pour l'instant</p>
+                <p className="text-gray-500 mb-4">Aucun bien pour l’instant</p>
                 <Link href="/dashboard/bien/nouveau" className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                   Ajouter mon premier bien
                 </Link>
@@ -896,7 +994,7 @@ export default function DashboardPage() {
             ) : filteredBuyers.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">👤</p>
-                <p className="text-gray-500 mb-4">Aucun acheteur pour l'instant</p>
+                <p className="text-gray-500 mb-4">Aucun acheteur pour l’instant</p>
                 <button onClick={() => setShowBuyerForm(true)} className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                   Ajouter mon premier acheteur
                 </button>
@@ -963,16 +1061,16 @@ export default function DashboardPage() {
                           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Biens correspondants</p>
                           {bMatches.map(m => {
                             const prop = m.property as Property | undefined
-                            if (!prop) return null
+                            if (!prop && !isDev) return null
                             return (
                               <div key={m.id} className="bg-white rounded-xl p-4 flex items-center gap-4 border border-gray-100">
-                                {prop.images?.[0] && <img src={prop.images[0]} className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
+                                {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <p className="font-semibold text-sm text-gray-900 truncate">{prop.title}</p>
-                                    {prop.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
+                                    <p className="font-semibold text-sm text-gray-900 truncate">{prop?.title ?? 'Détails du bien confidentiels'}</p>
+                                    {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                   </div>
-                                  <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>
+                                  {prop && <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>}
                                   <div className="mt-2 max-w-xs"><ScoreBar score={m.score} /></div>
                                 </div>
                                 <div className="flex gap-2 flex-shrink-0">
@@ -1005,7 +1103,7 @@ export default function DashboardPage() {
             {colleagues.length === 0 ? (
               <div className="text-center py-20">
                 <p className="text-4xl mb-3">🤝</p>
-                <p className="text-gray-400 text-sm">Aucun collègue pour l'instant</p>
+                <p className="text-gray-400 text-sm">Aucun collègue pour l’instant</p>
               </div>
             ) : (
               <>
@@ -1069,7 +1167,7 @@ export default function DashboardPage() {
         {tab === 'matches' && (
           <>
             <div className="flex items-center justify-between mb-4">
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {(['new', 'seen', 'all', 'dismissed'] as const).map(f => (
                   <button key={f} onClick={() => setMatchFilter(f)}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${matchFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
@@ -1081,8 +1179,8 @@ export default function DashboardPage() {
             {filteredMatches.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🔔</p>
-                <p className="text-gray-500">Aucun match pour l'instant</p>
-                <p className="text-xs text-gray-400 mt-2">Le matching s'exécute automatiquement chaque matin à 8h</p>
+                <p className="text-gray-500">{isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
+                {!isDev && <p className="text-xs text-gray-400 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
               </div>
             ) : (
               <div className="grid gap-4">
@@ -1140,7 +1238,7 @@ export default function DashboardPage() {
                                     {prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}
                                   </p>
                                 </>
-                              ) : <p className="text-xs text-gray-400 italic">—</p>}
+                              ) : <p className="text-xs text-gray-400 italic">{isDev ? 'Détails du bien confidentiels' : '—'}</p>}
                             </div>
                           </div>
                         </div>

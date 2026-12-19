@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
+import { importHD } from '@/lib/import-hd'
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 import dns from 'node:dns/promises'
@@ -377,9 +378,9 @@ Utilise null pour toute information absente ou incertaine.`
         const img = await safeFetch(imgUrl, { maxBytes: 8_000_000, timeoutMs: 8000, accept: 'image/avif,image/webp,image/jpeg,image/*;q=0.8' })
         if (!img.contentType.startsWith('image/') || /svg|gif/i.test(img.contentType)) return null
         if (img.buffer.length < MIN_PHOTO_BYTES) return null
-        const ext = (img.contentType.split('/')[1]?.split(';')[0] || 'jpg').replace(/[^a-z0-9]/gi, '').slice(0, 4) || 'jpg'
-        const path = `${agentId}/import-${stamp}-${String(i).padStart(2, '0')}.${ext}`
-        const { error } = await supabase.storage.from('property-images').upload(path, img.buffer, { contentType: img.contentType })
+        const photo = await importHD(img.buffer)
+        const path = `${agentId}/import-${stamp}-${String(i).padStart(2, '0')}.webp`
+        const { error } = await supabase.storage.from('property-images').upload(path, photo, { contentType: 'image/webp' })
         if (error) return null
         return supabase.storage.from('property-images').getPublicUrl(path).data.publicUrl
       } catch { return null }

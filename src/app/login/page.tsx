@@ -5,6 +5,10 @@ import { supabase } from '@/lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
 import ConfirmEmailNotice from '@/components/ConfirmEmailNotice'
 
+type Mode = 'login' | 'signup' | 'reset'
+const titles = { login: 'Connexion agent', signup: 'Créer un compte', reset: 'Réinitialiser le mot de passe' }
+const actions = { login: 'Se connecter', signup: 'Créer mon compte', reset: 'Envoyer le lien par e-mail' }
+
 export default function LoginPage() {
   return <Suspense><LoginForm /></Suspense>
 }
@@ -21,14 +25,42 @@ function LoginForm() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<Mode>(params.get('reset') === '1' ? 'reset' : 'login')
   const [sent, setSent] = useState(false)
   const [notConfirmed, setNotConfirmed] = useState(false)
 
+  function changeMode(next: Mode) {
+    setMode(next)
+    setSent(false)
+    setError('')
+    setPassword('')
+    if (params.has('reset')) router.replace('/login')
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (loading) return
     setLoading(true)
     setError('')
+
+    if (mode === 'reset') {
+      try {
+        const response = await fetch('/api/password-reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          redirect: 'error',
+          body: JSON.stringify({ email: email.trim() }),
+        })
+        if (response.ok && (await response.json()).ok) setSent(true)
+        else setError('La demande a échoué. Vérifiez votre adresse ou réessayez dans quelques minutes.')
+      } catch {
+        setError('Impossible de joindre le serveur. Veuillez réessayer.')
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
 
     if (mode === 'signup') {
       if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
@@ -55,34 +87,44 @@ function LoginForm() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
-      {sent && <ConfirmEmailNotice email={email} variant="signup" onClose={() => { setSent(false); setMode('login') }} />}
+    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-8">
+      {sent && mode === 'signup' && <ConfirmEmailNotice email={email} variant="signup" onClose={() => changeMode('login')} />}
       {notConfirmed && <ConfirmEmailNotice email={email} variant="login" onClose={() => setNotConfirmed(false)} />}
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 max-w-md w-full">
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 max-w-md w-full">
         <div className="text-center mb-8">
           <div className="text-4xl mb-3">🏠</div>
           <h1 className="text-2xl font-bold text-gray-900">EricImmo</h1>
           <p className="text-gray-500 text-sm mt-1">
-            {mode === 'login' ? 'Connexion agent' : 'Créer un compte'}
+            {titles[mode]}
           </p>
         </div>
 
-        {linkError && (
+        {mode === 'login' && linkError && (
           <p className="text-sm text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-4 py-3 mb-4">
-            ⚠️ Ce lien de confirmation a expiré ou a déjà été utilisé. Si vous avez déjà confirmé votre adresse, connectez-vous simplement ; sinon, essayez de vous connecter et demandez un nouvel e-mail dans la fenêtre qui s&apos;ouvre.
+            ⚠️ Ce lien de confirmation a expiré ou a déjà été utilisé. Connectez-vous pour demander un nouvel e-mail si votre adresse n’est pas encore confirmée.
           </p>
         )}
-        {justConfirmed && (
+        {mode === 'login' && justConfirmed && (
           <p className="text-sm text-green-700 bg-green-50 border border-green-100 rounded-xl px-4 py-3 mb-4">
             ✅ Adresse e-mail confirmée. Vous pouvez maintenant vous connecter.
           </p>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {mode === 'reset' && sent ? (
+          <p role="status" className="text-sm leading-relaxed text-green-800 bg-green-50 border border-green-100 rounded-xl px-4 py-3">
+            Si votre adresse est associée à un compte autorisé, vous recevrez un lien pour choisir un nouveau mot de passe.
+            Pensez à vérifier vos courriers indésirables.
+          </p>
+        ) : <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          {mode === 'reset' && (
+            <p className="text-sm text-gray-600">Saisissez l’adresse e-mail de votre compte agent pour recevoir un lien de réinitialisation.</p>
+          )}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Adresse e-mail</label>
             <input
+              id="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={e => setEmail(e.target.value)}
               required
@@ -90,20 +132,22 @@ function LoginForm() {
               className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
+          {mode !== 'reset' && <div>
+            <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">Mot de passe</label>
             <input
+              id="password"
               type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={e => setPassword(e.target.value)}
               required
               placeholder="••••••••"
               className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
             />
-          </div>
+          </div>}
 
           {error && (
-            <p className="text-red-500 text-sm bg-red-50 px-4 py-2 rounded-lg">{error}</p>
+            <p role="alert" className="text-red-700 text-sm bg-red-50 px-4 py-2 rounded-lg">{error}</p>
           )}
 
           <button
@@ -111,17 +155,25 @@ function LoginForm() {
             disabled={loading}
             className="bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
           >
-            {loading ? 'Chargement…' : mode === 'login' ? 'Se connecter' : 'Créer mon compte'}
+            {loading ? 'Chargement…' : actions[mode]}
           </button>
-        </form>
+        </form>}
 
+        {mode === 'login' && (
+          <button type="button" disabled={loading} onClick={() => changeMode('reset')}
+            className="w-full mt-4 text-sm text-orange-700 font-medium hover:underline">
+            Réinitialiser le mot de passe
+          </button>
+        )}
         <p className="text-center text-sm text-gray-500 mt-6">
-          {mode === 'login' ? "Pas encore de compte ?" : "Déjà un compte ?"}{' '}
+          {mode === 'login' ? 'Pas encore de compte ? ' : mode === 'signup' ? 'Déjà un compte ? ' : ''}
           <button
-            onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}
-            className="text-orange-500 font-medium hover:underline"
+            type="button"
+            disabled={loading}
+            onClick={() => changeMode(mode === 'login' ? 'signup' : 'login')}
+            className="text-orange-700 font-medium hover:underline"
           >
-            {mode === 'login' ? 'Créer un compte' : 'Se connecter'}
+            {mode === 'login' ? 'Créer un compte' : mode === 'signup' ? 'Se connecter' : 'Retour à la connexion'}
           </button>
         </p>
       </div>

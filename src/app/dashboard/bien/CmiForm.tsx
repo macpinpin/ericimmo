@@ -1,5 +1,8 @@
 'use client'
 
+import { supabase } from '@/lib/supabase'
+import { PersonneSelect, usePersonnes } from '@/components/PersonneSelect'
+
 // Formulaire du contrat de médiation (CMI), affiché dans le dossier du bien.
 
 import {
@@ -7,6 +10,7 @@ import {
   amountToWords, percentToWords, missingFields,
   type CmiData, type CmiType, type CmiStatus, type Owner, type Person,
 } from '@/lib/cmi'
+import type { TransactionAgentOption } from '@/lib/transactions'
 
 const inp = 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-orange-400 transition-colors'
 
@@ -39,6 +43,33 @@ function Sel<T extends string>({ label, value, onChange, options, className = ''
       <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
       <select className={inp} value={value} onChange={e => onChange(e.target.value as T)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </label>
+  )
+}
+
+function AgentSelect({ label, agents, value, onChange }: {
+  label: string
+  agents: TransactionAgentOption[]
+  value: string | null
+  onChange: (agent: TransactionAgentOption | null) => void
+}) {
+  return (
+    <label className="block min-w-0">
+      <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
+      <select className={inp} value={value ?? ''} onChange={event => {
+        const id = event.target.value
+        if (!id) return onChange(null)
+        const agent = agents.find(a => a.id === id)
+        if (agent) onChange(agent)
+      }}>
+        <option value="">Saisie libre (sans lien)</option>
+        {value && !agents.some(a => a.id === value) && <option value={value} disabled>Agent lié indisponible</option>}
+        {agents.map(a => (
+          <option key={a.id} value={a.id}>
+            {[a.name || 'Sans nom', a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · ')}
+          </option>
+        ))}
       </select>
     </label>
   )
@@ -94,9 +125,18 @@ function PersonFields({ p, onChange }: { p: Person; onChange: (p: Person) => voi
   )
 }
 
-export default function CmiForm({ d, up, type, setType, status, setStatus, angariadorRemembered, onRememberAngariador }: {
+export default function CmiForm({
+  d, sellersFrozen, up, type, setType, status, setStatus, angariadorRemembered, onRememberAngariador,
+  agents, consultantId, angariadorId, onConsultantChange, onAngariadorChange,
+}: {
   d: CmiData
+  sellersFrozen: boolean
   up: (fn: (x: CmiData) => void) => void
+  agents: TransactionAgentOption[]
+  consultantId: string | null
+  angariadorId: string | null
+  onConsultantChange: (id: string | null) => void
+  onAngariadorChange: (id: string | null) => void
   angariadorRemembered: boolean
   onRememberAngariador: () => void
   type: CmiType
@@ -104,11 +144,74 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
   status: CmiStatus
   setStatus: (s: CmiStatus) => void
 }) {
+  const people = usePersonnes()
+  // Fetch sensitive fields only after selection in the agent's own portfolio.
+  async function linkSeller(id: string, index?: number) {
+    const { data: p, error } = await supabase.from('personnes').select('*').eq('id',id).single()
+    if (error || !p) return alert('Impossible de charger cette personne.')
+    up(x => {
+      if (index === undefined) {
+        if (x.empresa.firma || x.empresa.personne_id) return
+        Object.assign(x.empresa, {
+          personne_id: id, firma:p.company || p.name, naturezaJuridica:p.legal_form ?? '',
+          capital:p.capital ?? '', conservatoria:p.registry ?? '', sede:p.address ?? ''
+        })
+      } else {
+        const owner = x.owners[index]
+        if (!owner || owner.nome || owner.apelidos || owner.nif || owner.personne_id) return
+        Object.assign(owner, {
+          personne_id:id, nome:p.first_name || (!p.last_name ? p.name : ''),
+          civ:p.civility ?? '',
+          apelidos:p.last_name ?? '',
+          nascimento:p.birthday ?? '',
+          naturalidade:p.birth_place ?? '',
+          pais:p.birth_country ?? '',
+          nacionalidade:p.nationality ?? '',
+          morada:p.address ?? '',
+          codigoPostal:p.postal_code ?? '',
+          localidade:p.city ?? '',
+          paisMorada:p.country ?? '',
+          telefone:p.phone ?? '',
+          email:p.email ?? '',
+          docTipo:p.document_type ?? '',
+          docNumero:p.document_number ?? '',
+          docValidade:p.document_expiry ?? '',
+          nif:p.tax_number ?? '',
+          estadoCivil:p.marital_status ?? '',
+          regimeBens:p.marital_regime ?? ''
+        })
+      }
+    })
+  }
   const setOwner = (i: number, o: Owner) => up(x => { x.owners[i] = o })
   const im = d.imovel
   const setIm = <K extends keyof CmiData['imovel']>(k: K, v: CmiData['imovel'][K]) => up(x => { x.imovel[k] = v })
 
   const missing = missingFields(d)
+
+  // The text printed on a contract is independent of later directory edits.
+  // Never update it on page load, on unlink, or on a signed/terminated mandate.
+  function chooseConsultant(agent: TransactionAgentOption | null) {
+    if (agent && status === 'draft' && d.consultor !== agent.name) {
+      if (d.consultor.trim() && !window.confirm('Remplacer le nom du consultant dans le brouillon par celui de l’agent sélectionné ?')) return
+      up(x => { x.consultor = agent.name })
+    }
+    onConsultantChange(agent?.id ?? null)
+  }
+
+  function chooseAngariador(agent: TransactionAgentOption | null) {
+    if (agent && status === 'draft') {
+      const hasData = Object.values(d.angariador).some(v => v?.trim())
+      if (hasData && !window.confirm('Remplacer les coordonnées de l’Angariador dans le brouillon ? Le NIF et le numéro de pièce seront effacés et devront être renseignés pour cet agent.')) return
+      up(x => {
+        x.angariador = {
+          nome: agent.name, telefone: agent.phone || '', email: agent.contact_email || agent.email || '',
+          documento: '', nif: '',
+        }
+      })
+    }
+    onAngariadorChange(agent?.id ?? null)
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -138,10 +241,14 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
             ))}
           </div>
           {type === 'semi_exclusivo' && <p className="text-xs text-gray-400">Si le propriétaire vend lui-même, il doit 50 % de la commission (clause 8).</p>}
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 md:grid-cols-3">
             <F label="N.º de registo SAFTI" value={d.registo} onChange={v => up(x => { x.registo = v })} />
-            <F className="col-span-2" label="Consultor (représente la Mediadora)" value={d.consultor} onChange={v => up(x => { x.consultor = v })} />
+            <AgentSelect label="Consultant lié" agents={agents} value={consultantId} onChange={chooseConsultant} />
+            <F label="Consultor (représente la Mediadora)" value={d.consultor} onChange={v => up(x => { x.consultor = v })} />
           </div>
+          <p className="text-xs text-gray-500 -mt-2">{status === 'draft'
+            ? 'Les champs saisis sont ceux du contrat. Choisir « Saisie libre » retire le lien sans effacer ces champs.'
+            : 'Les liens avec les agents peuvent être renseignés sans modifier le texte du contrat.'}</p>
           <div>
             <span className="block text-xs font-medium text-gray-500 mb-2">Objet</span>
             <div className="flex gap-6">
@@ -152,6 +259,8 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
           </div>
         </Section>
 
+        {sellersFrozen && <p className="text-sm">Les vendeurs sont figés à la date de signature.</p>}
+        <fieldset disabled={sellersFrozen}>
         <Section n={2} title="2. Vendeur(s) – Segundo Contraente" hint="Le contrat doit être signé par tous les propriétaires (ou leur représentant par procuration).">
           <div className="flex gap-2">
             {(['singular', 'coletiva'] as const).map(k => (
@@ -172,6 +281,9 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
                       <button type="button" onClick={() => up(x => { x.owners.splice(i, 1) })} className="text-xs text-red-400 hover:text-red-600">Retirer</button>
                     )}
                   </div>
+                  {o.personne_id
+                    ? <p className="text-sm">Personne liée. Les modifications du brouillon sont partagées avec les autres rôles. <button type="button" className="underline" onClick={()=>setOwner(i,{...o,personne_id:undefined})}>Détacher la fiche</button></p>
+                    : !o.nome && !o.apelidos && !o.nif && <PersonneSelect list={people} kind="physique" onSelect={p=>p && void linkSeller(p.id,i)} />}
                   <PersonFields p={o} onChange={p => setOwner(i, { ...o, ...p })} />
                   <div className="grid grid-cols-3 gap-3">
                     <Sel label="État civil" value={o.estadoCivil} onChange={v => setOwner(i, { ...o, estadoCivil: v })}
@@ -191,6 +303,11 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  {d.empresa.personne_id
+                    ? <button type="button" className="text-sm underline" onClick={()=>up(x=>{delete x.empresa.personne_id})}>Détacher la société</button>
+                    : !d.empresa.firma && <PersonneSelect list={people} kind="morale" onSelect={p=>p && void linkSeller(p.id)} />}
+                </div>
                 <F label="Firma (raison sociale)" value={d.empresa.firma} onChange={v => up(x => { x.empresa.firma = v })} />
                 <F label="Nature juridique" value={d.empresa.naturezaJuridica} onChange={v => up(x => { x.empresa.naturezaJuridica = v })} placeholder="Sociedade por quotas, Lda…" />
                 <F label="Capital social (€)" value={d.empresa.capital} onChange={v => up(x => { x.empresa.capital = v })} />
@@ -206,6 +323,7 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
           )}
         </Section>
 
+        </fieldset>
         <Section n={3} title="3. Le bien – Imóvel">
           <div className="grid grid-cols-4 gap-3">
             <Sel className="col-span-2" label="Destination" value={im.destino} onChange={v => setIm('destino', v)}
@@ -316,8 +434,12 @@ export default function CmiForm({ d, up, type, setType, status, setStatus, angar
         <Section n={5} title="5. Autres clauses" hint="Pour une clause qui ne s'applique pas, cochez « sans objet » : le contrat affichera « — » au lieu de pointillés.">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Angariador imobiliário (clause 4)</p>
-            <Check label="Sans angariador" checked={d.angariadorNA} onChange={v => up(x => { x.angariadorNA = v })} />
+            <Check label="Sans angariador" checked={d.angariadorNA} onChange={v => {
+              if (v) onAngariadorChange(null)
+              up(x => { x.angariadorNA = v })
+            }} />
           </div>
+          {!d.angariadorNA && <AgentSelect label="Angariador lié" agents={agents} value={angariadorId} onChange={chooseAngariador} />}
           {!d.angariadorNA && <div className="grid grid-cols-3 gap-3">
             <F label="Nom" value={d.angariador.nome} onChange={v => up(x => { x.angariador.nome = v })} />
             <F label="CC / BI n.º" value={d.angariador.documento} onChange={v => up(x => { x.angariador.documento = v })} />

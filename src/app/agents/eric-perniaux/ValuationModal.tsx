@@ -173,10 +173,10 @@ export default function ValuationModal({ lang, onClose }: { lang: Lang; onClose:
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, lang }),
+        body: JSON.stringify({ ...form, lang, kind: 'valuation' }),
       })
       const data = await res.json()
-      if (data.success) setSuccess(true)
+      if (res.ok && data.success) setSuccess(true)
       else setError(L.error)
     } catch {
       setError(L.error)

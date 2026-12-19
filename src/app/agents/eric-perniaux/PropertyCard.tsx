@@ -3,21 +3,16 @@
 import { useState } from 'react'
 import type { Property } from '@/lib/types'
 import { t, type Lang } from '@/lib/translations'
+import { PropertyFacts, TYPE_LABELS } from '@/components/PropertyFacts'
+import { propertyArea, useCriteria } from '@/lib/property-criteria'
 
 function fmtPrice(price: number) {
   return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(price)
 }
 
-const TYPE_LABELS: Record<string, Record<string, string>> = {
-  villa:      { fr:'Villa', pt:'Moradia', en:'Villa', es:'Villa', de:'Villa', zh:'别墅', it:'Villa', nl:'Villa', ru:'Вилла', ar:'فيلا' },
-  apartment:  { fr:'Appartement', pt:'Apartamento', en:'Apartment', es:'Apartamento', de:'Wohnung', zh:'公寓', it:'Appartamento', nl:'Appartement', ru:'Квартира', ar:'شقة' },
-  land:       { fr:'Terrain', pt:'Terreno', en:'Land', es:'Terreno', de:'Grundstück', zh:'土地', it:'Terreno', nl:'Grond', ru:'Участок', ar:'أرض' },
-  commercial: { fr:'Commercial', pt:'Comercial', en:'Commercial', es:'Comercial', de:'Gewerbe', zh:'商业', it:'Commerciale', nl:'Commercieel', ru:'Коммерция', ar:'تجاري' },
-  other:      { fr:'Autre', pt:'Outro', en:'Other', es:'Otro', de:'Sonstiges', zh:'其他', it:'Altro', nl:'Anders', ru:'Другое', ar:'أخرى' },
-}
-
 export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onOpen: () => void }) {
   const [imgIdx, setImgIdx] = useState(0)
+  const area = propertyArea(p)
 
   function prev(e: React.MouseEvent) {
     e.stopPropagation()
@@ -70,9 +65,9 @@ export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onO
         </h3>
         <p className="text-xs text-gray-400 mb-3">📍 {p.location}</p>
         <div className="flex gap-3 text-xs text-gray-500">
-          {p.bedrooms && <span>🛏 {p.bedrooms} {t('rooms', lang)}</span>}
-          {p.bathrooms && <span>🚿 {p.bathrooms} {t('baths', lang)}</span>}
-          {(p.area_bruta_privativa || p.area_utile) && <span>📐 {p.area_bruta_privativa || p.area_utile} m²</span>}
+          {p.bedrooms != null && <span>🛏 {p.bedrooms} {t('rooms', lang)}</span>}
+          {p.bathrooms != null && <span>🚿 {p.bathrooms} {t('baths', lang)}</span>}
+          {area != null && <span>📐 {area.toLocaleString(lang, { maximumFractionDigits: 20 })} m²</span>}
         </div>
       </div>
     </div>
@@ -85,6 +80,7 @@ function getYoutubeId(url: string): string | null {
 }
 
 export function PropertyModal({ p, lang, onClose, fromDirectLink }: { p: Property; lang: Lang; onClose: () => void; fromDirectLink?: boolean }) {
+  const { criteria } = useCriteria()
   const [imgIdx, setImgIdx] = useState(0)
   const [showVideo, setShowVideo] = useState(false)
   const [showVtour, setShowVtour] = useState(false)
@@ -216,14 +212,7 @@ export function PropertyModal({ p, lang, onClose, fromDirectLink }: { p: Propert
           <h2 className="text-xl font-bold text-gray-900 mb-1">{p.translations?.title?.[lang] || p.title}</h2>
           <p className="text-gray-400 mb-5">📍 {p.location}</p>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-gray-50 rounded-xl p-4 mb-5">
-            {p.area_bruta_privativa && <div className="text-center"><p className="font-bold text-gray-900">{p.area_bruta_privativa}</p><p className="text-xs text-gray-400">{t('areaBrutaPrivativa', lang)}</p></div>}
-            {p.area_bruta_dependente && <div className="text-center"><p className="font-bold text-gray-900">{p.area_bruta_dependente}</p><p className="text-xs text-gray-400">{t('areaBrutaDependente', lang)}</p></div>}
-            {p.area_utile && <div className="text-center"><p className="font-bold text-gray-900">{p.area_utile}</p><p className="text-xs text-gray-400">{t('areaUtile', lang)}</p></div>}
-            {p.plot && <div className="text-center"><p className="font-bold text-gray-900">{p.plot.toLocaleString()}</p><p className="text-xs text-gray-400">{t('land', lang)}</p></div>}
-            {p.bedrooms && <div className="text-center"><p className="font-bold text-gray-900">{p.bedrooms}</p><p className="text-xs text-gray-400">{t('rooms', lang)}</p></div>}
-            {p.bathrooms && <div className="text-center"><p className="font-bold text-gray-900">{p.bathrooms}</p><p className="text-xs text-gray-400">{t('baths', lang)}</p></div>}
-          </div>
+          <PropertyFacts p={p} lang={lang} criteria={criteria} />
 
           {(p.translations?.description?.[lang] || p.description) && (
             <div>
