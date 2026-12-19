@@ -69,7 +69,13 @@ begin
     if not exists(select from public.agent_forms where id=uid and phone='333' and not superuser)
       then raise exception 'Profile or privilege elevation'; end if;
 
-    select id,personne_id into strict bid,pid from public.save_buyer(null,prospect||jsonb_build_object('agent_id',uid),'{}');
+    select id,personne_id into strict bid,pid from public.save_buyer(null,prospect||jsonb_build_object('agent_id',uid,'email','test-regression@example.invalid'),'{}');
+    if not exists(select from public.find_personne(' TEST ','ana','TEST-regression@EXAMPLE.INVALID') where personne_id=pid)
+      then raise exception 'Duplicate lookup failed'; end if;
+    begin
+      perform public.save_buyer(null,prospect||jsonb_build_object('agent_id',uid,'email',' TEST-regression@example.invalid '),'{}');
+      raise exception 'Duplicate accepted';
+    exception when unique_violation then null; end;
     select id into strict contact from public.save_agent(null,jsonb_build_object('owner_id',uid,'personne_id',pid));
     perform public.save_agent(contact,'{"phone":"222"}');
     update public.agents set contact_synced_at=now() where id=contact;
@@ -78,7 +84,8 @@ begin
       or not exists(select from public.agent_forms where id=contact and contact_synced_at is not null)
       then raise exception 'Shared contact'; end if;
     perform set_config('request.jwt.claim.sub',(case when uid=seller then partner else seller end)::text,true);
-    if exists(select from public.agent_forms where id=contact) or exists(select from public.personnes where id=pid)
+    if exists(select from public.find_personne('Test','Ana','test-regression@example.invalid'))
+       or exists(select from public.agent_forms where id=contact) or exists(select from public.personnes where id=pid)
        or exists(select from public.buyer_forms where id=bid) then raise exception 'Portfolio leaked'; end if;
     begin
       perform public.save_buyer(null,prospect||jsonb_build_object('agent_id',auth.uid(),'personne_id',pid),'{}');

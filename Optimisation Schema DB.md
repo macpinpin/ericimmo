@@ -1,5 +1,13 @@
 # Optimisation Schema DB
 
+## 19 décembre 2026 — Contrôle des doublons en DEV
+
+- Index global `personnes_nom_prenom_email_unique` sur nom, prénom et e-mail. La comparaison ignore la casse, les espaces en bordure et les espaces répétés. Les accents et les valeurs originales sont conservés.
+- Seuls les triplets complets sont uniques. Les fiches incomplètes peuvent être renseignées ultérieurement. Aucune fusion automatique, aucune modification des comptes Auth.
+- Au moment de créer une recherche, un vendeur ou un contact agent, `find_personne` cherche dans le portefeuille courant. La confirmation réutilise la fiche et ses coordonnées. L’annulation conserve la saisie. Une fiche agent déjà existante ne peut pas être ajoutée une deuxième fois.
+- La recherche propose aussi un nom complet identique avec le même e-mail lorsque les deux champs de nom séparés manquent. Un conflit sur un triplet complet hors portefeuille empêche l’écriture, sans donner accès à la fiche.
+- Les contrôles automatisés vérifient la réutilisation, l’unicité et l’isolation. Migration `20261219180000_personne_unique.sql`.
+
 ## 19 décembre 2026 — Normalisation finale de Personne en DEV
 
 - Migration `supabase/dev/20261219111000_normalisation_personnes.sql`. Les tables agents, buyers et vendeurs perdent respectivement 7, 8 et 24 colonnes. Suppression des déclencheurs personne_prepare et personne_sync, maintien du nettoyage différé des personnes sans rôle.

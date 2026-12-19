@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useDuplicateDialog } from '@/components/DuplicateDialog'
+import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
 import type { Buyer } from '@/lib/types'
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
@@ -49,6 +51,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
 
   const [criteria, setCriteria] = useState<CriteriaValues>(buyer?.criteria ?? {})
   const [loading, setLoading] = useState(false)
+  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   function set(field: string, value: string) {
@@ -60,13 +63,24 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     setLoading(true)
     setError('')
 
+    let personId = linked?.id
+    if (!buyer && !companyOnly && !personId) {
+      try {
+        personId = await confirmedPerson(form, 'acheteur', ask) ?? undefined
+      } catch (error) {
+        setLoading(false)
+        setError(error instanceof Error ? error.message : 'Vérification des doublons impossible.')
+        return
+      }
+    }
+
     const sameName = buyer && form.first_name === (buyer.first_name ?? '') && form.last_name === (buyer.last_name ?? '')
     const fullName = companyOnly ? form.company.trim() : sameName ? buyer.name
       : [form.first_name, form.last_name].filter(Boolean).join(' ')
 
     const payload = {
       agent_id: agentId,
-      personne_id: linked?.id ?? buyer?.personne_id ?? null,
+      personne_id: personId ?? buyer?.personne_id ?? null,
       name: fullName,
       first_name: companyOnly ? null : form.first_name || null,
       last_name: companyOnly ? null : form.last_name || null,
@@ -101,7 +115,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
       p_criteria: criteria,
     }).single<Buyer>()
 
-    if (result.error) setError(result.error.message)
+    if (result.error) setError(identityError(result.error))
     else onSaved(result.data)
     setLoading(false)
   }
@@ -112,6 +126,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
+      {dialog}
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">

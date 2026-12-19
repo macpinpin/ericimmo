@@ -1,6 +1,8 @@
 'use client'
 
 import { useState } from 'react'
+import { useDuplicateDialog } from '@/components/DuplicateDialog'
+import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
 import { PersonneSelect, usePersonnes, type Personne } from '@/components/PersonneSelect'
 import type { Colleague, Property } from '@/lib/types'
@@ -35,6 +37,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
   })
 
   const [loading, setLoading] = useState(false)
+  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   function set(field: string, value: string) {
@@ -46,9 +49,20 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
     setLoading(true)
     setError('')
 
+    let personId = linked?.id
+    if (!colleague && !personId) {
+      try {
+        personId = await confirmedPerson(form, 'agent', ask) ?? undefined
+      } catch (error) {
+        setLoading(false)
+        setError(error instanceof Error ? error.message : 'Vérification des doublons impossible.')
+        return
+      }
+    }
+
     const payload = {
       owner_id: agentId,
-      ...(linked && { personne_id:linked.id }),
+      ...(personId && { personne_id:personId }),
       first_name: form.first_name,
       last_name: form.last_name,
       title: form.title || null,
@@ -64,7 +78,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
     const result = await supabase.rpc('save_agent', { p_id: colleague?.id ?? null, p_values: payload }).single()
 
-    if (result.error) setError(result.error.message)
+    if (result.error) setError(identityError(result.error))
     else onSaved(result.data as Colleague)
     setLoading(false)
   }
@@ -75,6 +89,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
+      {dialog}
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">

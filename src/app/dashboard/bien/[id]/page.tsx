@@ -10,6 +10,8 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { useDuplicateDialog } from '@/components/DuplicateDialog'
+import { identityError, resolveSellers } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
 import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
@@ -110,6 +112,7 @@ export default function DossierPage() {
   const [defaults, setDefaults] = useState<CmiDefaults | null>(null)
   const [saving, setSaving] = useState(false)
   const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -178,9 +181,17 @@ export default function DossierPage() {
     if (!userId) return null
     setSaving(true)
     setError('')
-    const res = await supabase.rpc('save_mandate', row(data))
+    let resolved: CmiData
+    try {
+      resolved = sellersFrozen ? data : await resolveSellers(data, ask)
+    } catch (error) {
+      setSaving(false)
+      setError(error instanceof Error ? error.message : 'Vérification des vendeurs impossible.')
+      return null
+    }
+    const res = await supabase.rpc('save_mandate', row(resolved))
     setSaving(false)
-    if (res.error) { setError('Erreur à l\'enregistrement : ' + res.error.message); return null }
+    if (res.error) { setError('Erreur à l\'enregistrement : ' + identityError(res.error)); return null }
     if (!mandateId) {
       setMandateId(res.data)
       // Met l'adresse de la page à jour sans recharger (les envois en cours continuent)
@@ -191,7 +202,7 @@ export default function DossierPage() {
     if (linkError) setError('Mandat enregistré. Rechargez la page pour actualiser les liens des vendeurs.')
     else {
       setSellersFrozen(saved.sellers_frozen)
-      setD(current=>current===data ? withSellerLinks(current,saved.seller_links) : current)
+      setD(current=>current===data ? withSellerLinks(resolved,saved.seller_links) : current)
     }
     return res.data
   }
@@ -334,6 +345,7 @@ export default function DossierPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 pb-28">
+      {dialog}
       <header className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Link href="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 whitespace-nowrap">← Mes biens</Link>
