@@ -1,5 +1,13 @@
 # Optimisation Schema DB
 
+## 19 décembre 2026 — Personne en DEV
+
+- Migration `supabase/dev/20261219094829_personnes.sql` réservée au projet DEV. Une personne par fiche initiale (13 agents dont 4 contacts, 42 acheteurs et 3 vendeurs). Aucune fusion selon le nom ou l’adresse électronique. Les identifiants des rôles et les comptes Auth restent inchangés.
+- Les trois rôles référencent `personnes` par `personne_id`. Personnes physiques et morales, sélection explicite dans le portefeuille de l’agent. Les anciennes colonnes restent synchronisées pour les clients existants. La fiche agent fait autorité pour ses coordonnées partagées.
+- Les vendeurs conservent leurs données contractuelles. La première signature est archivée dans `mandate_signatures` pendant la durée de conservation du mandat. Le formulaire gère les associations séparément du contenu imprimé.
+- Le contrôle de reprise compare les fiches et les formulaires dans la transaction. Les tests de `check-personnes.cjs` couvrent notamment les rôles cumulés, les homonymes, les droits et la conservation des signatures.
+- En cas de retour applicatif, redéployer la version précédente de develop et conserver les relations et archives en base. Une suppression du schéma ferait perdre les associations créées depuis la migration.
+
 ## 18 décembre 2026 — Gestion partagée des critères en DEV
 
 - [Migration](supabase/dev/20261218211934_shared_criteria_management.sql). Tous les SuperUsers peuvent modifier les critères personnalisés, quel que soit leur créateur. La colonne `created_by` conserve l’auteur initial. Les agents ordinaires gardent leurs droits de lecture et les protections des formats et des valeurs privées restent en place.

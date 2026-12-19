@@ -1,5 +1,7 @@
 'use client'
 
+import { PersonneSelect, usePersonnes } from '@/components/PersonneSelect'
+
 // Formulaire du contrat de médiation (CMI), affiché dans le dossier du bien.
 
 import {
@@ -140,6 +142,7 @@ export default function CmiForm({
   status: CmiStatus
   setStatus: (s: CmiStatus) => void
 }) {
+  const people = usePersonnes()
   const setOwner = (i: number, o: Owner) => up(x => { x.owners[i] = o })
   const im = d.imovel
   const setIm = <K extends keyof CmiData['imovel']>(k: K, v: CmiData['imovel'][K]) => up(x => { x.imovel[k] = v })
@@ -236,6 +239,12 @@ export default function CmiForm({
                       <button type="button" onClick={() => up(x => { x.owners.splice(i, 1) })} className="text-xs text-red-400 hover:text-red-600">Retirer</button>
                     )}
                   </div>
+                  {o.personne_id
+                    ? <p className="text-sm">Personne liée. Les coordonnées du mandat restent une copie contractuelle. <button type="button" className="underline" onClick={()=>setOwner(i,{...o,personne_id:undefined})}>Détacher la fiche</button></p>
+                    : !o.nome && !o.apelidos && !o.nif && <PersonneSelect list={people} kind="physique" onSelect={p=>p && setOwner(i,{
+                        ...o, personne_id:p.id, nome:p.first_name || (!p.last_name ? p.name : ''), apelidos:p.last_name ?? '',
+                        email:p.email ?? '', telefone:p.phone ?? '', nascimento:p.birthday ?? '', nacionalidade:p.nationality ?? ''
+                      })} />}
                   <PersonFields p={o} onChange={p => setOwner(i, { ...o, ...p })} />
                   <div className="grid grid-cols-3 gap-3">
                     <Sel label="État civil" value={o.estadoCivil} onChange={v => setOwner(i, { ...o, estadoCivil: v })}
@@ -255,6 +264,14 @@ export default function CmiForm({
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2">
+                  {d.empresa.personne_id
+                    ? <button type="button" className="text-sm underline" onClick={()=>up(x=>{delete x.empresa.personne_id})}>Détacher la société</button>
+                    : !d.empresa.firma && <PersonneSelect list={people} kind="morale" onSelect={p=>p && up(x=>{
+                        x.empresa.firma=p.company || p.name
+                        x.empresa.personne_id=p.id
+                      })} />}
+                </div>
                 <F label="Firma (raison sociale)" value={d.empresa.firma} onChange={v => up(x => { x.empresa.firma = v })} />
                 <F label="Nature juridique" value={d.empresa.naturezaJuridica} onChange={v => up(x => { x.empresa.naturezaJuridica = v })} placeholder="Sociedade por quotas, Lda…" />
                 <F label="Capital social (€)" value={d.empresa.capital} onChange={v => up(x => { x.empresa.capital = v })} />

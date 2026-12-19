@@ -685,6 +685,7 @@ export default function DashboardPage() {
     const { error } = await supabase.from('agents').delete().eq('owner_id', user.id).eq('id', id).select('id').single()
     if (error) return alert(error.code === '23503' ? 'Ce collègue est lié à un mandat ou une transaction.' : 'Suppression impossible.')
     setColleagues(prev => prev.filter(c => c.id !== id))
+    if (user) void loadBuyers(user.id)
   }
 
   async function exportColleagueVCard(c: Colleague) {
@@ -723,6 +724,7 @@ export default function DashboardPage() {
   }
 
   function handleColleagueSaved(c: Colleague) {
+    if (user) void loadBuyers(user.id)
     if (editColleague) setColleagues(prev => prev.map(x => x.id === c.id ? c : x))
     else setColleagues(prev => [c, ...prev])
     setShowColleagueForm(false)
@@ -742,6 +744,7 @@ export default function DashboardPage() {
   }
 
   function handleBuyerSaved(buyer: Buyer) {
+    if (user) void loadBuyers(user.id)
     if (editBuyer) setBuyers(prev => prev.map(b => b.id === buyer.id ? buyer : b))
     else setBuyers(prev => [buyer, ...prev])
     setShowBuyerForm(false)

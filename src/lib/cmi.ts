@@ -58,6 +58,7 @@ export type Person = {
 }
 
 export type Owner = Person & {
+  personne_id?: string
   estadoCivil: '' | 'solteiro' | 'casado' | 'uniao' | 'divorciado' | 'viuvo'
   regimeBens: string
   direito: '' | 'plena' | 'nua' | 'usufruto' | 'indiviso'
@@ -86,6 +87,7 @@ export type CmiData = {
   ownerKind: 'singular' | 'coletiva'
   owners: Owner[]
   empresa: {
+    personne_id?: string
     firma: string
     naturezaJuridica: string
     capital: string

@@ -69,6 +69,15 @@ function prefillFromCmi(d: CmiData): PropertyPrefill {
   return out
 }
 
+function withSellerLinks(data: CmiData, links?: Record<string,string> | null): CmiData {
+  if (!links) return data
+  return {
+    ...data,
+    owners: data.owners.map((o,i)=>({...o, personne_id: links['singular:'+(i+1)]})),
+    empresa: {...data.empresa, personne_id: links['coletiva:1']}
+  }
+}
+
 export default function DossierPage() {
   const router = useRouter()
   const { id } = useParams<{ id: string }>()
@@ -123,7 +132,7 @@ export default function DossierPage() {
         setType(m.contract_type)
         setStatus(m.status)
         // Saved text belongs to this CMI, even when an agent changes profile.
-        setD(withDefaults(m.data))
+        setD(withSellerLinks(withDefaults(m.data),m.seller_links))
         setConsultantId(m.consultant_agent_id)
         setAngariadorId(m.angariador_agent_id)
         if (window.location.hash === '#transactions') setTab('transactions')
@@ -145,7 +154,10 @@ export default function DossierPage() {
     const { ownerKind, owners, empresa, ...mandate } = data
     return {
       p_id: mandateId,
-      p_parties: { ownerKind, owners, empresa },
+      p_parties: {
+        ownerKind, owners: owners.map(o=>({...o, personne_id:o.personne_id ?? null})),
+        empresa: {...empresa, personne_id:empresa.personne_id ?? null}
+      },
       p_values: {
         contract_type: type,
         status,
@@ -173,6 +185,9 @@ export default function DossierPage() {
       window.history.replaceState(null, '', `/dashboard/bien/${res.data}`)
     }
     setSavedAt(new Date())
+    const {data: saved,error: linkError} = await supabase.from('mandate_forms').select('seller_links').eq('id',res.data).single()
+    if (linkError) setError('Mandat enregistré. Rechargez la page pour actualiser les liens des vendeurs.')
+    else setD(current=>current===data ? withSellerLinks(current,saved.seller_links) : current)
     return res.data
   }
 

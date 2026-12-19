@@ -1,0 +1,77 @@
+const assert = require('node:assert/strict')
+module.exports = async function checkPeople(db) {
+  const one = async (q,args) => (await db.query(q,args)).rows[0]
+  const {seller_agent_id:a,buyer_agent_id:b} = await one('select * from matches limit 1')
+  const base = await one('select * from property_mandates limit 1')
+  const login = async uid => {
+    await db.exec('reset role')
+    await db.query("select set_config('app.uid',$1,true)",[uid])
+    await db.exec('set local role authenticated')
+  }
+  async function denied(fn) {
+    await db.exec('savepoint no_access')
+    try { await assert.rejects(fn(), {code:'42501'}) }
+    finally { await db.exec('rollback to no_access; release savepoint no_access') }
+  }
+  await db.exec('begin')
+  try {
+    await login(a)
+    const account = await one('select * from agents where id=auth.uid()')
+    const buyer = async (personne_id, id=null, name='Ana Test') => one(
+      "select * from save_buyer($1,$2,'{}')",[id,{personne_id,agent_id:a,name,first_name:'Ana',last_name:'Test',email:'shared@example.invalid',status:'warm'}])
+    const x = await buyer(null)
+    const y = await buyer(null)
+    const company = await one("select * from save_buyer(null,$1,'{}')",[{agent_id:a,company:'Exemple SA',name:'Exemple SA',status:'warm'}])
+    assert.equal(company.personne_kind,'morale')
+    const contact = await one("insert into agents(owner_id,personne_id) values(auth.uid(),$1) returning id,first_name",[y.personne_id])
+    assert.equal(contact.first_name,'Ana')
+    await db.query("update agents set phone='456' where id=$1",[contact.id])
+    assert.equal((await one('select phone from buyer_forms where id=$1',[y.id])).phone,'456')
+    await db.query('delete from agents where id=$1',[contact.id])
+    assert.notEqual(x.personne_id,y.personne_id)
+    const other = await buyer(x.personne_id)
+    assert.equal(other.personne_id,x.personne_id)
+    await buyer(null,x.id,'Ana Maria Test')
+    assert.equal((await one('select name from buyers where id=$1',[other.id])).name,'Ana Maria Test')
+    const self = await buyer(account.personne_id)
+    assert.equal(self.agent_identity,true)
+    assert.equal(self.email,account.email)
+    await denied(()=>buyer(null,self.id))
+    await db.exec("update agents set phone='123' where id=auth.uid()")
+    assert.equal((await one('select phone from buyers where id=$1',[self.id])).phone,'123')
+    const save = async (id, person, status='draft') => (await one('select save_mandate($1,$2,$3) id',
+      [id,{...base,agent_id:a,consultant_agent_id:null,angariador_agent_id:null,status,
+        signed_at:status==='signed'?'2026-12-19':null,data:{registo:'test'}},
+       {owners:[person],ownerKind:'singular',empresa:{firma:'Demo',representante:{nome:'Test'}}}])).id
+    const party = {nome:'Ana',apelidos:'Test',email:'historical@example.invalid',personne_id:x.personne_id}
+    const mid = await save(null,party,'signed')
+    await db.exec('set constraints all immediate; set constraints all deferred')
+    const read = () => one('select * from mandate_forms where id=$1',[mid])
+    const form = await read()
+    assert.equal(form.seller_links['singular:1'],x.personne_id)
+    assert.ok(!('personne_id' in form.data.owners[0]))
+    const legal = form.seller_links['coletiva:1']
+    assert.equal((await one('select kind from personnes where id=$1',[legal])).kind,'morale')
+    await save(mid,{...party,nome:'Correction'},'signed')
+    assert.deepEqual((await read()).seller_links,form.seller_links)
+    await db.exec('set constraints all immediate; set constraints all deferred')
+    assert.equal((await one('select snapshot from mandate_signatures where mandate_id=$1',[mid])).snapshot.data.owners[0].nome,'Ana')
+    assert.equal((await one('select name from personnes where id=$1',[x.personne_id])).name,'Ana Maria Test')
+    const solo = await save(null,{nome:'Marie',nascimento:'ancienne date'})
+    const individual = await one("select personne_id from vendeurs where mandate_id=$1 and kind='singular'",[solo])
+    await save(solo,{nome:'Maria',personne_id:individual.personne_id})
+    assert.equal((await one('select first_name from personnes where id=$1',[individual.personne_id])).first_name,'Maria')
+    await db.query('delete from buyers where id=$1',[y.id])
+    await db.exec('set constraints all immediate; set constraints all deferred')
+    assert.equal(await one('select id from personnes where id=$1',[y.personne_id]),undefined)
+    await login(b)
+    await denied(()=>db.query("insert into agents(owner_id,personne_id) values(auth.uid(),$1)",[x.personne_id]))
+    assert.equal(await one('select * from personnes where id=$1',[x.personne_id]),undefined)
+    assert.equal(await one('select * from mandate_signatures where mandate_id=$1',[mid]),undefined)
+    await denied(()=>db.query("insert into buyers(agent_id,name,personne_id) values(auth.uid(),'Test',$1)",[x.personne_id]))
+    await denied(()=>db.exec("update personnes set name='test'"))
+    await db.exec('reset role; set local role anon')
+    await denied(()=>db.exec('select * from personnes'))
+    console.log('Personnes: roles, company, signatures, independent duplicates, owner isolation, cleanup OK')
+  } finally { await db.exec('rollback; reset role') }
+}

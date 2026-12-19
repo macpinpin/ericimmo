@@ -26,6 +26,10 @@ export type Match = {
 }
 
 export type Buyer = {
+  personne_id: string
+  personne_kind: 'physique' | 'morale'
+  agent_identity: boolean
+  shared_identity: boolean
   criteria?: CriteriaValues
   id: string
   agent_id: string
@@ -56,6 +60,7 @@ export type Buyer = {
 }
 
 export type Agent = {
+  personne_id: string
   owner_id: null
   agency_id: string | null
   agency: string | null
@@ -107,6 +112,7 @@ export type Property = {
 }
 
 export type Colleague = {
+  personne_id: string
   id: string
   owner_id: string
   agency_id: string | null
