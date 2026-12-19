@@ -254,7 +254,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
             </div>
           </div>
 
-          <CriteriaFields mode="buyer" propertyType={form.property_type} values={criteria} onChange={setCriteria} />
+          <CriteriaFields mode="buyer" inputStyle={inp} propertyType={form.property_type} values={criteria} onChange={setCriteria} />
 
           {/* Localisation */}
           <div className="grid grid-cols-3 gap-4">

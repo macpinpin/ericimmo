@@ -1,6 +1,5 @@
 'use client'
 
-import { useId } from 'react'
 import { useCriteria, type CriteriaValues, type Criterion } from '@/lib/property-criteria'
 
 type Catalogue = ReturnType<typeof useCriteria>
@@ -10,24 +9,54 @@ type Props = {
   propertyType?: string | null
   values: CriteriaValues
   onChange: (values: CriteriaValues) => void
+  inputStyle?: string
+  labelStyle?: string
   catalogue?: Catalogue
 }
 
-const input = 'w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-orange-400'
-const label = 'mb-1 block text-sm font-medium text-gray-700 break-words'
+const defaultInput = 'w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-orange-400'
+const defaultLabel = 'mb-1 block text-sm font-medium text-gray-700 break-words'
 
-function Field({ criterion, value, range, update }: {
+function Field({ criterion, value, range, update, inputStyle: input = defaultInput, labelStyle: label = defaultLabel }: Pick<Props, 'inputStyle' | 'labelStyle'> & {
   criterion: Criterion
   value?: Value
   range: boolean
   update: (next?: Value) => void
 }) {
   const { kind, options, unit } = criterion
-  const radioGroup = useId()
   const title = unit ? `${criterion.label} (${unit})` : criterion.label
 
   if (kind === 'multiple') {
     const selected = Array.isArray(value) ? value : []
+    if (range) {
+      return (
+        <div className="min-w-0">
+          <label>
+            <span className={label}>{title}</span>
+            <select className={input} value="" onChange={event => {
+              const option = event.target.value
+              if (option) update([...selected, option])
+            }}>
+              <option value="">{selected.length ? 'Ajouter un choix…' : 'Pas important'}</option>
+              {options.map(option => (
+                <option key={option} value={option} disabled={selected.includes(option)}>{option}</option>
+              ))}
+            </select>
+          </label>
+          {selected.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {selected.map(option => (
+                <button key={option} type="button" aria-label={'Retirer ' + option}
+                  className="rounded-lg border border-gray-200 bg-white px-2 py-1 text-sm text-gray-900 break-all"
+                  onClick={() => update(selected.length === 1 ? undefined : selected.filter(item => item !== option))}>
+                  {option} ×
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )
+    }
     return (
       <fieldset className="min-w-0">
         <legend className={label}>{title}</legend>
@@ -47,23 +76,6 @@ function Field({ criterion, value, range, update }: {
     )
   }
 
-  if (range && kind === 'boolean') {
-    return (
-      <fieldset className="min-w-0">
-        <legend className={label}>{title}</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-2 py-1">
-          {([['Oui',true],['Non',false],['Pas important',undefined]] as const).map(([text, choice]) => (
-            <label key={text} className="flex items-center gap-1.5 text-sm text-gray-700">
-              <input type="radio" name={radioGroup} className="accent-orange-500" value={String(choice ?? '')}
-                checked={(value ?? undefined) === choice} onChange={() => update(choice)} />
-              {text}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-    )
-  }
-
   if (kind === 'single' || kind === 'boolean') {
     return (
       <label className="min-w-0">
@@ -72,7 +84,7 @@ function Field({ criterion, value, range, update }: {
           const selected = event.target.value
           update(selected === '' ? undefined : kind === 'boolean' ? selected === 'true' : selected)
         }}>
-          <option value="">{range ? 'Peu importe' : 'Non renseigné'}</option>
+          <option value="">{!range ? 'Non renseigné' : kind === 'boolean' ? 'Pas important' : 'Peu importe'}</option>
           {kind === 'boolean'
             ? <><option value="true">Oui</option><option value="false">Non</option></>
             : options.map(option => <option key={option} value={option}>{option}</option>)}
@@ -130,7 +142,7 @@ function Field({ criterion, value, range, update }: {
   )
 }
 
-function Fields({ catalogue, mode, propertyType, values, onChange }: Props & { catalogue: Catalogue }) {
+function Fields({ catalogue, mode, propertyType, values, onChange, inputStyle, labelStyle }: Props & { catalogue: Catalogue }) {
   const { criteria, loading, error, reload } = catalogue
   if (error) return (
     <p role="alert" className="col-span-full text-sm text-red-600">
@@ -155,7 +167,7 @@ function Fields({ catalogue, mode, propertyType, values, onChange }: Props & { c
           <legend className="mb-2 break-words text-xs font-bold uppercase tracking-widest text-gray-500">{category}</legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {items.map(criterion => (
-              <Field key={criterion.code} criterion={criterion} value={values[criterion.code]} range={mode !== 'property'}
+              <Field inputStyle={inputStyle} labelStyle={labelStyle} key={criterion.code} criterion={criterion} value={values[criterion.code]} range={mode !== 'property'}
                 update={value => {
                   const next = { ...values }
                   if (value === undefined) delete next[criterion.code]

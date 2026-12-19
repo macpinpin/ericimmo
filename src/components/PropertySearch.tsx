@@ -164,7 +164,7 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
               ✕ {filterLabel('reset', lang)}
             </button>
           )}
-          <CriteriaFields mode="search" propertyType={filters.type} values={values} onChange={setValues} catalogue={catalogue} />
+          <CriteriaFields mode="search" inputStyle={inputStyle} labelStyle={labelStyle} propertyType={filters.type} values={values} onChange={setValues} catalogue={catalogue} />
         </div>
       </div>
     </div>

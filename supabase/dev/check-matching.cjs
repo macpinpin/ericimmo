@@ -48,3 +48,29 @@ assert.deepEqual(search({type:'land',minArea:'20'}),[])
 assert.deepEqual(search({type:'land',maxArea:'20'}),[{type:'land',plot:350}])
 assert.deepEqual(search({}, {lift:true}),[])
 console.log('Public filters and matching OK')
+
+// Render the search and buyer forms with a synthetic catalogue.
+const React = require('react')
+const { renderToStaticMarkup } = require('react-dom/server')
+const compiled = ts.transpileModule(fs.readFileSync('src/components/CriteriaFields.tsx','utf8'), {
+  compilerOptions: { module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022, jsx:ts.JsxEmit.ReactJSX }
+}).outputText
+const fields = {}
+new Function('exports','require',compiled)(fields, name => name === '@/lib/property-criteria' ? {} : require(name))
+const common = {category:'Pièces',property_types:[],on_buyer:true,on_search:true,on_property:true}
+const catalogue = {criteria:[
+  {...common,code:'hangar',label:'Hangar',kind:'boolean',options:[]},
+  {...common,code:'views',label:'Vue',kind:'multiple',options:['Mer','Parc']},
+]}
+for (const mode of ['search','buyer']) {
+  for (const [value,expected] of [[undefined,'Pas important'],[false,'Non'],[true,'Oui']]) {
+    const html = renderToStaticMarkup(React.createElement(fields.default,{
+      mode,catalogue,values:{hangar:value,views:['Mer','Parc']},onChange:()=>{}
+    }))
+    assert.equal((html.match(/<select/g)||[]).length,2)
+    assert.doesNotMatch(html,/type="(checkbox|radio)"/)
+    assert.ok(html.includes('selected="">'+expected+'</option>'))
+    for (const item of ['Mer','Parc']) assert.ok(html.includes('aria-label="Retirer '+item+'"'))
+  }
+}
+console.log('Search and buyer dropdowns OK')
