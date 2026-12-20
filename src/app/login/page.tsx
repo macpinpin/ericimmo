@@ -81,6 +81,7 @@ function LoginForm() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error && (error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message))) setNotConfirmed(true)
       else if (error) setError('Email ou mot de passe incorrect')
+      else if (process.env.NEXT_PUBLIC_APP_ENV === 'dev' && params.has('agence')) router.replace('/activation/agence')
       else router.push(params.has('network')?'/dashboard?network=1':'/dashboard')
     }
     setLoading(false)

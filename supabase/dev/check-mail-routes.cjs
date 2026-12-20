@@ -57,6 +57,11 @@ function scenario(env) {
     }}
   }
   async function gateway(url, init) {
+    if(url===dev.NEXT_PUBLIC_SUPABASE_URL+'/functions/v1/dev-network'){
+      assert.equal(init.headers.Authorization,'Bearer preview-token')
+      assert.equal(JSON.parse(init.body).cmd,'join')
+      return Response.json({mails:[{kind:'approval',to:allowed,person:'Alice <test>',agency:'A & B'}]})
+    }
     assert.equal(url,dev.NEXT_PUBLIC_SUPABASE_URL+'/functions/v1/dev-agent-mail')
     assert.equal(init.headers.Authorization,'Bearer preview-token')
     const {email,kind} = JSON.parse(init.body)
@@ -71,16 +76,26 @@ function scenario(env) {
     return exports
   }
   mail = compile('lib/agent-mail')
+  const network = compile('app/api/network/route')
   const request = compile('app/api/password-reset/route')
   const confirm = compile('app/api/password-reset/confirm/route')
   const post = (handler, body) => handler.POST(new Request('https://untrusted.invalid',{
     method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
   }))
   return {mail, mails, tasks, changes, signouts, calls, ask:email=>post(request,{email,redirectTo:'https://untrusted.invalid'}),
-    change:body=>post(confirm,body)}
+    join:()=>post(network,{cmd:'join',args:{agency:'example'}}),change:body=>post(confirm,body)}
 }
 
 ;(async()=>{
+  const agency = scenario(dev)
+  assert.deepEqual(await (await agency.join()).json(),{ok:true,warning:null})
+  assert.equal(agency.mails.length,1)
+  const approval = agency.mails[0].body
+  assert.equal(approval.to,allowed)
+  assert.equal(approval.subject,'[DEV] Adhésion à valider')
+  assert.ok(approval.html.includes('Alice &lt;test&gt;') && approval.html.includes('A &amp; B'))
+  assert.ok(approval.html.includes(agency.mail.mailSite()+'/dashboard?network=1'))
+  assert.equal((await scenario(production).join()).status,403)
   const d = scenario(dev)
   for(const kind of ['contact','invite','match']){
     for(const to of [[allowed,ordinary],allowed+', '+ordinary,allowed+'\r\nBcc: other@example.invalid',ordinary]){
