@@ -38,6 +38,7 @@ export type Sale = {
   sale_price: number | null
   sale_date: string | null
   commission_total: number
+  commission_rate: number | null
   status: SaleStatus
   updated_at: string
   transactions_agents: TransactionParticipant[]
@@ -76,21 +77,29 @@ export async function loadSales(mandateId?: string): Promise<Sale[]> {
   return sales
 }
 
-export async function loadSaleBuyers(propertyId: string | null, agentId: string, agents: TransactionAgentOption[]): Promise<SaleBuyer[]> {
-  const { data, error } = await supabase.from('buyer_forms').select('id,name,agent_id')
+type BuyerIdentity = {
+  id: string; first_name: string | null; last_name: string | null; name: string | null; email: string | null
+}
+
+export function saleBuyerLabel(b: BuyerIdentity) {
+  const identity = b.last_name?.trim() && b.first_name?.trim()
+    ? [b.last_name.trim(), b.first_name.trim()].join(' ')
+    : b.name?.trim() || b.last_name?.trim() || b.first_name?.trim() || 'Nom non renseigné'
+  return [identity, b.email?.trim() || 'E-mail non renseigné', 'réf. ' + b.id.slice(0, 8)].join(' · ')
+}
+
+export async function loadSaleBuyers(mandateId: string, agentId: string, agents: TransactionAgentOption[]): Promise<SaleBuyer[]> {
+  const { data, error } = await supabase.from('buyer_forms').select('id,name,first_name,last_name,email,agent_id')
     .eq('agent_id', agentId).order('name')
   if (error) throw new Error('Impossible de charger les acheteurs.')
-  const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: b.name, agent_id: b.agent_id }))
-  if (!propertyId) return choices
-  const { data: matches, error: matchError } = await supabase.from('matches').select('buyer_id,buyer_agent_id,score')
-    .eq('property_id', propertyId).eq('seller_agent_id', agentId).eq('dev_active', true)
-    .neq('buyer_agent_id', agentId).order('score', { ascending: false })
+  const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: saleBuyerLabel(b), agent_id: b.agent_id }))
+  const { data: matches, error: matchError } = await supabase.rpc('sale_matched_buyers', { p_mandate: mandateId })
   if (matchError) throw new Error('Impossible de charger les rapprochements du bien.')
   for (const match of matches ?? []) {
-    const agent = agents.find(a => a.id === match.buyer_agent_id)
+    const agent = agents.find(a => a.id === match.agent_id)
     choices.push({
-      id: match.buyer_id, agent_id: match.buyer_agent_id,
-      label: `Acheteur suivi par ${agent?.name || 'un confrère'} · ${match.score} % · réf. ${match.buyer_id.slice(0, 8)}`,
+      id: match.id, agent_id: match.agent_id,
+      label: `${saleBuyerLabel(match)} · suivi par ${agent?.name || 'un confrère'} · ${match.score} %`,
     })
   }
   return choices

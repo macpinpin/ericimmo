@@ -41,6 +41,12 @@ function initialParts(sale: Sale | null, props: Props): Part[] {
   return rows
 }
 
+function savedCommission(sale: Sale): CommissionInput {
+  return sale.commission_rate == null
+    ? { unit: 'euros', raw: String(sale.commission_total) }
+    : { unit: 'rate', raw: String(sale.commission_rate) }
+}
+
 function SaleEditor({ sale, buyers, completed, dossier, close }: {
   sale: Sale | null; buyers: SaleBuyer[]; completed: boolean; dossier: Props
   close: (notice: string) => void
@@ -50,7 +56,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
   const [commission, setCommission] = useState<CommissionInput>(() =>
-    sale ? { unit: 'euros', raw: String(sale.commission_total) }
+    sale ? savedCommission(sale)
       : dossier.commissionType === 'percentage'
         ? { unit: 'rate', raw: String(dossier.commissionPercentage ?? '') }
         : { unit: 'euros', raw: String(dossier.commissionFixedAmount ?? '') })
@@ -148,6 +154,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
         sale_price: saved ? saved.sale_price : price ? Number(price) : null,
         sale_date: saved ? saved.sale_date : date || null,
         ...(!saved && exact && { first_share_amount: exact.amounts[0] }),
+        commission_rate: saved ? saved.commission_rate : commission.unit === 'rate' && rate !== '' ? Number(rate) : null,
         commission_total: saved ? saved.commission_total : Number(amount),
         status,
       }, (saved ? initialParts(saved, dossier) : parts).map(p => ({
@@ -281,7 +288,7 @@ export default function TransactionsPanel(props: Props) {
 
   useEffect(() => {
     let current = true
-    Promise.all([loadSales(mandateId), loadSaleBuyers(propertyId, agentId, agents)])
+    Promise.all([loadSales(mandateId), loadSaleBuyers(mandateId, agentId, agents)])
       .then(([sales, buyers]) => {
         if (current) { setRecords({ sales, buyers }); setError('') }
       })
@@ -336,7 +343,7 @@ export default function TransactionsPanel(props: Props) {
               <div><dt className={label}>Commission totale</dt><dd className="text-gray-900">
                 {euros.format(sale.commission_total)}
                 {sale.sale_price != null && sale.sale_price > 0 && (
-                  <span className="block text-xs text-gray-600">{Number(saleCommission(sale.sale_price, { unit: 'euros', raw: String(sale.commission_total) }).rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} % du prix</span>
+                  <span className="block text-xs text-gray-600">{Number(saleCommission(sale.sale_price, savedCommission(sale)).rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} % du prix{sale.status === 'draft' && (sale.commission_rate == null ? ' · montant fixe' : ' · taux fixe')}</span>
                 )}
               </dd></div>
             </dl>
