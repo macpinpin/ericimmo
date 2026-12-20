@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { balanceParts, commissionAmounts, isPair, splitAmount, type Part } from '@/lib/commissions'
+import { balanceParts, commissionAmounts, isPair, splitAmount, saleCommission, type CommissionInput, type Part } from '@/lib/commissions'
 import { fmtDate } from '@/lib/cmi'
 import {
   loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
@@ -41,12 +41,6 @@ function initialParts(sale: Sale | null, props: Props): Part[] {
   return rows
 }
 
-function suggestedCommission(props: Props, price: number) {
-  if (props.commissionType === 'fixed') return String(props.commissionFixedAmount ?? '')
-  if (props.commissionPercentage == null || !price) return ''
-  return String(Math.round(price * props.commissionPercentage) / 100)
-}
-
 function SaleEditor({ sale, buyers, completed, dossier, close }: {
   sale: Sale | null; buyers: SaleBuyer[]; completed: boolean; dossier: Props
   close: (notice: string) => void
@@ -55,7 +49,11 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   const [buyer, setBuyer] = useState(sale?.buyer_id ?? '')
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
-  const [commission, setCommission] = useState<string | null>(sale ? String(sale.commission_total) : null)
+  const [commission, setCommission] = useState<CommissionInput>(() =>
+    sale ? { unit: 'euros', raw: String(sale.commission_total) }
+      : dossier.commissionType === 'percentage'
+        ? { unit: 'rate', raw: String(dossier.commissionPercentage ?? '') }
+        : { unit: 'euros', raw: String(dossier.commissionFixedAmount ?? '') })
   const [parts, setParts] = useState(() => balanceParts(initialParts(sale, dossier)))
   const [money, setMoney] = useState<{ index: number; raw: string } | null>(() => {
     if (!sale || !isPair(sale.transactions_agents) || !sale.commission_total) return null
@@ -65,7 +63,11 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const amount = commission ?? suggestedCommission(dossier, Number(price))
+  const { amount, rate } = saleCommission(Number(price), commission)
+  function changeCommission(unit: CommissionInput['unit'], raw: string) {
+    setMoney(null)
+    setCommission({ unit, raw })
+  }
   const percentages = parts.map(p => Number(p.percentage))
   const basisPoints = percentages.reduce((sum, n) => sum + Math.round(n * 100), 0)
   // Preview only finite values representable in cents, including while typing.
@@ -111,6 +113,8 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
     if (busy) return
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const status: SaleStatus = submitter?.getAttribute('value') === 'completed' ? 'completed' : 'draft'
+    if (commission.unit === 'rate' && rate && !amount)
+      return setError('Indiquez un prix de vente positif et un taux valide pour calculer la commission.')
     if (money && !exact) return setError('Vérifiez les montants des deux agents.')
     if (!validAmounts) return setError('Vérifiez les montants et les pourcentages. Deux décimales maximum sont admises.')
     if (parts.some(p => !p.agent_id)) return setError('Choisissez un agent pour chaque ligne ou retirez les lignes vides.')
@@ -164,8 +168,8 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             <h2 className="font-semibold text-gray-900">{sale ? 'Modifier le brouillon' : 'Nouvelle transaction'}</h2>
             <button type="button" className="text-sm text-gray-600 hover:underline" onClick={() => close('')}>Retour à la liste</button>
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <label className={label + ' sm:col-span-3'}>Acheteur
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <label className={label + ' sm:col-span-2'}>Acheteur
               <select className={input} value={buyer} onChange={e => changeBuyer(e.target.value)}>
                 <option value="">À renseigner</option>
                 {buyerUnavailable && <option value={buyer}>Acheteur déjà rattaché · réf. {buyer.slice(0, 8)}</option>}
@@ -173,18 +177,25 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
               </select>
             </label>
             <label className={label}>Prix de vente (€)
-              <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => { if (commission === null && dossier.commissionType === "percentage") setMoney(null); setPrice(e.target.value) }} />
+              <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => { if (commission.unit === 'rate') setMoney(null); setPrice(e.target.value) }} />
             </label>
             <label className={label}>Date de vente
               <input className={input} type="date" value={date} onChange={e => setDate(e.target.value)} />
             </label>
+            <label className={label}>Commission totale (% du prix de vente)
+              <input className={input} type="number" step="0.0001" min="0"
+                disabled={!(Number(price) > 0)} placeholder={Number(price) > 0 ? '0' : 'Indiquez le prix de vente'}
+                value={rate} onChange={e => changeCommission('rate', e.target.value)} />
+            </label>
             <label className={label}>Commission totale (€)
-              <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => { setMoney(null); setCommission(e.target.value) }} />
+              <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => changeCommission('euros', e.target.value)} />
             </label>
           </div>
-          {commission === null && dossier.commissionType === 'percentage' && dossier.commissionPercentage != null && (
-            <p className="mt-2 text-xs text-gray-500">Commission proposée selon le mandat ({percent.format(dossier.commissionPercentage)} % du prix de vente).</p>
-          )}
+          <p className="mt-2 text-xs text-gray-600">
+            {commission.unit === 'rate'
+              ? 'Si le prix de vente change, le taux reste fixe.'
+              : 'Si le prix de vente change, le montant de la commission reste fixe.'}
+          </p>
         </section>
 
         <section className={card}>
@@ -322,7 +333,12 @@ export default function TransactionsPanel(props: Props) {
             <dl className="my-4 grid gap-2 text-sm sm:grid-cols-3">
               <div><dt className={label}>Prix de vente</dt><dd className="text-gray-900">{sale.sale_price == null ? '—' : euros.format(sale.sale_price)}</dd></div>
               <div><dt className={label}>Date de vente</dt><dd className="text-gray-900">{sale.sale_date ? fmtDate(sale.sale_date) : '—'}</dd></div>
-              <div><dt className={label}>Commission totale</dt><dd className="text-gray-900">{euros.format(sale.commission_total)}</dd></div>
+              <div><dt className={label}>Commission totale</dt><dd className="text-gray-900">
+                {euros.format(sale.commission_total)}
+                {sale.sale_price != null && sale.sale_price > 0 && (
+                  <span className="block text-xs text-gray-600">{Number(saleCommission(sale.sale_price, { unit: 'euros', raw: String(sale.commission_total) }).rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} % du prix</span>
+                )}
+              </dd></div>
             </dl>
             <ul className="text-sm text-gray-700">
               {sale.transactions_agents.map(p => (

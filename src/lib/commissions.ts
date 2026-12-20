@@ -59,3 +59,27 @@ export function splitAmount(total: number, index: number, value: number) {
     percentages: [points / 100, (10000 - points) / 100],
   }
 }
+
+// Four decimal places for the rate, integer cents for money.
+// Only derive the opposite field. Rounding a displayed rate must not alter euros.
+export type CommissionInput = { unit: 'rate' | 'euros'; raw: string }
+
+export function saleCommission(price: number, entry: CommissionInput) {
+  const rateMode = entry.unit === 'rate'
+  const result = { rate: rateMode ? entry.raw : '', amount: rateMode ? '' : entry.raw }
+  const cents = Math.round(price * 100)
+  const scale = rateMode ? 10000 : 100
+  const value = Number(entry.raw)
+  const units = Math.round(value * scale)
+  if (entry.raw === '' || cents <= 0 || !Number.isSafeInteger(cents) || cents / 100 !== price ||
+      units < 0 || !Number.isSafeInteger(units) || units / scale !== value) return result
+  const factor = BigInt(1000000)
+  if (rateMode) {
+    const amount = (BigInt(cents) * BigInt(units) + factor / BigInt(2)) / factor
+    result.amount = (Number(amount) / 100).toFixed(2)
+  } else {
+    const rate = (BigInt(units) * factor + BigInt(cents) / BigInt(2)) / BigInt(cents)
+    result.rate = String(Number(rate) / 10000)
+  }
+  return result
+}

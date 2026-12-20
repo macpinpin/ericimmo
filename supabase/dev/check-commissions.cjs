@@ -38,3 +38,22 @@ for (let cents=0;cents<=10000;cents++) {
 }
 assert.deepEqual(splitAmount(0.03,1,0.01),{amounts:[0.02,0.01],percentages:[66.67,33.33]})
 console.log('Montants OK dans les deux sens')
+
+const { saleCommission } = require('../../src/lib/commissions.ts')
+const rate = raw => ({unit:'rate',raw})
+const euros = raw => ({unit:'euros',raw})
+assert.deepEqual(saleCommission(200000,rate('5')), {rate:'5',amount:'10000.00'})
+assert.deepEqual(saleCommission(200000,euros('7500')), {rate:'3.75',amount:'7500'})
+assert.deepEqual(saleCommission(250000,euros('7500')), {rate:'3',amount:'7500'})
+assert.deepEqual(saleCommission(250000,rate('5')), {rate:'5',amount:'12500.00'})
+assert.deepEqual(saleCommission(45000,euros('1000.01')), {rate:'2.2222',amount:'1000.01'})
+assert.equal(saleCommission(100.50,rate('1')).amount,'1.01')
+assert.equal(saleCommission(0,euros('20')).rate,'')
+assert.equal(saleCommission(200000,rate('0')).amount,'0.00')
+const allocation = [65,35]
+for(const [input,expected] of [[rate('5'),[6500,3500]],[euros('7500'),[4875,2625]],[rate('2.5'),[3250,1750]]]) {
+  const {amount}=saleCommission(200000,input)
+  assert.deepEqual(commissionAmounts(Number(amount),allocation),expected)
+  assert.deepEqual(allocation,[65,35])
+}
+console.log('Commission totale en euros et en pourcentage OK')
