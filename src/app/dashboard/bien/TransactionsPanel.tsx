@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { balanceParts, commissionAmounts, type Part } from '@/lib/commissions'
 import { fmtDate } from '@/lib/cmi'
 import {
-  commissionAmounts, loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
+  loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
   type Sale, type SaleBuyer, type SaleStatus, type TransactionAgentOption, type TransactionRole,
 } from '@/lib/transactions'
 
@@ -20,7 +21,6 @@ type Props = {
   commissionFixedAmount: number | null
 }
 
-type Part = { agent_id: string; role: TransactionRole; percentage: string }
 type Records = { sales: Sale[]; buyers: SaleBuyer[] }
 const statusLabels = { draft: 'Brouillon', completed: 'Vente finalisée', cancelled: 'Transaction annulée' }
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
@@ -56,7 +56,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
   const [commission, setCommission] = useState<string | null>(sale ? String(sale.commission_total) : null)
-  const [parts, setParts] = useState(() => initialParts(sale, dossier))
+  const [parts, setParts] = useState(() => balanceParts(initialParts(sale, dossier)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const amount = commission ?? suggestedCommission(dossier, Number(price))
@@ -69,22 +69,23 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   const buyerUnavailable = buyer && !buyers.some(b => b.id === buyer)
 
   function changeBuyer(next: string) {
-    const previousAgent = buyers.find(b => b.id === buyer)?.agent_id
     const nextAgent = buyers.find(b => b.id === next)?.agent_id
     setBuyer(next)
-    if (nextAgent === previousAgent) return
-    const previous = parts.findIndex(p => p.role === 'buyer_agent' && p.agent_id === previousAgent)
+    const previous = parts.findIndex(p => p.role === 'buyer_agent')
     if (!nextAgent) {
-      if (previous !== -1) setParts(parts.filter((_, i) => i !== previous))
-      return
-    }
-    if (parts.some(p => p.role === 'buyer_agent' && p.agent_id === nextAgent)) return
-    if (previous === -1) setParts([...parts, { agent_id: nextAgent, role: 'buyer_agent', percentage: '' }])
-    else changePart(previous, { agent_id: nextAgent })
+      if (previous !== -1) removePart(previous)
+    } else if (previous === -1) {
+      setParts(balanceParts<Part>([...parts, { agent_id: nextAgent, role: 'buyer_agent', percentage: '' }]))
+    } else changePart(previous, { agent_id: nextAgent })
+  }
+
+  function removePart(index: number) {
+    setParts(balanceParts(parts.filter((_, i) => i !== index)))
   }
 
   function changePart(index: number, patch: Partial<Part>) {
-    setParts(parts.map((part, i) => i === index ? { ...part, ...patch } : part))
+    const updated = parts.map((part, i) => i === index ? { ...part, ...patch } : part)
+    setParts(balanceParts(updated, patch.percentage === undefined ? undefined : index))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -171,6 +172,9 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             <h3 className="font-semibold text-gray-900">Intervenants et commissions</h3>
             <button type="button" className={secondary} onClick={() => setParts([...parts, { agent_id: '', role: 'other', percentage: '' }])}>+ Ajouter un intervenant</button>
           </div>
+          {parts.length === 1 && parts[0].role === 'seller_agent' && (
+            <p className="mt-2 text-sm text-gray-600">L’agent vendeur reçoit la totalité de la commission.</p>
+          )}
           {parts.map((p, index) => {
             const agent = agents.find(a => a.id === p.agent_id)
             const snapshot = sale?.transactions_agents.find(a => a.agent_id === p.agent_id)
@@ -190,6 +194,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
                 </label>
                 <label className={label + ' sm:col-span-2'}>Part (%)
                   <input className={input} type="number" min="0" max="100" step="0.01" placeholder="0"
+                    readOnly={parts.length === 1 && p.role === 'seller_agent'}
                     value={p.percentage} onChange={e => changePart(index, { percentage: e.target.value })} />
                 </label>
                 <div className="min-w-0 sm:col-span-3">
@@ -199,7 +204,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
                 <div className="col-span-full flex items-center justify-between gap-2 text-xs">
                   <span className="break-words text-gray-500">{(agent ? agent.agency : snapshot?.agency_name) || 'Agence non renseignée'}</span>
                   <button type="button" className="text-red-600 hover:underline" aria-label={`Retirer l’intervenant ${index + 1}`}
-                    onClick={() => setParts(parts.filter((_, i) => i !== index))}>Retirer</button>
+                    onClick={() => removePart(index)}>Retirer</button>
                 </div>
               </div>
             )
@@ -284,9 +289,9 @@ export default function TransactionsPanel(props: Props) {
               </span>
             </div>
             <dl className="my-4 grid gap-2 text-sm sm:grid-cols-3">
-              <div><dt className={label}>Prix de vente</dt><dd>{sale.sale_price == null ? '—' : euros.format(sale.sale_price)}</dd></div>
-              <div><dt className={label}>Date de vente</dt><dd>{sale.sale_date ? fmtDate(sale.sale_date) : '—'}</dd></div>
-              <div><dt className={label}>Commission totale</dt><dd>{euros.format(sale.commission_total)}</dd></div>
+              <div><dt className={label}>Prix de vente</dt><dd className="text-gray-900">{sale.sale_price == null ? '—' : euros.format(sale.sale_price)}</dd></div>
+              <div><dt className={label}>Date de vente</dt><dd className="text-gray-900">{sale.sale_date ? fmtDate(sale.sale_date) : '—'}</dd></div>
+              <div><dt className={label}>Commission totale</dt><dd className="text-gray-900">{euros.format(sale.commission_total)}</dd></div>
             </dl>
             <ul className="text-sm text-gray-700">
               {sale.transactions_agents.map(p => (

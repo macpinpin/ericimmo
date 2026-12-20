@@ -1,0 +1,43 @@
+import type { TransactionRole } from './transactions'
+
+export type Part = { agent_id: string; role: TransactionRole; percentage: string }
+
+// Preserve the edited string while typing. The other share is computed in
+// hundredths of a percent, so 33.33 always has a complement of exactly 66.67.
+export function balanceParts<T extends Part>(input: T[], edited?: number): T[] {
+  const sellers = new Set(input.filter(p => p.role === 'seller_agent' && p.agent_id).map(p => p.agent_id))
+  const rows = input.filter(p => p.role !== 'buyer_agent' || !sellers.has(p.agent_id))
+  if (rows.length === 1 && rows[0].role === 'seller_agent') {
+    return [{ ...rows[0], percentage: '100' }]
+  }
+  if (rows.length !== 2 || !rows[0].agent_id || !rows[1].agent_id || rows[0].agent_id === rows[1].agent_id) return rows
+
+  const changed = edited === undefined ? -1 : rows.indexOf(input[edited])
+  const seller = rows.findIndex(p => p.role === 'seller_agent')
+  let anchor = changed >= 0 ? changed : Math.max(0, seller)
+  if (changed < 0 && rows.some(p => p.percentage === '')) {
+    const filled = rows.findIndex(p => p.percentage !== '')
+    if (filled < 0 || Number(rows[filled].percentage) === 100) {
+      return rows.map(p => ({ ...p, percentage: '50' }))
+    }
+    anchor = filled
+  }
+  const points = Math.round(Number(rows[anchor].percentage) * 100)
+  if (!Number.isFinite(points) || points < 0 || points > 10000) return rows
+  return rows.map((p, i) => i === anchor ? p : { ...p, percentage: String((10000 - points) / 100) })
+}
+
+// Round cumulative shares to cents. A full allocation always adds up to the total.
+export function commissionAmounts(total: number, percentages: number[]): number[] {
+  const cents = BigInt(Math.round(total * 100))
+  let units = BigInt(0)
+  let previous = BigInt(0)
+  return percentages.map(p => {
+    units += BigInt(Math.round(p * 100))
+    const cumulative = (cents * units + BigInt(5000)) / BigInt(10000)
+    const amount = Number(cumulative - previous) / 100
+    previous = cumulative
+    return amount
+  })
+}
+

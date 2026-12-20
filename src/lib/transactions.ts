@@ -1,3 +1,4 @@
+import { balanceParts, commissionAmounts } from './commissions'
 import { supabase } from './supabase'
 
 export type TransactionAgentOption = {
@@ -59,7 +60,15 @@ export async function loadSales(mandateId?: string): Promise<Sale[]> {
   const { data, error } = await query
   if (error) throw new Error('Impossible de charger les transactions.')
   const sales = (data || []) as Sale[]
-  for (const sale of sales) sale.transactions_agents.sort((a, b) => a.position - b.position)
+  for (const sale of sales) {
+    sale.transactions_agents.sort((a, b) => a.position - b.position)
+    if (sale.status !== 'draft') continue
+    const parts = balanceParts(sale.transactions_agents.map(p => ({ ...p, percentage: String(p.commission_percentage) })))
+    const amounts = commissionAmounts(sale.commission_total, parts.map(p => Number(p.percentage)))
+    sale.transactions_agents = parts.map(({ percentage, ...p }, i) => ({
+      ...p, commission_percentage: Number(percentage), commission_amount: amounts[i],
+    }))
+  }
   return sales
 }
 
@@ -81,20 +90,6 @@ export async function loadSaleBuyers(propertyId: string | null, agentId: string,
     })
   }
   return choices
-}
-
-// Round cumulative shares to cents. A full allocation always adds up to the total.
-export function commissionAmounts(total: number, percentages: number[]): number[] {
-  const cents = BigInt(Math.round(total * 100))
-  let units = BigInt(0)
-  let previous = BigInt(0)
-  return percentages.map(p => {
-    units += BigInt(Math.round(p * 100))
-    const cumulative = (cents * units + BigInt(5000)) / BigInt(10000)
-    const amount = Number(cumulative - previous) / 100
-    previous = cumulative
-    return amount
-  })
 }
 
 type SalePayload = Omit<Sale, 'id' | 'updated_at' | 'transactions_agents'> & { id: string | null; updated_at: string | null }
