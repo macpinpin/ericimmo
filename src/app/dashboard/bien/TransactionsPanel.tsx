@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { balanceParts, commissionAmounts, isPair, splitAmount, saleCommission, type CommissionInput, type Part } from '@/lib/commissions'
-import BuyerComboBox from './BuyerComboBox'
+import TransactionComboBox from './TransactionComboBox'
 import { fmtDate } from '@/lib/cmi'
 import {
   loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
@@ -53,6 +53,10 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   close: (notice: string) => void
 }) {
   const { agents, propertyId, mandateId } = dossier
+  const agentOptions = agents.map(a => ({
+    id: a.id, searchKey: a.searchKey,
+    label: [a.name, a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · '),
+  }))
   const [buyer, setBuyer] = useState(sale?.buyer_id ?? '')
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
@@ -111,6 +115,10 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
 
   function changePart(index: number, patch: Partial<Part>) {
     const updated = parts.map((part, i) => i === index ? { ...part, ...patch } : part)
+    if (patch.agent_id && pair && isPair(updated)) {
+      setParts(updated)
+      return
+    }
     updateParts(balanceParts(updated, patch.percentage === undefined ? undefined : index))
   }
 
@@ -176,7 +184,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             <button type="button" className="text-sm text-gray-600 hover:underline" onClick={() => close('')}>Retour à la liste</button>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <BuyerComboBox buyers={buyers} value={buyer} onChange={changeBuyer} />
+            <TransactionComboBox kind="buyer" items={buyers} value={buyer} onChange={changeBuyer} />
             <label className={label}>Prix de vente (€)
               <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => { if (commission.unit === 'rate') setMoney(null); setPrice(e.target.value) }} />
             </label>
@@ -213,13 +221,9 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             const snapshot = sale?.transactions_agents.find(a => a.agent_id === p.agent_id)
             return (
               <div key={index} className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-12">
-                <label className={label + ' col-span-2 sm:col-span-4'}>Agent
-                  <select className={input} value={p.agent_id} onChange={e => changePart(index, { agent_id: e.target.value })}>
-                    <option value="">Choisir un agent</option>
-                    {!agent && p.agent_id && <option value={p.agent_id}>{snapshot?.agent_name || 'Agent indisponible'}</option>}
-                    {agents.map(a => <option key={a.id} value={a.id}>{[a.name, a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · ')}</option>)}
-                  </select>
-                </label>
+                <TransactionComboBox kind="agent" items={agentOptions} value={p.agent_id}
+                  fallback={snapshot?.agent_name || 'Agent indisponible'}
+                  onChange={agent_id => changePart(index, { agent_id })} />
                 <label className={label + ' col-span-2 sm:col-span-3'}>Rôle
                   <select className={input} value={p.role} onChange={e => changePart(index, { role: e.target.value as TransactionRole })}>
                     {Object.entries(ROLE_LABELS).map(([role, name]) => <option key={role} value={role}>{name}</option>)}

@@ -1,8 +1,9 @@
-import { buyerSearchKey } from './buyer-search'
+import { agentSearchKey, buyerSearchKey } from './transaction-search'
 import { balanceParts, commissionAmounts, isPair } from './commissions'
 import { supabase } from './supabase'
 
 export type TransactionAgentOption = {
+  searchKey: string
   id: string
   name: string
   owner_id: string | null
@@ -51,7 +52,7 @@ export async function loadTransactionAgents(): Promise<TransactionAgentOption[]>
     .select('id, name, first_name, last_name, owner_id, phone, email, contact_email, agency, agency_id')
   if (error) throw new Error('Impossible de charger les agents du dossier.')
   return (data ?? []).map(a => ({
-    ...a, name: a.name?.trim() || [a.first_name, a.last_name].filter(Boolean).join(' ') || a.contact_email || a.email || 'Sans nom',
+    ...a, searchKey: agentSearchKey(a), name: a.name?.trim() || [a.first_name, a.last_name].filter(Boolean).join(' ') || a.contact_email || a.email || 'Sans nom',
   })).sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 }
 
