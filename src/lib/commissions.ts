@@ -41,3 +41,21 @@ export function commissionAmounts(total: number, percentages: number[]): number[
   })
 }
 
+
+export function isPair(parts: {agent_id: string}[]) {
+  return parts.length === 2 && !!parts[0].agent_id && !!parts[1].agent_id && parts[0].agent_id !== parts[1].agent_id
+}
+
+// Round the first percentage once. Derive both complements by subtraction.
+export function splitAmount(total: number, index: number, value: number) {
+  const cents = Math.round(total * 100)
+  const entered = Math.round(value * 100)
+  if (total <= 0 || value < 0 || value > total || !Number.isSafeInteger(cents) ||
+      cents / 100 !== total || entered / 100 !== value) return null
+  const first = index === 0 ? entered : cents - entered
+  const points = Number((BigInt(first) * BigInt(20000) + BigInt(cents)) / (BigInt(2) * BigInt(cents)))
+  return {
+    amounts: [first / 100, (cents - first) / 100],
+    percentages: [points / 100, (10000 - points) / 100],
+  }
+}

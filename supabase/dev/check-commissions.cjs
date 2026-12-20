@@ -25,3 +25,16 @@ for (const index of [0,1]) {
   }
 }
 console.log('Commissions OK: vendeur unique, brouillons, 50/50, tiers et 20 002 répartitions au centime.')
+
+const { splitAmount } = require('../../src/lib/commissions.ts')
+assert.deepEqual(splitAmount(10000, 1, 6666.67), { amounts:[3333.33,6666.67], percentages:[33.33,66.67] })
+for(const value of [-1,0.001,100.01,NaN]) assert.equal(splitAmount(100,0,value),null)
+assert.equal(splitAmount(0,0,0),null)
+for (let cents=0;cents<=10000;cents++) {
+  const split=splitAmount(100,0,cents/100)
+  assert.deepEqual(split,splitAmount(100,1,(10000-cents)/100))
+  assert.equal(split.amounts[0],cents/100)
+  assert.equal(Math.round(split.percentages[0]*100)+Math.round(split.percentages[1]*100),10000)
+}
+assert.deepEqual(splitAmount(0.03,1,0.01),{amounts:[0.02,0.01],percentages:[66.67,33.33]})
+console.log('Montants OK dans les deux sens')

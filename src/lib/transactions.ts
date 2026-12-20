@@ -1,4 +1,4 @@
-import { balanceParts, commissionAmounts } from './commissions'
+import { balanceParts, commissionAmounts, isPair } from './commissions'
 import { supabase } from './supabase'
 
 export type TransactionAgentOption = {
@@ -63,6 +63,10 @@ export async function loadSales(mandateId?: string): Promise<Sale[]> {
   for (const sale of sales) {
     sale.transactions_agents.sort((a, b) => a.position - b.position)
     if (sale.status !== 'draft') continue
+    // Preserve exact saved cents. Only incomplete legacy drafts need balancing.
+    if (isPair(sale.transactions_agents) &&
+        sale.transactions_agents.reduce((sum,p) => sum + Math.round(p.commission_percentage * 100), 0) === 10000 &&
+        sale.transactions_agents.reduce((sum,p) => sum + Math.round(p.commission_amount * 100), 0) === Math.round(sale.commission_total * 100)) continue
     const parts = balanceParts(sale.transactions_agents.map(p => ({ ...p, percentage: String(p.commission_percentage) })))
     const amounts = commissionAmounts(sale.commission_total, parts.map(p => Number(p.percentage)))
     sale.transactions_agents = parts.map(({ percentage, ...p }, i) => ({
@@ -92,7 +96,7 @@ export async function loadSaleBuyers(propertyId: string | null, agentId: string,
   return choices
 }
 
-type SalePayload = Omit<Sale, 'id' | 'updated_at' | 'transactions_agents'> & { id: string | null; updated_at: string | null }
+type SalePayload = Omit<Sale, 'id' | 'updated_at' | 'transactions_agents'> & { id: string | null; updated_at: string | null; first_share_amount?: number }
 
 export async function saveSale(
   { id, ...values }: SalePayload,

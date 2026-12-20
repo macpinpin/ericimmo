@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { balanceParts, commissionAmounts, type Part } from '@/lib/commissions'
+import { balanceParts, commissionAmounts, isPair, splitAmount, type Part } from '@/lib/commissions'
 import { fmtDate } from '@/lib/cmi'
 import {
   loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
@@ -57,6 +57,12 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   const [date, setDate] = useState(sale?.sale_date ?? '')
   const [commission, setCommission] = useState<string | null>(sale ? String(sale.commission_total) : null)
   const [parts, setParts] = useState(() => balanceParts(initialParts(sale, dossier)))
+  const [money, setMoney] = useState<{ index: number; raw: string } | null>(() => {
+    if (!sale || !isPair(sale.transactions_agents) || !sale.commission_total) return null
+    const first = sale.transactions_agents[0].commission_amount
+    const derived = commissionAmounts(sale.commission_total, parts.map(p => Number(p.percentage)))
+    return first === derived[0] ? null : { index: 0, raw: String(first) }
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const amount = commission ?? suggestedCommission(dossier, Number(price))
@@ -65,7 +71,19 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   // Preview only finite values representable in cents, including while typing.
   const validAmounts = [Number(price), Number(amount), ...percentages].every(n =>
     n >= 0 && Number.isSafeInteger(Math.round(n * 100)) && n === Math.round(n * 100) / 100)
-  const shares = validAmounts ? commissionAmounts(Number(amount), percentages) : []
+  const pair = isPair(parts)
+  const exact = money && pair ? splitAmount(Number(amount), money.index, Number(money.raw)) : null
+  const shares = validAmounts ? exact?.amounts ?? commissionAmounts(Number(amount), percentages) : []
+
+  function changeMoney(index: number, raw: string) {
+    setMoney({index, raw})
+    const split = splitAmount(Number(amount), index, Number(raw))
+    if (split) setParts(parts.map((p,i) => ({...p, percentage: String(split.percentages[i])})))
+  }
+  function updateParts(next: Part[]) {
+    setMoney(null)
+    setParts(next)
+  }
   const buyerUnavailable = buyer && !buyers.some(b => b.id === buyer)
 
   function changeBuyer(next: string) {
@@ -75,17 +93,17 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
     if (!nextAgent) {
       if (previous !== -1) removePart(previous)
     } else if (previous === -1) {
-      setParts(balanceParts<Part>([...parts, { agent_id: nextAgent, role: 'buyer_agent', percentage: '' }]))
+      updateParts(balanceParts<Part>([...parts, { agent_id: nextAgent, role: 'buyer_agent', percentage: '' }]))
     } else changePart(previous, { agent_id: nextAgent })
   }
 
   function removePart(index: number) {
-    setParts(balanceParts(parts.filter((_, i) => i !== index)))
+    updateParts(balanceParts(parts.filter((_, i) => i !== index)))
   }
 
   function changePart(index: number, patch: Partial<Part>) {
     const updated = parts.map((part, i) => i === index ? { ...part, ...patch } : part)
-    setParts(balanceParts(updated, patch.percentage === undefined ? undefined : index))
+    updateParts(balanceParts(updated, patch.percentage === undefined ? undefined : index))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -93,6 +111,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
     if (busy) return
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const status: SaleStatus = submitter?.getAttribute('value') === 'completed' ? 'completed' : 'draft'
+    if (money && !exact) return setError('Vérifiez les montants des deux agents.')
     if (!validAmounts) return setError('Vérifiez les montants et les pourcentages. Deux décimales maximum sont admises.')
     if (parts.some(p => !p.agent_id)) return setError('Choisissez un agent pour chaque ligne ou retirez les lignes vides.')
     if (new Set(parts.map(p => p.agent_id + '/' + p.role)).size !== parts.length)
@@ -124,6 +143,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
         buyer_id: saved ? saved.buyer_id : buyer || null,
         sale_price: saved ? saved.sale_price : price ? Number(price) : null,
         sale_date: saved ? saved.sale_date : date || null,
+        ...(!saved && exact && { first_share_amount: exact.amounts[0] }),
         commission_total: saved ? saved.commission_total : Number(amount),
         status,
       }, (saved ? initialParts(saved, dossier) : parts).map(p => ({
@@ -153,13 +173,13 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
               </select>
             </label>
             <label className={label}>Prix de vente (€)
-              <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => setPrice(e.target.value)} />
+              <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => { if (commission === null && dossier.commissionType === "percentage") setMoney(null); setPrice(e.target.value) }} />
             </label>
             <label className={label}>Date de vente
               <input className={input} type="date" value={date} onChange={e => setDate(e.target.value)} />
             </label>
             <label className={label}>Commission totale (€)
-              <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => setCommission(e.target.value)} />
+              <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => { setMoney(null); setCommission(e.target.value) }} />
             </label>
           </div>
           {commission === null && dossier.commissionType === 'percentage' && dossier.commissionPercentage != null && (
@@ -170,11 +190,12 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
         <section className={card}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-gray-900">Intervenants et commissions</h3>
-            <button type="button" className={secondary} onClick={() => setParts([...parts, { agent_id: '', role: 'other', percentage: '' }])}>+ Ajouter un intervenant</button>
+            <button type="button" className={secondary} onClick={() => updateParts([...parts, { agent_id: '', role: 'other', percentage: '' }])}>+ Ajouter un intervenant</button>
           </div>
           {parts.length === 1 && parts[0].role === 'seller_agent' && (
             <p className="mt-2 text-sm text-gray-600">L’agent vendeur reçoit la totalité de la commission.</p>
           )}
+          {pair && <p className="mt-2 text-sm text-gray-600">Modifiez une part en % ou en euros. L’autre agent reçoit le solde de la commission.</p>}
           {parts.map((p, index) => {
             const agent = agents.find(a => a.id === p.agent_id)
             const snapshot = sale?.transactions_agents.find(a => a.agent_id === p.agent_id)
@@ -198,8 +219,18 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
                     value={p.percentage} onChange={e => changePart(index, { percentage: e.target.value })} />
                 </label>
                 <div className="min-w-0 sm:col-span-3">
+                  {pair ? (
+                    <label className={label}>Montant (€)
+                      <input className={input + ' tabular-nums'} type="number" step="0.01" min="0"
+                        max={amount || 0} disabled={!validAmounts || Number(amount) <= 0}
+                        value={money?.index === index ? money.raw : validAmounts ? shares[index].toFixed(2) : ''}
+                        onChange={e => changeMoney(index, e.target.value)}
+                        onBlur={() => { if (money?.index === index && exact) setMoney({index, raw: exact.amounts[index].toFixed(2)}) }} />
+                    </label>
+                  ) : <>
                   <p className={label}>Montant</p>
                   <p className="mt-3 break-words text-sm font-semibold tabular-nums text-gray-900">{validAmounts ? euros.format(shares[index]) : '—'}</p>
+                  </>}
                 </div>
                 <div className="col-span-full flex items-center justify-between gap-2 text-xs">
                   <span className="break-words text-gray-500">{(agent ? agent.agency : snapshot?.agency_name) || 'Agence non renseignée'}</span>
@@ -210,7 +241,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             )
           })}
           <p aria-live="polite" className={`mt-4 rounded-xl px-4 py-3 text-sm font-medium ${basisPoints > 10000 ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-700'}`}>
-            {validAmounts
+            {money && !exact ? 'Indiquez un montant compris entre 0 et la commission totale, avec deux décimales maximum.' : validAmounts
               ? `${percent.format(basisPoints / 100)} % répartis · ${euros.format(shares.reduce((sum, share) => sum + share, 0))} sur ${euros.format(Number(amount))}`
               : 'Vérifiez les montants et les pourcentages.'}
           </p>
