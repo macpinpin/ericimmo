@@ -1122,11 +1122,11 @@ export default function DashboardPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-semibold text-gray-900">{c.first_name} <span className="font-bold">{c.last_name}</span></h3>
+                          <h3 className="font-semibold text-black">{c.first_name} <span className="font-bold">{c.last_name}</span></h3>
                           {c.title && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-medium">{c.title}</span>}
-                          {c.agency && <span className="text-xs text-gray-400 italic">{c.agency}</span>}
+                          {c.agency && <span className="text-xs text-black italic">{c.agency}</span>}
                         </div>
-                        <div className="flex gap-4 mt-1 text-xs text-gray-400 flex-wrap">
+                        <div className="flex gap-4 mt-1 text-xs text-black flex-wrap">
                           {c.phone && <span>📞 {c.phone}</span>}
                           {c.email && <span>✉️ {c.email}</span>}
                           {c.district && <span>📍 {c.district}</span>}
@@ -1137,7 +1137,7 @@ export default function DashboardPage() {
                             🔗 {linkedProp.ref ? `[${linkedProp.ref}] ` : ''}{linkedProp.title}
                           </div>
                         )}
-                        {c.notes && <p className="mt-1 text-xs text-gray-400 truncate">{c.notes}</p>}
+                        {c.notes && <p className="mt-1 text-xs text-black truncate">{c.notes}</p>}
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         <button
@@ -1146,11 +1146,11 @@ export default function DashboardPage() {
                           className="text-sm px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors flex flex-col items-center">
                           <span className="flex items-center gap-1">
                             <span>{c.contact_synced_at ? '✅' : '📇'}</span>
-                            <span className="text-gray-400 hidden sm:inline">{c.contact_synced_at ? 'Synced' : 'Contacts'}</span>
+                            <span className="text-black hidden sm:inline">{c.contact_synced_at ? 'Synced' : 'Contacts'}</span>
                           </span>
-                          {c.contact_synced_at && <span className="text-[10px] text-gray-300">{new Date(c.contact_synced_at).toLocaleDateString('fr-FR')}</span>}
+                          {c.contact_synced_at && <span className="text-[10px] text-black">{new Date(c.contact_synced_at).toLocaleDateString('fr-FR')}</span>}
                         </button>
-                        <button onClick={() => { setEditColleague(c); setShowColleagueForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
+                        <button onClick={() => { setEditColleague(c); setShowColleagueForm(true) }} className="text-sm text-black hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
                         <button onClick={() => deleteColleague(c.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
                       </div>
                     </div>
