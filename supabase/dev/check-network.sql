@@ -25,7 +25,18 @@ begin
  assert r#>>'{mails,0,agency}'=ad;
  t:=(r#>>'{mails,0,ticket}')::uuid;
  x:=(public.network_action(null,'activate',jsonb_build_object('ticket',t))->>'id')::uuid;
- insert into auth.users(id,email,email_confirmed_at) values(x,ad,now());
+ -- Reproduce the two writes made by Supabase Auth admin.createUser.
+ insert into auth.users(id,email) values(x,ad);
+ assert exists(select from public.agents where id=x and owner_id=a);
+ assert exists(select from criteria_private.connections where target=x and secret=t and status='invited');
+ begin
+   update auth.users set email='wrong-'||ad,email_confirmed_at=now() where id=x;
+   raise exception 'Wrong address accepted';
+ exception when raise_exception then
+   if sqlerrm<>'Invitation invalide' then raise; end if;
+ end;
+ update auth.users set email_confirmed_at=now() where id=x;
+ assert exists(select from criteria_private.connections where target=x and status='accepted');
  assert exists(select from public.agents where account_id=x);
  assert not exists(select from criteria_private.connections where secret=t);
  set constraints all immediate;
