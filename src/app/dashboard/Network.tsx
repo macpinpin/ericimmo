@@ -54,7 +54,7 @@ export default function Network({profile=false,notice=''}:{profile?:boolean;noti
       <p className="flex-1 text-sm"><strong>{r.person}</strong> ({r.email}) souhaite rejoindre {r.name}.</p>
       {['approve','reject'].map((cmd,i)=><button type="button" key={cmd} disabled={busy} className={i?secondary:button} onClick={()=>run(cmd,{agency:r.id,agent:r.agent})}>{i?'Refuser':'Valider'}</button>)}
     </div>)}
-    {!profile && <><p className="text-sm text-gray-600">Les invitations proposent votre agence actuelle. Chaque adhésion doit être validée par son propriétaire.</p>
+    {!profile && <><p className="text-sm text-gray-600">Les invitations proposent votre agence actuelle. Chaque adhésion doit être validée par son propriétaire, qui recevra un e-mail.</p>
     {data.links.map(l=><div key={l.id} className="border-t pt-3 flex flex-wrap gap-2 items-center">
       <div className="flex-1 min-w-48 text-sm break-words"><strong>{l.name}</strong> · {l.agency||'Pas d’agence'}
         <p className="text-gray-500">{l.email}</p>

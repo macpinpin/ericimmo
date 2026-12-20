@@ -111,7 +111,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
 
-          {dev && !colleague && <p className="text-sm text-gray-600">L’adresse e-mail permet de retrouver le compte ou d’inviter la personne à l’activer. Votre agence sélectionnée dans Collègues sera proposée.</p>}
+          {dev && !colleague && <p className="text-sm text-gray-600">L’adresse e-mail permet de retrouver le compte ou d’inviter la personne à l’activer. Votre agence sélectionnée dans Collègues sera proposée. Même en DEV, un vrai e-mail sera envoyé. Utilisez une adresse de test.</p>}
           <p className={section}>Identité</p>
           {!colleague && <PersonneSelect list={people} value={linked?.id} onSelect={setLinked} />}
           {linked && <p className="text-sm text-orange-800">Le contact reprendra l’identité et les coordonnées de cette personne.</p>}
