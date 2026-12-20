@@ -19,7 +19,8 @@ const db={
     }
     assert.equal(actor,'sender')
     if(cmd==='list')return {data:{links:[]}}
-    return {data:{mails:[{kind:'invited',to:address,person:'A & B',ticket},{kind:'approval',to:'owner@example.invalid',agency:'Agence'}]}}
+    if(cmd==='join') return {data:{mails:[{kind:'approval',to:'owner@example.invalid',person:'A & B',agency:'Agence'}]}}
+    return {data:{mails:[{kind:'invited',to:address,person:'A & B',ticket}]}}
   }
 }
 const modules={
@@ -42,7 +43,11 @@ function call(cmd,args={},token='valid'){
   assert.deepEqual(await (await call('list')).json(),{links:[]})
   const result=await call('invite',{actor:'other',email:address})
   assert.deepEqual(await result.json(),{ok:true,warning:null})
+  assert.equal(mails.length,1)
+  assert.deepEqual(await (await call('join',{agency:'example'})).json(),{ok:true,warning:null})
   assert.equal(mails.length,2)
+  assert.equal(mails[1].to,'owner@example.invalid')
+  assert.ok(mails[1].html.includes('A &amp; B'))
   assert.ok(mails[0].html.includes('https://www.e-mo-tec.com/activation#'+ticket))
   assert.ok(mails[0].html.includes('A &amp; B'))
   assert.ok(!mails[1].html.includes(ticket))

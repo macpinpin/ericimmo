@@ -73,7 +73,7 @@ function LoginForm() {
       })
       if (error) { setError(error.message); setLoading(false); return }
       if (data.session) {
-        router.push(params.has('network')?'/dashboard?network=1':'/dashboard')
+        router.push(params.has('network')?'/dashboard?network=1':'/activation/agence')
         return
       }
       setSent(true)
@@ -81,6 +81,7 @@ function LoginForm() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error && (error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message))) setNotConfirmed(true)
       else if (error) setError('Email ou mot de passe incorrect')
+      else if (params.has('agence') || justConfirmed) router.replace('/activation/agence')
       else router.push(params.has('network')?'/dashboard?network=1':'/dashboard')
     }
     setLoading(false)

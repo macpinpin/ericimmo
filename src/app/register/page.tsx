@@ -79,7 +79,7 @@ export default function RegisterPage() {
       if (profileError) { setError(profileError.message); setLoading(false); return }
     }
 
-    router.push('/dashboard')
+    router.push('/activation/agence')
     setLoading(false)
   }
 
@@ -89,7 +89,7 @@ export default function RegisterPage() {
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       {awaitingConfirmation && (
         <ConfirmEmailNotice email={form.email} variant="signup"
-          onClose={() => router.push(`/login?email=${encodeURIComponent(form.email)}`)} />
+          onClose={() => router.push(`/login?agence=1&email=${encodeURIComponent(form.email)}`)} />
       )}
       <div className="w-full max-w-md">
 

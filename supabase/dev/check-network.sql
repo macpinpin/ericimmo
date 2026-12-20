@@ -7,6 +7,8 @@ begin
  begin
  perform public.network_action(a,'create',jsonb_build_object('name',ad));
  select agency_id into strict g from public.agents where id=a;
+ assert exists(select from public.agences_immo where id=g and owner_id=a);
+ assert exists(select from criteria_private.memberships where agency_id=g and agent_id=a and valid);
  r:=public.network_action(a,'invite',jsonb_build_object('agency','','email',(select email from auth.users where id=b)));
  assert r#>>'{mails,0,kind}'='pending';
  r:=public.network_action(b,'accept',jsonb_build_object('agent',a));
@@ -25,6 +27,8 @@ begin
  assert r#>>'{mails,0,agency}'=ad;
  t:=(r#>>'{mails,0,ticket}')::uuid;
  x:=(public.network_action(null,'activate',jsonb_build_object('ticket',t))->>'id')::uuid;
+ assert jsonb_array_length(r->'mails')=1;
+ assert not exists(select from criteria_private.memberships where agent_id=x and agency_id=g);
  -- Reproduce the two writes made by Supabase Auth admin.createUser.
  insert into auth.users(id,email) values(x,ad);
  assert exists(select from public.agents where id=x and owner_id=a);
@@ -39,6 +43,15 @@ begin
  assert exists(select from criteria_private.connections where target=x and status='accepted');
  assert exists(select from public.agents where account_id=x);
  assert not exists(select from criteria_private.connections where secret=t);
+ assert (public.network_action(x,'list','{}')->>'suggested')::uuid is not distinct from g;
+ r:=public.network_action(x,'join',jsonb_build_object('agency',g));
+ assert r#>>'{mails,0,kind}' is not distinct from 'approval';
+ assert r#>>'{mails,0,to}' is not distinct from (select email from auth.users where id=a);
+ assert exists(select from criteria_private.memberships where agent_id=x and agency_id=g and not valid);
+ assert exists(select from public.agents where id=x and agency_id is null);
+ perform public.network_action(a,'approve',jsonb_build_object('agency',g,'agent',x));
+ assert exists(select from criteria_private.memberships where agent_id=x and agency_id=g and valid);
+ assert exists(select from public.agents where id=x and agency_id=g);
  set constraints all immediate;
  assert exists(select from public.personnes where owner_id=a and email=ad and tax_number='private-test');
  assert not exists(select from public.personnes where owner_id=x and tax_number is not null);

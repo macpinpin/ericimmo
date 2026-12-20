@@ -15,6 +15,7 @@ module.exports = async function checkRelease(db) {
       set local ericimmo.release_target='bznztsufkektfabevojb';`)
     const body=read('migrations/20261220_transaction_network.sql').replace(/^begin;$/m,'').replace(/^commit;$/m,'')
     await db.exec(body)
+    await db.exec(read('migrations/20261221_agency_choice.sql'))
     assert.equal((await db.query("select has_function_privilege('authenticated','public.network_action(uuid,text,jsonb)','execute') as allowed")).rows[0].allowed,false)
     for (const test of ['check-network','check-exact-commission','check-transaction-rate']) {
       await db.exec('savepoint fixture')
