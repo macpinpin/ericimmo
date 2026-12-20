@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
 import { balanceParts, commissionAmounts, isPair, splitAmount, saleCommission, type CommissionInput, type Part } from '@/lib/commissions'
+import BuyerComboBox from './BuyerComboBox'
 import { fmtDate } from '@/lib/cmi'
 import {
   loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
@@ -92,7 +93,6 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
     setMoney(null)
     setParts(next)
   }
-  const buyerUnavailable = buyer && !buyers.some(b => b.id === buyer)
 
   function changeBuyer(next: string) {
     const nextAgent = buyers.find(b => b.id === next)?.agent_id
@@ -176,13 +176,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             <button type="button" className="text-sm text-gray-600 hover:underline" onClick={() => close('')}>Retour à la liste</button>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <label className={label + ' sm:col-span-2'}>Acheteur
-              <select className={input} value={buyer} onChange={e => changeBuyer(e.target.value)}>
-                <option value="">À renseigner</option>
-                {buyerUnavailable && <option value={buyer}>Acheteur déjà rattaché · réf. {buyer.slice(0, 8)}</option>}
-                {buyers.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
-              </select>
-            </label>
+            <BuyerComboBox buyers={buyers} value={buyer} onChange={changeBuyer} />
             <label className={label}>Prix de vente (€)
               <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => { if (commission.unit === 'rate') setMoney(null); setPrice(e.target.value) }} />
             </label>

@@ -1,3 +1,4 @@
+import { buyerSearchKey } from './buyer-search'
 import { balanceParts, commissionAmounts, isPair } from './commissions'
 import { supabase } from './supabase'
 
@@ -43,7 +44,7 @@ export type Sale = {
   updated_at: string
   transactions_agents: TransactionParticipant[]
 }
-export type SaleBuyer = { id: string; label: string; agent_id: string }
+export type SaleBuyer = { searchKey: string; id: string; label: string; agent_id: string }
 
 export async function loadTransactionAgents(): Promise<TransactionAgentOption[]> {
   const { data, error } = await supabase.from('agent_forms')
@@ -92,13 +93,13 @@ export async function loadSaleBuyers(mandateId: string, agentId: string, agents:
   const { data, error } = await supabase.from('buyer_forms').select('id,name,first_name,last_name,email,agent_id')
     .eq('agent_id', agentId).order('name')
   if (error) throw new Error('Impossible de charger les acheteurs.')
-  const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: saleBuyerLabel(b), agent_id: b.agent_id }))
+  const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: saleBuyerLabel(b), searchKey: buyerSearchKey(b), agent_id: b.agent_id }))
   const { data: matches, error: matchError } = await supabase.rpc('sale_matched_buyers', { p_mandate: mandateId })
   if (matchError) throw new Error('Impossible de charger les rapprochements du bien.')
   for (const match of matches ?? []) {
     const agent = agents.find(a => a.id === match.agent_id)
     choices.push({
-      id: match.id, agent_id: match.agent_id,
+      id: match.id, agent_id: match.agent_id, searchKey: buyerSearchKey(match),
       label: `${saleBuyerLabel(match)} · suivi par ${agent?.name || 'un confrère'} · ${match.score} %`,
     })
   }
