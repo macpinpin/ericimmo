@@ -7,7 +7,7 @@ begin
  begin
  perform public.network_action(a,'create',jsonb_build_object('name',ad));
  select agency_id into strict g from public.agents where id=a;
- r:=public.network_action(a,'invite',jsonb_build_object('email',(select email from auth.users where id=b)));
+ r:=public.network_action(a,'invite',jsonb_build_object('agency','','email',(select email from auth.users where id=b)));
  assert r#>>'{mails,0,kind}'='pending';
  r:=public.network_action(b,'accept',jsonb_build_object('agent',a));
  assert r#>>'{mails,0,kind}'='approval';
@@ -21,7 +21,8 @@ begin
  perform public.network_action(a,'approve',jsonb_build_object('agent',b,'agency',g));
  assert exists(select from public.agents where id=b and agency_id=g);
  insert into public.personnes(owner_id,kind,name,email,tax_number) values(a,'physique','Test',ad,'private-test');
- r:=public.network_action(a,'invite',jsonb_build_object('email',ad,'first_name','Test','last_name','Activation'));
+ r:=public.network_action(a,'invite',jsonb_build_object('email',ad,'first_name','','last_name','','agency','','property_id','','personne_id',(select id from public.personnes where email=ad)));
+ assert r#>>'{mails,0,agency}'=ad;
  t:=(r#>>'{mails,0,ticket}')::uuid;
  x:=(public.network_action(null,'activate',jsonb_build_object('ticket',t))->>'id')::uuid;
  insert into auth.users(id,email,email_confirmed_at) values(x,ad,now());
