@@ -113,3 +113,8 @@ export async function sendPasswordReset(address: string) {
   })
   return true
 }
+
+export async function sendNetworkMail(mail: Mail) {
+  if (!mailReady() || !isSingleEmail(mail.to)) throw Error()
+  await deliver(mail)
+}

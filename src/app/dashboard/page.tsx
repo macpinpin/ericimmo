@@ -8,6 +8,7 @@ import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import PropertyForm from './PropertyForm'
 import BuyerForm from './BuyerForm'
+import Network from './Network'
 import ColleagueForm from './ColleagueForm'
 import SalesList from './SalesList'
 import { CMI_TYPES, ownersLabel, withDefaults, type Mandate } from '@/lib/cmi'
@@ -379,7 +380,6 @@ function ProfileTab({ userId }: { userId: string }) {
     setSaving(true)
     const { error } = await supabase.rpc('save_agent', { p_id: userId, p_values: {
       name: form.name,
-      agency: form.agency.trim() || null,
       phone: form.phone,
       whatsapp: form.whatsapp,
       bio: form.bio,
@@ -402,18 +402,16 @@ function ProfileTab({ userId }: { userId: string }) {
       <h2 className="text-lg font-semibold text-gray-900 mb-6">Mon profil public</h2>
       {isDev && superuser !== null && (
         <p className="mb-4 text-sm text-gray-600">
-          SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Vous ne recevrez aucun e-mail de DEV.'}
+          SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Seuls les e-mails de réseau sont activés.'}
         </p>
       )}
       <div className="bg-white rounded-2xl border border-gray-100 p-6">
         <div className="mb-6 pb-6 border-b border-gray-100">
           <PhotoCropper currentUrl={photoUrl} onUploaded={handlePhotoUploaded} userId={userId} />
         </div>
+        <Network profile/>
         <form onSubmit={handleSave} className="flex flex-col gap-4">
-          <label className="text-sm font-medium text-gray-700">
-            Agence immobilière (facultatif, public)
-            <input className={inp} value={form.agency} onChange={e => setForm({ ...form, agency: e.target.value })} />
-          </label>
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nom complet</label>
             <input className={inp} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
@@ -492,6 +490,8 @@ export default function DashboardPage() {
   const [showBuyerForm, setShowBuyerForm] = useState(false)
   const [editBuyer, setEditBuyer] = useState<Buyer | null>(null)
   const [buyerFilter, setBuyerFilter] = useState<'all' | 'hot' | 'warm' | 'cold'>('all')
+  const [notice,setNotice]=useState('')
+  const [revision,setRevision]=useState(0)
   const [colleagues, setColleagues] = useState<Colleague[]>([])
   const [showColleagueForm, setShowColleagueForm] = useState(false)
   const [editColleague, setEditColleague] = useState<Colleague | null>(null)
@@ -510,7 +510,9 @@ export default function DashboardPage() {
 
   async function checkUser() {
     const { data: { user } } = await supabase.auth.getUser()
-    if (!user) { router.push('/login'); return }
+    const networkTab = new URLSearchParams(location.search).has('network')
+    if (!user) { router.push(networkTab?'/login?network=1':'/login'); return }
+    if(networkTab) setTab('colleagues')
     setUser({ id: user.id, email: user.email! })
     supabase.from('agent_forms').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
       setIsSuperuser(data?.superuser === true)
@@ -844,7 +846,7 @@ export default function DashboardPage() {
           </button>
           <button onClick={() => setTab('colleagues')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-            🤝 Collègues ({colleagues.length})
+            🤝 Collègues
           </button>
           <button onClick={() => setTab('sales')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -1100,13 +1102,10 @@ export default function DashboardPage() {
                 + Ajouter un collègue
               </button>
             </div>
-            {colleagues.length === 0 ? (
-              <div className="text-center py-20">
-                <p className="text-4xl mb-3">🤝</p>
-                <p className="text-gray-400 text-sm">Aucun collègue pour l’instant</p>
-              </div>
-            ) : (
+            <Network key={revision} notice={notice}/>
+            {colleagues.length > 0 && (
               <>
+              <h3 className="font-semibold mb-3 text-black">Fiches privées avant activation</h3>
               <ListToolbar id="colleagues" filters={colleagueFilters} onChange={setColleagueFilters}
                 searchPlaceholder="Nom, prénom, agence…" placePlaceholder="Zone du collègue"
                 places={collectPlaces(colleagues, COLLEAGUE_LIST.placeFields)}
@@ -1295,6 +1294,7 @@ export default function DashboardPage() {
           colleague={editColleague}
           properties={properties}
           onSaved={handleColleagueSaved}
+          onInvited={msg=>{setNotice(msg);setRevision(n=>n+1);setShowColleagueForm(false);void loadColleagues(user!.id)}}
           onClose={() => { setShowColleagueForm(false); setEditColleague(null) }}
         />
       )}

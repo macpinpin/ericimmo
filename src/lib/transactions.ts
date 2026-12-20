@@ -1,4 +1,5 @@
-import { agentSearchKey } from './transaction-search'
+import { agentSearchKey, buyerSearchKey } from './transaction-search'
+import { balanceParts, commissionAmounts, isPair } from './commissions'
 import { supabase } from './supabase'
 
 export type TransactionAgentOption = {
@@ -39,11 +40,12 @@ export type Sale = {
   sale_price: number | null
   sale_date: string | null
   commission_total: number
+  commission_rate: number | null
   status: SaleStatus
   updated_at: string
   transactions_agents: TransactionParticipant[]
 }
-export type SaleBuyer = { id: string; label: string; agent_id: string }
+export type SaleBuyer = { searchKey: string; id: string; label: string; agent_id: string }
 
 export async function loadTransactionAgents(): Promise<TransactionAgentOption[]> {
   const { data, error } = await supabase.from('agent_forms')
@@ -61,45 +63,51 @@ export async function loadSales(mandateId?: string): Promise<Sale[]> {
   const { data, error } = await query
   if (error) throw new Error('Impossible de charger les transactions.')
   const sales = (data || []) as Sale[]
-  for (const sale of sales) sale.transactions_agents.sort((a, b) => a.position - b.position)
+  for (const sale of sales) {
+    sale.transactions_agents.sort((a, b) => a.position - b.position)
+    if (sale.status !== 'draft') continue
+    // Preserve exact saved cents. Only incomplete legacy drafts need balancing.
+    if (isPair(sale.transactions_agents) &&
+        sale.transactions_agents.reduce((sum,p) => sum + Math.round(p.commission_percentage * 100), 0) === 10000 &&
+        sale.transactions_agents.reduce((sum,p) => sum + Math.round(p.commission_amount * 100), 0) === Math.round(sale.commission_total * 100)) continue
+    const parts = balanceParts(sale.transactions_agents.map(p => ({ ...p, percentage: String(p.commission_percentage) })))
+    const amounts = commissionAmounts(sale.commission_total, parts.map(p => Number(p.percentage)))
+    sale.transactions_agents = parts.map(({ percentage, ...p }, i) => ({
+      ...p, commission_percentage: Number(percentage), commission_amount: amounts[i],
+    }))
+  }
   return sales
 }
 
-export async function loadSaleBuyers(propertyId: string | null, agentId: string, agents: TransactionAgentOption[]): Promise<SaleBuyer[]> {
-  const { data, error } = await supabase.from('buyer_forms').select('id,name,agent_id')
+type BuyerIdentity = {
+  id: string; first_name: string | null; last_name: string | null; name: string | null; email: string | null
+}
+
+export function saleBuyerLabel(b: BuyerIdentity) {
+  const identity = b.last_name?.trim() && b.first_name?.trim()
+    ? [b.last_name.trim(), b.first_name.trim()].join(' ')
+    : b.name?.trim() || b.last_name?.trim() || b.first_name?.trim() || 'Nom non renseigné'
+  return [identity, b.email?.trim() || 'E-mail non renseigné', 'réf. ' + b.id.slice(0, 8)].join(' · ')
+}
+
+export async function loadSaleBuyers(mandateId: string, agentId: string, agents: TransactionAgentOption[]): Promise<SaleBuyer[]> {
+  const { data, error } = await supabase.from('buyer_forms').select('id,name,first_name,last_name,email,agent_id')
     .eq('agent_id', agentId).order('name')
   if (error) throw new Error('Impossible de charger les acheteurs.')
-  const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: b.name, agent_id: b.agent_id }))
-  if (!propertyId) return choices
-  const { data: matches, error: matchError } = await supabase.from('matches').select('buyer_id,buyer_agent_id,score')
-    .eq('property_id', propertyId).eq('seller_agent_id', agentId).eq('dev_active', true)
-    .neq('buyer_agent_id', agentId).order('score', { ascending: false })
+  const choices: SaleBuyer[] = (data ?? []).map(b => ({ id: b.id, label: saleBuyerLabel(b), searchKey: buyerSearchKey(b), agent_id: b.agent_id }))
+  const { data: matches, error: matchError } = await supabase.rpc('sale_matched_buyers', { p_mandate: mandateId })
   if (matchError) throw new Error('Impossible de charger les rapprochements du bien.')
   for (const match of matches ?? []) {
-    const agent = agents.find(a => a.id === match.buyer_agent_id)
+    const agent = agents.find(a => a.id === match.agent_id)
     choices.push({
-      id: match.buyer_id, agent_id: match.buyer_agent_id,
-      label: `Acheteur suivi par ${agent?.name || 'un confrère'} · ${match.score} % · réf. ${match.buyer_id.slice(0, 8)}`,
+      id: match.id, agent_id: match.agent_id, searchKey: buyerSearchKey(match),
+      label: `${saleBuyerLabel(match)} · suivi par ${agent?.name || 'un confrère'} · ${match.score} %`,
     })
   }
   return choices
 }
 
-// Round cumulative shares to cents. A full allocation always adds up to the total.
-export function commissionAmounts(total: number, percentages: number[]): number[] {
-  const cents = BigInt(Math.round(total * 100))
-  let units = BigInt(0)
-  let previous = BigInt(0)
-  return percentages.map(p => {
-    units += BigInt(Math.round(p * 100))
-    const cumulative = (cents * units + BigInt(5000)) / BigInt(10000)
-    const amount = Number(cumulative - previous) / 100
-    previous = cumulative
-    return amount
-  })
-}
-
-type SalePayload = Omit<Sale, 'id' | 'updated_at' | 'transactions_agents'> & { id: string | null; updated_at: string | null }
+type SalePayload = Omit<Sale, 'id' | 'updated_at' | 'transactions_agents'> & { id: string | null; updated_at: string | null; first_share_amount?: number }
 
 export async function saveSale(
   { id, ...values }: SalePayload,

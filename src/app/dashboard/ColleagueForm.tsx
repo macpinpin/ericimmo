@@ -1,8 +1,8 @@
 'use client'
 
+import {network} from '@/lib/network'
 import { useState } from 'react'
-import { useDuplicateDialog } from '@/components/DuplicateDialog'
-import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
+import { identityError } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
 import { PersonneSelect, usePersonnes, type Personne } from '@/components/PersonneSelect'
 import type { Colleague, Property } from '@/lib/types'
@@ -12,6 +12,7 @@ type Props = {
   agentId: string
   colleague: Colleague | null
   properties: Property[]
+  onInvited: (message:string)=>void
   onSaved: (c: Colleague) => void
   onClose: () => void
 }
@@ -19,7 +20,8 @@ type Props = {
 const TITLES = ['Agent', 'Employé', 'Responsable', 'Directeur', 'Autre']
 const SPECIALTIES = ['Résidentiel', 'Commercial', 'Luxe', 'Terrain', 'Location', 'Investissement', 'Autre']
 
-export default function ColleagueForm({ agentId, colleague, properties, onSaved, onClose }: Props) {
+export default function ColleagueForm({ agentId, colleague, properties, onSaved, onInvited, onClose }: Props) {
+  const dev=process.env.NEXT_PUBLIC_APP_ENV==='dev'
   const people = usePersonnes(true)
   const [linked, setLinked] = useState<Personne>()
   const [form, setForm] = useState({
@@ -37,7 +39,6 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
   })
 
   const [loading, setLoading] = useState(false)
-  const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')
 
   function set(field: string, value: string) {
@@ -49,20 +50,16 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
     setLoading(true)
     setError('')
 
-    let personId = linked?.id
-    if (!colleague && !personId) {
-      try {
-        personId = await confirmedPerson(form, 'agent', ask) ?? undefined
-      } catch (error) {
-        setLoading(false)
-        setError(error instanceof Error ? error.message : 'Vérification des doublons impossible.')
-        return
-      }
+    if(!colleague){
+      if(linked && !linked.email){setError('Ajoutez un e-mail sur la fiche de la personne avant de l’inviter.');setLoading(false);return}
+      try{
+        const result=await network('invite',{...form,personne_id:linked?.id,email:linked?.email || form.email})
+        onInvited(result.warning || 'Invitation envoyée.')
+      }catch(e){setError((e as Error).message)}finally{setLoading(false)}
+      return
     }
-
     const payload = {
       owner_id: agentId,
-      ...(personId && { personne_id:personId }),
       first_name: form.first_name,
       last_name: form.last_name,
       title: form.title || null,
@@ -89,7 +86,6 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
-      {dialog}
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">
@@ -100,6 +96,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
 
+          {!colleague && <p className="text-sm text-gray-600">L’adresse e-mail permet de retrouver le compte ou d’inviter la personne à l’activer. Votre agence sélectionnée dans Collègues sera proposée.{dev && ' Même en DEV, un vrai e-mail sera envoyé. Utilisez une adresse de test.'}</p>}
           <p className={section}>Identité</p>
           {!colleague && <PersonneSelect list={people} value={linked?.id} onSelect={setLinked} />}
           {linked && <p className="text-sm text-orange-800">Le contact reprendra l’identité et les coordonnées de cette personne.</p>}
@@ -121,10 +118,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
                 {TITLES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
-            <div>
-              <label className={lbl}>Agence / Réseau</label>
-              <input className={inp} value={form.agency} onChange={e => set('agency', e.target.value)} placeholder="SAFTI, IAD, Indépendant..." />
-            </div>
+
           </div>
 
           <p className={section}>Coordonnées</p>
@@ -135,7 +129,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
             </div>
             <div>
               <label className={lbl}>Email</label>
-              <input className={inp} type="email" value={linked ? linked.email ?? '' : form.email} onChange={e => set('email', e.target.value)} placeholder="jean@agence.com" />
+              <input className={inp} type="email" required={!colleague} value={linked ? linked.email ?? '' : form.email} onChange={e => set('email', e.target.value)} placeholder="jean@agence.com" />
             </div>
           </fieldset>
 
@@ -184,7 +178,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={loading}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors">
-              {loading ? 'Enregistrement…' : colleague ? 'Enregistrer' : 'Ajouter le collègue'}
+              {loading ? 'Enregistrement…' : colleague ? 'Enregistrer' : 'Envoyer l’invitation'}
             </button>
             <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">
               Annuler

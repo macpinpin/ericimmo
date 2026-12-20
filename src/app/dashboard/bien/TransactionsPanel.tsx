@@ -1,10 +1,11 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import { balanceParts, commissionAmounts, isPair, splitAmount, saleCommission, type CommissionInput, type Part } from '@/lib/commissions'
 import TransactionComboBox from './TransactionComboBox'
 import { fmtDate } from '@/lib/cmi'
 import {
-  commissionAmounts, loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
+  loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
   type Sale, type SaleBuyer, type SaleStatus, type TransactionAgentOption, type TransactionRole,
 } from '@/lib/transactions'
 
@@ -21,7 +22,6 @@ type Props = {
   commissionFixedAmount: number | null
 }
 
-type Part = { agent_id: string; role: TransactionRole; percentage: string }
 type Records = { sales: Sale[]; buyers: SaleBuyer[] }
 const statusLabels = { draft: 'Brouillon', completed: 'Vente finalisée', cancelled: 'Transaction annulée' }
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
@@ -42,10 +42,10 @@ function initialParts(sale: Sale | null, props: Props): Part[] {
   return rows
 }
 
-function suggestedCommission(props: Props, price: number) {
-  if (props.commissionType === 'fixed') return String(props.commissionFixedAmount ?? '')
-  if (props.commissionPercentage == null || !price) return ''
-  return String(Math.round(price * props.commissionPercentage) / 100)
+function savedCommission(sale: Sale): CommissionInput {
+  return sale.commission_rate == null
+    ? { unit: 'euros', raw: String(sale.commission_total) }
+    : { unit: 'rate', raw: String(sale.commission_rate) }
 }
 
 function SaleEditor({ sale, buyers, completed, dossier, close }: {
@@ -60,36 +60,66 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   const [buyer, setBuyer] = useState(sale?.buyer_id ?? '')
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
-  const [commission, setCommission] = useState<string | null>(sale ? String(sale.commission_total) : null)
-  const [parts, setParts] = useState(() => initialParts(sale, dossier))
+  const [commission, setCommission] = useState<CommissionInput>(() =>
+    sale ? savedCommission(sale)
+      : dossier.commissionType === 'percentage'
+        ? { unit: 'rate', raw: String(dossier.commissionPercentage ?? '') }
+        : { unit: 'euros', raw: String(dossier.commissionFixedAmount ?? '') })
+  const [parts, setParts] = useState(() => balanceParts(initialParts(sale, dossier)))
+  const [money, setMoney] = useState<{ index: number; raw: string } | null>(() => {
+    if (!sale || !isPair(sale.transactions_agents) || !sale.commission_total) return null
+    const first = sale.transactions_agents[0].commission_amount
+    const derived = commissionAmounts(sale.commission_total, parts.map(p => Number(p.percentage)))
+    return first === derived[0] ? null : { index: 0, raw: String(first) }
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const amount = commission ?? suggestedCommission(dossier, Number(price))
+  const { amount, rate } = saleCommission(Number(price), commission)
+  function changeCommission(unit: CommissionInput['unit'], raw: string) {
+    setMoney(null)
+    setCommission({ unit, raw })
+  }
   const percentages = parts.map(p => Number(p.percentage))
   const basisPoints = percentages.reduce((sum, n) => sum + Math.round(n * 100), 0)
   // Preview only finite values representable in cents, including while typing.
   const validAmounts = [Number(price), Number(amount), ...percentages].every(n =>
     n >= 0 && Number.isSafeInteger(Math.round(n * 100)) && n === Math.round(n * 100) / 100)
-  const shares = validAmounts ? commissionAmounts(Number(amount), percentages) : []
-  const buyerUnavailable = buyer && !buyers.some(b => b.id === buyer)
+  const pair = isPair(parts)
+  const exact = money && pair ? splitAmount(Number(amount), money.index, Number(money.raw)) : null
+  const shares = validAmounts ? exact?.amounts ?? commissionAmounts(Number(amount), percentages) : []
+
+  function changeMoney(index: number, raw: string) {
+    setMoney({index, raw})
+    const split = splitAmount(Number(amount), index, Number(raw))
+    if (split) setParts(parts.map((p,i) => ({...p, percentage: String(split.percentages[i])})))
+  }
+  function updateParts(next: Part[]) {
+    setMoney(null)
+    setParts(next)
+  }
 
   function changeBuyer(next: string) {
-    const previousAgent = buyers.find(b => b.id === buyer)?.agent_id
     const nextAgent = buyers.find(b => b.id === next)?.agent_id
     setBuyer(next)
-    if (nextAgent === previousAgent) return
-    const previous = parts.findIndex(p => p.role === 'buyer_agent' && p.agent_id === previousAgent)
+    const previous = parts.findIndex(p => p.role === 'buyer_agent')
     if (!nextAgent) {
-      if (previous !== -1) setParts(parts.filter((_, i) => i !== previous))
-      return
-    }
-    if (parts.some(p => p.role === 'buyer_agent' && p.agent_id === nextAgent)) return
-    if (previous === -1) setParts([...parts, { agent_id: nextAgent, role: 'buyer_agent', percentage: '' }])
-    else changePart(previous, { agent_id: nextAgent })
+      if (previous !== -1) removePart(previous)
+    } else if (previous === -1) {
+      updateParts(balanceParts<Part>([...parts, { agent_id: nextAgent, role: 'buyer_agent', percentage: '' }]))
+    } else changePart(previous, { agent_id: nextAgent })
+  }
+
+  function removePart(index: number) {
+    updateParts(balanceParts(parts.filter((_, i) => i !== index)))
   }
 
   function changePart(index: number, patch: Partial<Part>) {
-    setParts(parts.map((part, i) => i === index ? { ...part, ...patch } : part))
+    const updated = parts.map((part, i) => i === index ? { ...part, ...patch } : part)
+    if (patch.agent_id && pair && isPair(updated)) {
+      setParts(updated)
+      return
+    }
+    updateParts(balanceParts(updated, patch.percentage === undefined ? undefined : index))
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -97,6 +127,9 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
     if (busy) return
     const submitter = (event.nativeEvent as SubmitEvent).submitter
     const status: SaleStatus = submitter?.getAttribute('value') === 'completed' ? 'completed' : 'draft'
+    if (commission.unit === 'rate' && rate && !amount)
+      return setError('Indiquez un prix de vente positif et un taux valide pour calculer la commission.')
+    if (money && !exact) return setError('Vérifiez les montants des deux agents.')
     if (!validAmounts) return setError('Vérifiez les montants et les pourcentages. Deux décimales maximum sont admises.')
     if (parts.some(p => !p.agent_id)) return setError('Choisissez un agent pour chaque ligne ou retirez les lignes vides.')
     if (new Set(parts.map(p => p.agent_id + '/' + p.role)).size !== parts.length)
@@ -128,6 +161,8 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
         buyer_id: saved ? saved.buyer_id : buyer || null,
         sale_price: saved ? saved.sale_price : price ? Number(price) : null,
         sale_date: saved ? saved.sale_date : date || null,
+        ...(!saved && exact && { first_share_amount: exact.amounts[0] }),
+        commission_rate: saved ? saved.commission_rate : commission.unit === 'rate' && rate !== '' ? Number(rate) : null,
         commission_total: saved ? saved.commission_total : Number(amount),
         status,
       }, (saved ? initialParts(saved, dossier) : parts).map(p => ({
@@ -148,34 +183,39 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             <h2 className="font-semibold text-gray-900">{sale ? 'Modifier le brouillon' : 'Nouvelle transaction'}</h2>
             <button type="button" className="text-sm text-gray-600 hover:underline" onClick={() => close('')}>Retour à la liste</button>
           </div>
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
-            <label className={label + ' sm:col-span-3'}>Acheteur
-              <select className={input} value={buyer} onChange={e => changeBuyer(e.target.value)}>
-                <option value="">À renseigner</option>
-                {buyerUnavailable && <option value={buyer}>Acheteur déjà rattaché · réf. {buyer.slice(0, 8)}</option>}
-                {buyers.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
-              </select>
-            </label>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <TransactionComboBox kind="buyer" items={buyers} value={buyer} onChange={changeBuyer} />
             <label className={label}>Prix de vente (€)
-              <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => setPrice(e.target.value)} />
+              <input className={input} type="number" step="0.01" min="0.01" max="999999999999.99" value={price} onChange={e => { if (commission.unit === 'rate') setMoney(null); setPrice(e.target.value) }} />
             </label>
             <label className={label}>Date de vente
               <input className={input} type="date" value={date} onChange={e => setDate(e.target.value)} />
             </label>
+            <label className={label}>Commission totale (% du prix de vente)
+              <input className={input} type="number" step="0.0001" min="0"
+                disabled={!(Number(price) > 0)} placeholder={Number(price) > 0 ? '0' : 'Indiquez le prix de vente'}
+                value={rate} onChange={e => changeCommission('rate', e.target.value)} />
+            </label>
             <label className={label}>Commission totale (€)
-              <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => setCommission(e.target.value)} />
+              <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => changeCommission('euros', e.target.value)} />
             </label>
           </div>
-          {commission === null && dossier.commissionType === 'percentage' && dossier.commissionPercentage != null && (
-            <p className="mt-2 text-xs text-gray-500">Commission proposée selon le mandat ({percent.format(dossier.commissionPercentage)} % du prix de vente).</p>
-          )}
+          <p className="mt-2 text-xs text-gray-600">
+            {commission.unit === 'rate'
+              ? 'Si le prix de vente change, le taux reste fixe.'
+              : 'Si le prix de vente change, le montant de la commission reste fixe.'}
+          </p>
         </section>
 
         <section className={card}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold text-gray-900">Intervenants et commissions</h3>
-            <button type="button" className={secondary} onClick={() => setParts([...parts, { agent_id: '', role: 'other', percentage: '' }])}>+ Ajouter un intervenant</button>
+            <button type="button" className={secondary} onClick={() => updateParts([...parts, { agent_id: '', role: 'other', percentage: '' }])}>+ Ajouter un intervenant</button>
           </div>
+          {parts.length === 1 && parts[0].role === 'seller_agent' && (
+            <p className="mt-2 text-sm text-gray-600">L’agent vendeur reçoit la totalité de la commission.</p>
+          )}
+          {pair && <p className="mt-2 text-sm text-gray-600">Modifiez une part en % ou en euros. L’autre agent reçoit le solde de la commission.</p>}
           {parts.map((p, index) => {
             const agent = agents.find(a => a.id === p.agent_id)
             const snapshot = sale?.transactions_agents.find(a => a.agent_id === p.agent_id)
@@ -191,22 +231,33 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
                 </label>
                 <label className={label + ' sm:col-span-2'}>Part (%)
                   <input className={input} type="number" min="0" max="100" step="0.01" placeholder="0"
+                    readOnly={parts.length === 1 && p.role === 'seller_agent'}
                     value={p.percentage} onChange={e => changePart(index, { percentage: e.target.value })} />
                 </label>
                 <div className="min-w-0 sm:col-span-3">
+                  {pair ? (
+                    <label className={label}>Montant (€)
+                      <input className={input + ' tabular-nums'} type="number" step="0.01" min="0"
+                        max={amount || 0} disabled={!validAmounts || Number(amount) <= 0}
+                        value={money?.index === index ? money.raw : validAmounts ? shares[index].toFixed(2) : ''}
+                        onChange={e => changeMoney(index, e.target.value)}
+                        onBlur={() => { if (money?.index === index && exact) setMoney({index, raw: exact.amounts[index].toFixed(2)}) }} />
+                    </label>
+                  ) : <>
                   <p className={label}>Montant</p>
                   <p className="mt-3 break-words text-sm font-semibold tabular-nums text-gray-900">{validAmounts ? euros.format(shares[index]) : '—'}</p>
+                  </>}
                 </div>
                 <div className="col-span-full flex items-center justify-between gap-2 text-xs">
                   <span className="break-words text-gray-500">{(agent ? agent.agency : snapshot?.agency_name) || 'Agence non renseignée'}</span>
                   <button type="button" className="text-red-600 hover:underline" aria-label={`Retirer l’intervenant ${index + 1}`}
-                    onClick={() => setParts(parts.filter((_, i) => i !== index))}>Retirer</button>
+                    onClick={() => removePart(index)}>Retirer</button>
                 </div>
               </div>
             )
           })}
           <p aria-live="polite" className={`mt-4 rounded-xl px-4 py-3 text-sm font-medium ${basisPoints > 10000 ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-700'}`}>
-            {validAmounts
+            {money && !exact ? 'Indiquez un montant compris entre 0 et la commission totale, avec deux décimales maximum.' : validAmounts
               ? `${percent.format(basisPoints / 100)} % répartis · ${euros.format(shares.reduce((sum, share) => sum + share, 0))} sur ${euros.format(Number(amount))}`
               : 'Vérifiez les montants et les pourcentages.'}
           </p>
@@ -235,7 +286,7 @@ export default function TransactionsPanel(props: Props) {
 
   useEffect(() => {
     let current = true
-    Promise.all([loadSales(mandateId), loadSaleBuyers(propertyId, agentId, agents)])
+    Promise.all([loadSales(mandateId), loadSaleBuyers(mandateId, agentId, agents)])
       .then(([sales, buyers]) => {
         if (current) { setRecords({ sales, buyers }); setError('') }
       })
@@ -285,9 +336,14 @@ export default function TransactionsPanel(props: Props) {
               </span>
             </div>
             <dl className="my-4 grid gap-2 text-sm sm:grid-cols-3">
-              <div><dt className={label}>Prix de vente</dt><dd>{sale.sale_price == null ? '—' : euros.format(sale.sale_price)}</dd></div>
-              <div><dt className={label}>Date de vente</dt><dd>{sale.sale_date ? fmtDate(sale.sale_date) : '—'}</dd></div>
-              <div><dt className={label}>Commission totale</dt><dd>{euros.format(sale.commission_total)}</dd></div>
+              <div><dt className={label}>Prix de vente</dt><dd className="text-gray-900">{sale.sale_price == null ? '—' : euros.format(sale.sale_price)}</dd></div>
+              <div><dt className={label}>Date de vente</dt><dd className="text-gray-900">{sale.sale_date ? fmtDate(sale.sale_date) : '—'}</dd></div>
+              <div><dt className={label}>Commission totale</dt><dd className="text-gray-900">
+                {euros.format(sale.commission_total)}
+                {sale.sale_price != null && sale.sale_price > 0 && (
+                  <span className="block text-xs text-gray-600">{Number(saleCommission(sale.sale_price, savedCommission(sale)).rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} % du prix{sale.status === 'draft' && (sale.commission_rate == null ? ' · montant fixe' : ' · taux fixe')}</span>
+                )}
+              </dd></div>
             </dl>
             <ul className="text-sm text-gray-700">
               {sale.transactions_agents.map(p => (

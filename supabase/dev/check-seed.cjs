@@ -77,6 +77,7 @@ await db.exec(fs.readFileSync('supabase/dev/20261219094829_personnes.sql','utf8'
 console.log('Personnes migration OK');
 await require('./check-personnes.cjs')(db);
 await require('./check-normalisation.cjs')(db);
+await require('./check-release.cjs')(db);
 await assert.rejects(db.exec("update properties set agent_id=(select id from colleagues limit 1)"), /foreign key/);
 await db.exec("delete from properties where id in (select property_id from colleagues)");
 assert.equal(await count('colleagues where property_id is not null'),0);
