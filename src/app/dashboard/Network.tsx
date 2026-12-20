@@ -31,10 +31,10 @@ export default function Network({profile=false,notice=''}:{profile?:boolean;noti
       show(await network('list'))
     }catch(e){setMessage((e as Error).message)}finally{setBusy(false)}
   }
-  if(!data) return <p role="status">{message||'Chargement du réseau…'}</p>
+  if(!data) return <p role="status" className="text-black">{message||'Chargement du réseau…'}</p>
   const current=data.agencies.find(a=>a.id===data.current)
   const selected=data.agencies.find(a=>a.id===choice)
-  return <section className="mb-5 rounded-2xl bg-white border border-gray-200 p-5 space-y-4">
+  return <section className="mb-5 rounded-2xl bg-white text-black border border-gray-200 p-5 space-y-4">
     <h3 className="font-semibold">Mon agence · {current?.name||'Pas d’agence'}</h3>
     <div className="flex flex-wrap gap-2">
       <select aria-label="Mon agence" className={input+' flex-1'} value={choice} onChange={e=>choose(e.target.value)}>
@@ -50,14 +50,14 @@ export default function Network({profile=false,notice=''}:{profile?:boolean;noti
     </div>
     {data.agencies.filter(a=>a.valid===false).map(a=><p key={a.id} className="text-sm text-amber-800">{a.name} · En attente de validation du propriétaire</p>)}
     {message && <p role="status" className="bg-orange-50 rounded-lg p-3 text-sm text-orange-900">{message}</p>}
-    {data.requests.map(r=><div key={r.id+r.agent} className="border-t pt-3 flex flex-wrap gap-2 items-center">
+    {data.requests.map(r=><div key={r.id+r.agent} className="border-t border-gray-200 pt-3 flex flex-wrap gap-2 items-center">
       <p className="flex-1 text-sm"><strong>{r.person}</strong> ({r.email}) souhaite rejoindre {r.name}.</p>
       {['approve','reject'].map((cmd,i)=><button type="button" key={cmd} disabled={busy} className={i?secondary:button} onClick={()=>run(cmd,{agency:r.id,agent:r.agent})}>{i?'Refuser':'Valider'}</button>)}
     </div>)}
-    {!profile && <><p className="text-sm text-gray-600">Les invitations proposent votre agence actuelle. Chaque adhésion doit être validée par son propriétaire, qui recevra un e-mail.</p>
-    {data.links.map(l=><div key={l.id} className="border-t pt-3 flex flex-wrap gap-2 items-center">
+    {!profile && <><p className="text-sm">Les invitations proposent votre agence actuelle. Chaque adhésion doit être validée par son propriétaire, qui recevra un e-mail.</p>
+    {data.links.map(l=><div key={l.id} className="border-t border-gray-200 pt-3 flex flex-wrap gap-2 items-center">
       <div className="flex-1 min-w-48 text-sm break-words"><strong>{l.name}</strong> · {l.agency||'Pas d’agence'}
-        <p className="text-gray-500">{l.email}</p>
+        <p>{l.email}</p>
         <p className="text-orange-800">{l.incoming && l.status==='pending'?'Vous invite à devenir collègue':statuses[l.status]}</p>
         {l.details && <p>{[l.details.title,l.details.phone,l.details.specialty,l.details.district,l.details.concelho,l.details.notes].filter(Boolean).join(' · ')}</p>}
       </div>
