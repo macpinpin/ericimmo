@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import TransactionComboBox from './TransactionComboBox'
 import { fmtDate } from '@/lib/cmi'
 import {
   commissionAmounts, loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
@@ -52,6 +53,10 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
   close: (notice: string) => void
 }) {
   const { agents, propertyId, mandateId } = dossier
+  const agentOptions = agents.map(a => ({
+    id: a.id, searchKey: a.searchKey,
+    label: [a.name, a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · '),
+  }))
   const [buyer, setBuyer] = useState(sale?.buyer_id ?? '')
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
@@ -176,13 +181,9 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
             const snapshot = sale?.transactions_agents.find(a => a.agent_id === p.agent_id)
             return (
               <div key={index} className="mt-4 grid grid-cols-2 gap-3 border-t border-gray-100 pt-4 sm:grid-cols-12">
-                <label className={label + ' col-span-2 sm:col-span-4'}>Agent
-                  <select className={input} value={p.agent_id} onChange={e => changePart(index, { agent_id: e.target.value })}>
-                    <option value="">Choisir un agent</option>
-                    {!agent && p.agent_id && <option value={p.agent_id}>{snapshot?.agent_name || 'Agent indisponible'}</option>}
-                    {agents.map(a => <option key={a.id} value={a.id}>{[a.name, a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · ')}</option>)}
-                  </select>
-                </label>
+                <TransactionComboBox kind="agent" items={agentOptions} value={p.agent_id}
+                  fallback={snapshot?.agent_name || 'Agent indisponible'}
+                  onChange={agent_id => changePart(index, { agent_id })} />
                 <label className={label + ' col-span-2 sm:col-span-3'}>Rôle
                   <select className={input} value={p.role} onChange={e => changePart(index, { role: e.target.value as TransactionRole })}>
                     {Object.entries(ROLE_LABELS).map(([role, name]) => <option key={role} value={role}>{name}</option>)}
