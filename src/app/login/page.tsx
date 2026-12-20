@@ -73,7 +73,7 @@ function LoginForm() {
       })
       if (error) { setError(error.message); setLoading(false); return }
       if (data.session) {
-        router.push('/dashboard')
+        router.push(params.has('network')?'/dashboard?network=1':'/dashboard')
         return
       }
       setSent(true)
@@ -81,7 +81,7 @@ function LoginForm() {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       if (error && (error.code === 'email_not_confirmed' || /not confirmed/i.test(error.message))) setNotConfirmed(true)
       else if (error) setError('Email ou mot de passe incorrect')
-      else router.push('/dashboard')
+      else router.push(params.has('network')?'/dashboard?network=1':'/dashboard')
     }
     setLoading(false)
   }

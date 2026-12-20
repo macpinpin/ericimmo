@@ -1,5 +1,6 @@
 'use client'
 
+import {network} from '@/lib/network'
 import { useState } from 'react'
 import { useDuplicateDialog } from '@/components/DuplicateDialog'
 import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
@@ -12,6 +13,7 @@ type Props = {
   agentId: string
   colleague: Colleague | null
   properties: Property[]
+  onInvited: (message:string)=>void
   onSaved: (c: Colleague) => void
   onClose: () => void
 }
@@ -19,7 +21,8 @@ type Props = {
 const TITLES = ['Agent', 'Employé', 'Responsable', 'Directeur', 'Autre']
 const SPECIALTIES = ['Résidentiel', 'Commercial', 'Luxe', 'Terrain', 'Location', 'Investissement', 'Autre']
 
-export default function ColleagueForm({ agentId, colleague, properties, onSaved, onClose }: Props) {
+export default function ColleagueForm({ agentId, colleague, properties, onSaved, onInvited, onClose }: Props) {
+  const dev=process.env.NEXT_PUBLIC_APP_ENV==='dev'
   const people = usePersonnes(true)
   const [linked, setLinked] = useState<Personne>()
   const [form, setForm] = useState({
@@ -49,6 +52,14 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
     setLoading(true)
     setError('')
 
+    if(dev && !colleague){
+      if(linked && !linked.email){setError('Ajoutez un e-mail sur la fiche de la personne avant de l’inviter.');setLoading(false);return}
+      try{
+        const result=await network('invite',{...form,personne_id:linked?.id,email:linked?.email || form.email})
+        onInvited(result.warning || 'Invitation envoyée.')
+      }catch(e){setError((e as Error).message)}finally{setLoading(false)}
+      return
+    }
     let personId = linked?.id
     if (!colleague && !personId) {
       try {
@@ -100,6 +111,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">
 
+          {dev && !colleague && <p className="text-sm text-gray-600">L’adresse e-mail permet de retrouver le compte ou d’inviter la personne à l’activer. Votre agence sélectionnée dans Collègues sera proposée.</p>}
           <p className={section}>Identité</p>
           {!colleague && <PersonneSelect list={people} value={linked?.id} onSelect={setLinked} />}
           {linked && <p className="text-sm text-orange-800">Le contact reprendra l’identité et les coordonnées de cette personne.</p>}
@@ -121,10 +133,10 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
                 {TITLES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
             </div>
-            <div>
+            {!dev && <div>
               <label className={lbl}>Agence / Réseau</label>
               <input className={inp} value={form.agency} onChange={e => set('agency', e.target.value)} placeholder="SAFTI, IAD, Indépendant..." />
-            </div>
+            </div>}
           </div>
 
           <p className={section}>Coordonnées</p>
@@ -135,7 +147,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
             </div>
             <div>
               <label className={lbl}>Email</label>
-              <input className={inp} type="email" value={linked ? linked.email ?? '' : form.email} onChange={e => set('email', e.target.value)} placeholder="jean@agence.com" />
+              <input className={inp} type="email" required={dev && !colleague} value={linked ? linked.email ?? '' : form.email} onChange={e => set('email', e.target.value)} placeholder="jean@agence.com" />
             </div>
           </fieldset>
 
@@ -184,7 +196,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={loading}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors">
-              {loading ? 'Enregistrement…' : colleague ? 'Enregistrer' : 'Ajouter le collègue'}
+              {loading ? 'Enregistrement…' : colleague ? 'Enregistrer' : dev ? 'Envoyer l’invitation' : 'Ajouter le collègue'}
             </button>
             <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">
               Annuler
