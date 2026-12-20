@@ -149,7 +149,7 @@ export default function CriteriaPage() {
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
       <header className="border-b border-gray-100 bg-white px-6 py-4">
-        <Link href="/dashboard/settings" className="text-sm text-gray-600 hover:text-orange-700">← Paramètres</Link>
+        <Link href="/dashboard/superuser" className="text-sm text-gray-600 hover:text-orange-700">← Dashboard SuperUser</Link>
       </header>
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <h1 className="text-2xl font-bold">Gestion des critères</h1>

@@ -40,7 +40,7 @@ export default function AgencyDirectory() {
   return (
     <main className="min-h-screen bg-gray-50">
       <header className="border-b border-gray-100 bg-white px-6 py-4">
-        <Link href="/dashboard" className="text-sm text-gray-600 hover:text-orange-700">← Tableau de bord</Link>
+        <Link href="/dashboard/superuser" className="text-sm text-gray-600 hover:text-orange-700">← Dashboard SuperUser</Link>
       </header>
       <div className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="mb-6 text-2xl font-bold text-gray-900">Agences et agents</h1>

@@ -783,7 +783,7 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center gap-3">
           <a href="/biens" className="text-sm text-gray-400 hover:text-gray-600">🌐 Site public</a>
           {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-500 hover:underline font-medium">Voir ma page →</a>}
-          {isSuperuser && <a href="/dashboard/agences" className="text-sm font-medium text-orange-700 hover:text-orange-900">Agences et agents</a>}
+          {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-700 hover:text-orange-900">Dashboard SuperUser</a>}
           <a href="/dashboard/settings" className="text-sm text-gray-400 hover:text-gray-600">⚙️ Paramètres</a>
           <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-gray-600">Déconnexion</button>
         </div>
