@@ -11,6 +11,8 @@ declare
   partner uuid;
   gid uuid;
   parent_id_test uuid;
+  batch_ids uuid[];
+  other_parent uuid;
   parent_label text := 'Test réseau '||gen_random_uuid();
   admin1 uuid;
   admin2 uuid;
@@ -79,6 +81,14 @@ begin
     begin
       perform public.non_partner_directory();
       raise exception 'Unrestricted person roles';
+    exception when insufficient_privilege then null; end;
+    begin
+      perform public.agency_choices();
+      raise exception 'Unrestricted agency choices';
+    exception when insufficient_privilege then null; end;
+    begin
+      perform public.change_parent_agencies(null,'{}','{}');
+      raise exception 'Unrestricted bulk assignment';
     exception when insufficient_privilege then null; end;
     begin
       perform public.parent_directory();
@@ -150,6 +160,29 @@ begin
     perform public.set_agency_parent(gid,'Réseau inexistant ' || gen_random_uuid());
     raise exception 'Free-text parent accepted';
   exception when invalid_parameter_value then null; end;
+  reset role;
+  with fixtures as (
+    insert into public.agences_immo(name,owner_id)
+      select parent_label||' '||i, admin1 from generate_series(1,3) i returning id
+  ) select array_agg(id) into batch_ids from fixtures;
+  set local role authenticated;
+  other_parent:=public.manage_agency_parent('create',null,parent_label||' second',null);
+  perform public.change_parent_agencies(parent_id_test,batch_ids[1:2],'{}');
+  if not exists(select from public.parent_directory() where parent_id=parent_id_test and cardinality(agencies)=2)
+    then raise exception 'Bulk attach'; end if;
+  begin
+    perform public.change_parent_agencies(other_parent,batch_ids[2:3],'{}');
+    raise exception 'Reassignment accepted';
+  exception when raise_exception then
+    if sqlerrm not like 'Les rattachements ont changé%' then raise; end if;
+  end;
+  if exists(select from public.agency_choices() where agency_id=batch_ids[3] and parent_id is not null)
+    then raise exception 'Partial assignment'; end if;
+  perform public.change_parent_agencies(parent_id_test,batch_ids[3:3],batch_ids[1:1]);
+  perform public.change_parent_agencies(parent_id_test,'{}',batch_ids[2:3]);
+  if exists(select from public.agency_choices() where agency_id=any(batch_ids) and parent_id is not null)
+    then raise exception 'Bulk detach'; end if;
+  perform public.manage_agency_parent('delete',other_parent,null,parent_label||' second');
   perform public.set_agency_parent(gid,parent_label);
   perform public.manage_agency_parent('rename',parent_id_test,parent_label||' bis',parent_label);
   parent_label:=parent_label||' bis';
