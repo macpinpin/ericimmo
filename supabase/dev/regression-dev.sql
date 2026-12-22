@@ -71,6 +71,14 @@ begin
       raise exception 'Unrestricted catalogue';
     exception when insufficient_privilege then null; end;
     begin
+      perform public.agency_directory_with_owners();
+      raise exception 'Unrestricted agency owners';
+    exception when insufficient_privilege then null; end;
+    begin
+      perform public.non_partner_directory();
+      raise exception 'Unrestricted person roles';
+    exception when insufficient_privilege then null; end;
+    begin
       perform public.set_agency_parent(null,'Denied');
       raise exception 'Unrestricted parent assignment';
     exception when insufficient_privilege then null; end;
@@ -131,6 +139,12 @@ begin
     then raise exception 'Independent agency'; end if;
   select personne_id into strict pid from public.agents where id=seller;
   insert into public.partenaires values(pid) on conflict do nothing;
+  if exists(select from public.non_partner_directory() where personne_id=pid)
+    or not exists(select from public.person_directory() where personne_id=pid)
+    then raise exception 'Partner filtering'; end if;
+  if not exists(select from public.agency_directory_with_owners() where agency_id=gid and owner_name is not null)
+    or (select count(*) from public.agency_directory_with_owners())<>(select count(*) from public.grouped_agencies())
+    then raise exception 'Agency owner or row count'; end if;
   insert into public.agents_partenaires values(seller,pid),(partner,pid) on conflict do nothing;
   if (select count(*) from public.agents_partenaires where partenaire_id=pid and agent_id in (seller,partner))<>2
     then raise exception 'Partner links'; end if;
