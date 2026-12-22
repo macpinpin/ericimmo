@@ -129,6 +129,13 @@ begin
   set local role authenticated;
   perform public.agency_directory();
   select agency_id into strict gid from public.grouped_agencies() where agency_id is not null and agent_name is not null limit 1;
+  reset role;
+  insert into public.agences_meres(name) values('Test réseau') on conflict do nothing;
+  set local role authenticated;
+  begin
+    perform public.set_agency_parent(gid,'Réseau inexistant ' || gen_random_uuid());
+    raise exception 'Free-text parent accepted';
+  exception when invalid_parameter_value then null; end;
   perform public.set_agency_parent(gid,'Test réseau');
   if not exists(select from public.grouped_agencies() where agency_id=gid and parent_name='Test réseau')
     or not exists(select from public.grouped_relations() where parent_name='Test réseau')

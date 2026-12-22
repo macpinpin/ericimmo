@@ -21,9 +21,10 @@ export default function AgencyDirectory() {
 
   async function assign(id: string, name: string) {
     setBusy(true)
-    const { error } = await supabase.rpc('set_agency_parent', { p_agency: id, p_name: name.trim() || null })
+    const { error } = await supabase.rpc('set_agency_parent', { p_agency: id, p_name: name || null })
     setBusy(false)
-    setMessage(error ? 'Rattachement impossible.' : 'Rattachement enregistré.')
+    setMessage(error?.code === '22023' ? 'Agence mère indisponible. Rechargez la liste.'
+      : error ? 'Rattachement impossible.' : 'Rattachement enregistré.')
     if (!error) refresh(n => n + 1)
   }
 
@@ -74,7 +75,6 @@ export default function AgencyDirectory() {
       <div className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="mb-6 text-2xl font-bold text-gray-900">Agences et agents</h1>
         <DirectorySearch hint="Agence Mère, agence, propriétaire ou agent" value={query} onChange={setQuery} />
-        <datalist id="parents">{parents.map(name => <option key={name} value={name} />)}</datalist>
         <p role="status" className="mb-3 text-sm text-gray-700">{message}</p>
         {!sections.size && <p className="text-gray-600">Aucun résultat.</p>}
         {Array.from(sections, ([parent, agencies]) => (
@@ -108,13 +108,17 @@ export default function AgencyDirectory() {
                       </summary>
                       <form className="mt-3" onSubmit={event => {
                         event.preventDefault()
-                        void assign(id, String(new FormData(event.currentTarget).get('parent') ?? ''))
+                        const parentName = new FormData(event.currentTarget).get('parent')
+                        if (typeof parentName === 'string') void assign(id, parentName)
                       }}>
                         <label>Agence Mère
-                          <input list="parents" name="parent" maxLength={150} defaultValue={group.parent}
-                            placeholder="Indépendante" className="my-1 w-full min-w-0 rounded-lg border border-gray-300 p-2" />
+                          <select name="parent" defaultValue={group.parent} disabled={busy}
+                            className="my-1 w-full min-w-0 rounded-lg border border-gray-300 bg-white p-2">
+                            <option value="">Aucune agence mère</option>
+                            {parents.map(name => <option key={name} value={name}>{name}</option>)}
+                          </select>
                         </label>
-                        <p className="text-xs">Choisissez ou créez un réseau. Effacez le nom pour détacher l’agence.</p>
+                        {!parents.length && <p className="text-xs">Aucune agence mère disponible.</p>}
                         <button disabled={busy} className="mt-2 font-semibold text-orange-700">Enregistrer</button>
                       </form>
                     </details>
