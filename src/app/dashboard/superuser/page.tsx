@@ -6,8 +6,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
 const sections = [
-  { href: '/dashboard/agences', title: 'Agences et agents', description: 'Consulter les agents de chaque agence.' },
-  { href: '/dashboard/personnes', title: 'Personnes et rôles', description: 'Retrouver les coordonnées et les rôles de chaque personne.' },
+  { href: '/dashboard/agences', title: 'Agences et agents', description: 'Rechercher des agents et rattacher les agences à un réseau.' },
+  { href: '/dashboard/personnes', title: 'Personnes et rôles', description: 'Consulter les rôles et associer les partenaires aux agents.' },
   { href: '/dashboard/relations', title: 'Agents et contacts', description: 'Voir les collègues, acheteurs et vendeurs de chaque agent.' },
   { href: '/dashboard/criteres', title: 'Gestion des critères', description: 'Gérer les critères personnalisés et les pondérations du matching.' },
 ]

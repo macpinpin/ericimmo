@@ -9,6 +9,7 @@ do $suite$
 declare
   seller uuid;
   partner uuid;
+  gid uuid;
   admin1 uuid;
   admin2 uuid;
   uid uuid;
@@ -47,6 +48,10 @@ begin
   if not exists(select from public.agent_forms where owner_id is null)
     or exists(select from public.agent_forms where owner_id is not null) then raise exception 'Public directory'; end if;
   begin
+    perform 1 from public.identites_privees;
+    raise exception 'Anonymous private profile access';
+  exception when insufficient_privilege then null; end;
+  begin
     perform 1 from public.personnes;
     raise exception 'Anonymous identity access';
   exception when insufficient_privilege then null; end;
@@ -65,6 +70,14 @@ begin
       perform public.save_criterion(null,definition);
       raise exception 'Unrestricted catalogue';
     exception when insufficient_privilege then null; end;
+    begin
+      perform public.set_agency_parent(null,'Denied');
+      raise exception 'Unrestricted parent assignment';
+    exception when insufficient_privilege then null; end;
+    perform public.save_my_profile('{}','test-card-'||uid,'test-register-'||uid,21);
+    if (select count(*) from public.identites_privees)<>1 or not exists(
+      select from public.identites_privees where carte_identite='test-card-'||uid and registre_national='test-register-'||uid and vat_rate=21)
+      then raise exception 'Private identity isolation'; end if;
     perform public.save_agent(uid,'{"phone":"333","superuser":true}');
     if not exists(select from public.agent_forms where id=uid and phone='333' and not superuser)
       then raise exception 'Profile or privilege elevation'; end if;
@@ -107,6 +120,20 @@ begin
   perform set_config('request.jwt.claim.sub',admin1::text,true);
   set local role authenticated;
   perform public.agency_directory();
+  select agency_id into strict gid from public.grouped_agencies() where agency_id is not null and agent_name is not null limit 1;
+  perform public.set_agency_parent(gid,'Test réseau');
+  if not exists(select from public.grouped_agencies() where agency_id=gid and parent_name='Test réseau')
+    or not exists(select from public.grouped_relations() where parent_name='Test réseau')
+    or (select count(*) from public.grouped_relations())<>(select count(*) from public.agent_relations())
+    then raise exception 'Grouped agencies or relations'; end if;
+  perform public.set_agency_parent(gid,null);
+  if exists(select from public.grouped_agencies() where agency_id=gid and parent_name is not null)
+    then raise exception 'Independent agency'; end if;
+  select personne_id into strict pid from public.agents where id=seller;
+  insert into public.partenaires values(pid) on conflict do nothing;
+  insert into public.agents_partenaires values(seller,pid),(partner,pid) on conflict do nothing;
+  if (select count(*) from public.agents_partenaires where partenaire_id=pid and agent_id in (seller,partner))<>2
+    then raise exception 'Partner links'; end if;
   k:=public.save_criterion(null,definition);
   perform set_config('request.jwt.claim.sub',admin2::text,true);
   perform public.save_criterion(k,definition||'{"label":"Test partagé"}');
@@ -191,7 +218,7 @@ begin
   insert into regression_results values(9,'Signed seller snapshot, consultant and angariador');
 
   set local role authenticated;
-  sale:=jsonb_build_object('mandate_id',mid,'buyer_id',bid,'sale_price',250000,'sale_date',current_date,'commission_total',100.01,'status','draft');
+  sale:=jsonb_build_object('mandate_id',mid,'buyer_id',bid,'sale_price',250000,'sale_date',current_date,'vat_rate',21,'commission_total',100.01,'status','draft');
   shares:=jsonb_build_array(
     jsonb_build_object('agent_id',seller,'role','seller_agent','commission_percentage',33.33),
     jsonb_build_object('agent_id',partner,'role','buyer_agent','commission_percentage',33.33),
@@ -199,7 +226,7 @@ begin
   sid:=public.save_transaction(null,sale,shares);
   select updated_at into strict stamp from public.transactions where id=sid;
   perform public.save_transaction(sid,sale||jsonb_build_object('status','completed','updated_at',stamp),shares);
-  if not exists(select from public.transactions where id=sid and status='completed' and buyer_id=bid)
+  if not exists(select from public.transactions where id=sid and vat_rate=21 and status='completed' and buyer_id=bid)
     or not exists(select from public.transactions_agents where transaction_id=sid group by transaction_id
       having count(distinct agent_id)=3 and sum(commission_amount)=100.01 and sum(commission_percentage)=100)
     then raise exception 'Transaction or commission'; end if;

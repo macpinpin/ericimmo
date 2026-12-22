@@ -11,7 +11,7 @@ async function notify(m:Notice) {
   const url=mailSite()+(activation?'/activation#'+encodeURIComponent(m.ticket!):'/dashboard?network=1')
   const body=owner ? `Validez ou refusez la demande de ${escapeHtml(m.person)} pour rejoindre votre agence <strong>${agency}</strong>.`
     : `${escapeHtml(m.person)} vous invite à devenir collègue. Agence proposée en cas d’acceptation : <strong>${agency}</strong>. ${activation?'Choisissez votre mot de passe dans les 48 heures pour accepter.':'Connectez-vous pour accepter ou refuser dans l’onglet Collègues.'}`
-  await sendNetworkMail({to:m.to,from:'EricImmo <invitation@e-mo-tec.com>',subject,
+  await sendNetworkMail({to:m.to,from:'eNestWork <invitation@e-mo-tec.com>',subject,
     html:`<div style="font:16px/1.6 Arial;color:#243042"><h2>${subject}</h2><p>${body}</p><p><a href="${escapeHtml(url)}">${activation?'Accepter et activer mon compte':'Ouvrir les demandes'}</a></p><p>Si vous ne reconnaissez pas cette demande, ignorez ce message.</p></div>`})
 }
 

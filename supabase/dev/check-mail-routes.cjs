@@ -114,7 +114,7 @@ function scenario(env) {
   }
   assert.equal(d.mails.length,4)
   assert.ok(d.mails.every(m=>m.key==='test-live' && m.body.to===allowed && m.body.subject.startsWith('[DEV] ')))
-  assert.equal(d.mails.at(-1).body.from,'EricImmo <invitation@e-mo-tec.com>')
+  assert.equal(d.mails.at(-1).body.from,'eNestWork <invitation@e-mo-tec.com>')
   assert.ok(d.mails.at(-1).body.html.includes(d.mail.mailSite()+'/reset-password#token_hash='+token))
   assert.ok(!d.mails.at(-1).body.html.includes('untrusted.invalid'))
   const update = {token_hash:token,password:'only-a-fixture',user_id:'untrusted'}

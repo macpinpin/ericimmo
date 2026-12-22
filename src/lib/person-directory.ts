@@ -29,13 +29,15 @@ export function sortedPeople(rows: PersonRow[], {column, descending}: SortOrder)
 
 type Contact = Pick<PersonRow, 'identity_name' | 'email'>
 export type Relations = {
+  parent_name?: string | null
+  agency_name?: string | null
   agent_id: string
   agent: Contact
   collegues: Contact[] | null
   acheteurs: Contact[] | null
   vendeurs: Contact[] | null
 }
-export const fields = ['agent', 'collegues', 'acheteurs', 'vendeurs'] as const
+export const fields = ['parent', 'agency', 'agent', 'collegues', 'acheteurs', 'vendeurs'] as const
 export type Field = typeof fields[number]
 
 function normalize(text: string) {
@@ -59,6 +61,8 @@ function compareContacts(a: Contact, b: Contact) {
 export function relationRows(data: Relations[], query: string, column: Field, descending: boolean) {
   return data.map(entry => ({
     key: entry.agent_id,
+    parent: entry.parent_name ? [{identity_name: entry.parent_name, email: null}] : [],
+    agency: entry.agency_name ? [{identity_name: entry.agency_name, email: null}] : [],
     agent: [entry.agent],
     collegues: [...(entry.collegues ?? [])].sort(compareContacts),
     acheteurs: [...(entry.acheteurs ?? [])].sort(compareContacts),

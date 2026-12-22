@@ -59,14 +59,14 @@ export async function POST(req: Request) {
         <td style="padding:8px 0;color:#111;white-space:pre-wrap">${escapeHtml(body[key])}</td>
       </tr>`).join('')
     const sent = await sendAgentMail('contact', {
-      from: 'Habiteo Leads <invitation@e-mo-tec.com>',
+      from: 'eNestWork Leads <invitation@e-mo-tec.com>',
       to: target.to,
       replyTo: body.email,
       subject: `🏠 Nouveau lead — ${target.title.replace(/[\r\n]+/g, ' ').slice(0, 180)}`,
       html: `
         <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
           <div style="background:#f97316;padding:24px 32px;border-radius:12px 12px 0 0">
-            <h1 style="color:white;margin:0;font-size:22px">🏠 Nouveau lead Habiteo</h1>
+            <h1 style="color:white;margin:0;font-size:22px">🏠 Nouveau lead eNestWork</h1>
             <p style="color:white;margin:6px 0 0;font-size:14px">${escapeHtml(target.title)}</p>
           </div>
           <div style="background:white;padding:32px;border:1px solid #eee;border-top:none;border-radius:0 0 12px 12px">

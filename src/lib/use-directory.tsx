@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
-export function useDirectory<T>(rpc: 'person_directory' | 'agent_relations') {
+export function useDirectory<T>(rpc: 'person_directory' | 'grouped_relations') {
   const router = useRouter()
   const [rows, setRows] = useState<T[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -43,10 +43,10 @@ export function useDirectory<T>(rpc: 'person_directory' | 'agent_relations') {
   return { rows, failed }
 }
 
-export function DirectorySearch({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export function DirectorySearch({ value, onChange, hint = "Rechercher par nom, prénom ou e-mail" }: { hint?: string; value: string; onChange: (value: string) => void }) {
   return (
-    <input type="search" aria-label="Rechercher par nom, prénom ou e-mail"
-      placeholder="Rechercher par nom, prénom ou e-mail" value={value}
+    <input type="search" aria-label={hint}
+      placeholder={hint} value={value}
       onChange={event => onChange(event.target.value)}
       className="mb-4 w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm text-black focus:outline-orange-500" />
   )

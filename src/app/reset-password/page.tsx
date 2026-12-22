@@ -73,7 +73,7 @@ function ResetForm() {
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 max-w-md w-full">
         <div className="text-center mb-8">
           <div className="text-4xl mb-3" aria-hidden="true">🏠</div>
-          <h1 className="text-2xl font-bold text-gray-900">EricImmo</h1>
+          <h1 className="text-2xl font-bold text-gray-900">eNestWork</h1>
           <p className="text-gray-500 text-sm mt-1">Réinitialiser le mot de passe</p>
         </div>
         {done ? (

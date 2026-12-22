@@ -40,6 +40,7 @@ export type Sale = {
   sale_price: number | null
   sale_date: string | null
   commission_total: number
+  vat_rate: number | null
   commission_rate: number | null
   status: SaleStatus
   updated_at: string

@@ -5,10 +5,10 @@ import { useMemo, useState } from 'react'
 import { DirectorySearch, useDirectory } from '@/lib/use-directory'
 import { fields, relationRows, type Field, type Relations } from '@/lib/person-directory'
 
-const labels = { agent: 'Agent', collegues: 'Collègues', acheteurs: 'Acheteurs', vendeurs: 'Vendeurs' }
+const labels = { parent: 'Agence Mère', agency: 'Agence', agent: 'Agent', collegues: 'Collègues', acheteurs: 'Acheteurs', vendeurs: 'Vendeurs' }
 
 export default function AgentRelations() {
-  const { rows, failed } = useDirectory<Relations>('agent_relations')
+  const { rows, failed } = useDirectory<Relations>('grouped_relations')
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<{ column: Field; descending: boolean }>({ column: 'agent', descending: false })
   const sorted = useMemo(() => relationRows(rows ?? [], query, order.column, order.descending), [rows, query, order])
@@ -27,9 +27,9 @@ export default function AgentRelations() {
             {sorted.length} {sorted.length === 1 ? 'agent' : 'agents'}
           </span>
         </div>
-        <DirectorySearch value={query} onChange={setQuery} />
+        <DirectorySearch hint="Agence Mère, agence, nom, prénom ou e-mail" value={query} onChange={setQuery} />
         <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full min-w-[800px] table-fixed text-sm">
+          <table className="w-full min-w-[1040px] table-fixed text-sm">
             <caption className="sr-only">Contacts par agent. Cliquez sur un en-tête pour trier les lignes.</caption>
             <thead className="border-b border-gray-200 bg-gray-50">
               <tr>
@@ -55,7 +55,7 @@ export default function AgentRelations() {
                     const items = contacts.map((contact, index) => (
                       <div key={index} className="mb-2 [overflow-wrap:anywhere]">
                         <div className="font-medium">{contact.identity_name}</div>
-                        <div className="text-xs text-gray-600">{contact.email || 'E-mail non renseigné'}</div>
+                        {field !== 'agency' && field !== 'parent' && <div className="text-xs text-gray-600">{contact.email || 'E-mail non renseigné'}</div>}
                       </div>
                     ))
                     return (

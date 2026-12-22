@@ -1,15 +1,17 @@
 'use client'
 
+import PartnerLinks from './PartnerLinks'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 import { DirectorySearch, useDirectory } from '@/lib/use-directory'
-import { matchesContacts, nextOrder, roles, sortedPeople, type PersonRow, type SortColumn, type SortOrder } from '@/lib/person-directory'
+import { matchesContacts, nextOrder, roles, sortedPeople, type Relations, type PersonRow, type SortColumn, type SortOrder } from '@/lib/person-directory'
 
 const labels = { identity_name: 'Personne', agent: 'Agent', vendeur: 'Vendeur', acheteur: 'Acheteur' }
 const columns: SortColumn[] = ['identity_name', ...roles]
 
 export default function PersonDirectory() {
   const { rows, failed } = useDirectory<PersonRow>('person_directory')
+  const agents = useDirectory<Relations>('grouped_relations')
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<SortOrder>({ column:'identity_name', descending:false })
   const sorted = useMemo(() => sortedPeople((rows ?? []).filter(row => matchesContacts([row], query)), order), [rows, order, query])
@@ -54,6 +56,8 @@ export default function PersonDirectory() {
                   <th scope="row" className="px-3 py-3 text-left font-medium [overflow-wrap:anywhere] sm:px-5">
                     {person.identity_name}
                     <span className="block text-xs font-normal text-gray-600 sm:text-sm">{person.email || 'E-mail non renseigné'}</span>
+                    {agents.rows && <PartnerLinks person={person.personne_id} agents={agents.rows} />}
+                    {agents.failed && <span>Liste des partenaires indisponible.</span>}
                   </th>
                   {roles.map(role => (
                     <td key={role} className="text-center">
