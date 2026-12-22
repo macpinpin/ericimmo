@@ -10,6 +10,8 @@ declare
   seller uuid;
   partner uuid;
   gid uuid;
+  parent_id_test uuid;
+  parent_label text := 'Test réseau '||gen_random_uuid();
   admin1 uuid;
   admin2 uuid;
   uid uuid;
@@ -79,6 +81,14 @@ begin
       raise exception 'Unrestricted person roles';
     exception when insufficient_privilege then null; end;
     begin
+      perform public.parent_directory();
+      raise exception 'Unrestricted parent list';
+    exception when insufficient_privilege then null; end;
+    begin
+      perform public.manage_agency_parent('create',null,parent_label,null);
+      raise exception 'Unrestricted parent edit';
+    exception when insufficient_privilege then null; end;
+    begin
       perform public.set_agency_parent(null,'Denied');
       raise exception 'Unrestricted parent assignment';
     exception when insufficient_privilege then null; end;
@@ -129,19 +139,34 @@ begin
   set local role authenticated;
   perform public.agency_directory();
   select agency_id into strict gid from public.grouped_agencies() where agency_id is not null and agent_name is not null limit 1;
-  reset role;
-  insert into public.agences_meres(name) values('Test réseau') on conflict do nothing;
-  set local role authenticated;
+  parent_id_test:=public.manage_agency_parent('create',null,parent_label,null);
+  begin
+    perform public.manage_agency_parent('create',null,upper(parent_label),null);
+    raise exception 'Duplicate accepted';
+  exception when raise_exception then
+    if sqlerrm not like '%déjà ce nom%' then raise; end if;
+  end;
   begin
     perform public.set_agency_parent(gid,'Réseau inexistant ' || gen_random_uuid());
     raise exception 'Free-text parent accepted';
   exception when invalid_parameter_value then null; end;
-  perform public.set_agency_parent(gid,'Test réseau');
-  if not exists(select from public.grouped_agencies() where agency_id=gid and parent_name='Test réseau')
-    or not exists(select from public.grouped_relations() where parent_name='Test réseau')
+  perform public.set_agency_parent(gid,parent_label);
+  perform public.manage_agency_parent('rename',parent_id_test,parent_label||' bis',parent_label);
+  parent_label:=parent_label||' bis';
+  begin
+    perform public.manage_agency_parent('delete',parent_id_test,null,parent_label);
+    raise exception 'Attached network deleted';
+  exception when foreign_key_violation then null; end;
+  if not exists(select from public.parent_directory() where parent_id=parent_id_test and cardinality(agencies)=1)
+    then raise exception 'Parent membership lost'; end if;
+  if not exists(select from public.grouped_agencies() where agency_id=gid and parent_name=parent_label)
+    or not exists(select from public.grouped_relations() where parent_name=parent_label)
     or (select count(*) from public.grouped_relations())<>(select count(*) from public.agent_relations())
     then raise exception 'Grouped agencies or relations'; end if;
   perform public.set_agency_parent(gid,null);
+  perform public.manage_agency_parent('delete',parent_id_test,null,parent_label);
+  if exists(select from public.parent_directory() where parent_id=parent_id_test)
+    then raise exception 'Empty network not deleted'; end if;
   if exists(select from public.grouped_agencies() where agency_id=gid and parent_name is not null)
     then raise exception 'Independent agency'; end if;
   select personne_id into strict pid from public.agents where id=seller;

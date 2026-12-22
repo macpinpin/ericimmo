@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
 const sections = [
+  { href: '/dashboard/agences-meres', title: 'Agences Mères', description: 'Créer et renommer les réseaux, consulter leurs agences et supprimer les réseaux vides.' },
   { href: '/dashboard/agences', title: 'Agences et agents', description: 'Consulter les agences par réseau, leurs propriétaires et leurs agents.' },
   { href: '/dashboard/personnes', title: 'Personnes et rôles', description: 'Consulter les agents, les vendeurs et les acheteurs.' },
   { href: '/dashboard/partenaires', title: 'Partenaires', description: 'Gérer les coordonnées des partenaires et leurs agents associés.' },
