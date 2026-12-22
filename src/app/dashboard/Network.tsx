@@ -42,7 +42,7 @@ export default function Network({profile=false,notice='',onboarding=false}:{prof
   return <section className="mb-5 rounded-2xl bg-white text-black border border-gray-200 p-5 space-y-4">
     <h3 className="font-semibold">Mon agence · {current?.name||'Pas d’agence'}</h3>
     <div className="flex flex-wrap gap-2">
-      <select disabled={busy} aria-label="Mon agence" className={input+' flex-1'} value={choice} onChange={e=>{choose(e.target.value);setMessage('')}}>
+      <select disabled={busy} aria-label="Mon agence" className={input+' w-full sm:flex-1'} value={choice} onChange={e=>{choose(e.target.value);setMessage('')}}>
         <option value="">Pas d’agence</option>
         {data.agencies.map(a=><option key={a.id} value={a.id}>{a.name}{a.owner?' · propriétaire':a.valid===false?' · en attente':a.valid?' · validée':''}</option>)}
         <option value="new">+ Créer une agence</option>

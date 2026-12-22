@@ -266,7 +266,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-3">Photo de profil</label>
-      <div className="flex items-start gap-6">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
         <div className="flex-shrink-0">
           {imgSrc ? (
             <div>
@@ -313,7 +313,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
           )}
         </div>
 
-        <div className="flex flex-col gap-3 flex-1">
+        <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-1">
           {/* Zone drop */}
           <div
             onDrop={onDrop}
@@ -445,7 +445,7 @@ function ProfileTab({ userId }: { userId: string }) {
           SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Seuls les e-mails de réseau sont activés.'}
         </p>
       )}
-      <div className="bg-white rounded-2xl border border-gray-100 p-6">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
         <div className="mb-6 pb-6 border-b border-gray-100">
           <PhotoCropper currentUrl={photoUrl} onUploaded={handlePhotoUploaded} userId={userId} />
         </div>
@@ -463,7 +463,7 @@ function ProfileTab({ userId }: { userId: string }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">Slug (URL de votre minisite)</label>
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-400">/agents/</span>
-              <input className={inp} value={form.slug} onChange={e => setForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))} placeholder="prenom-nom" />
+              <input className={inp + " min-w-0"} value={form.slug} onChange={e => setForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))} placeholder="prenom-nom" />
             </div>
             {form.slug && <p className="text-xs text-gray-400 mt-1">→ /agents/{form.slug}</p>}
           </div>
@@ -838,7 +838,7 @@ export default function DashboardPage() {
           <span className="text-2xl">🏠</span>
           <div>
             <h1 className="font-bold text-gray-900">eNestWork</h1>
-            <p className="text-xs text-gray-400">{user?.email}</p>
+            <p className="text-xs text-gray-400 [overflow-wrap:anywhere]">{user?.email}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -852,7 +852,7 @@ export default function DashboardPage() {
       {/* Bandeau onboarding si profil incomplet */}
       {!profileComplete && (
         <div className="bg-orange-50 border-b border-orange-100 px-6 py-4">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+          <div className="max-w-5xl mx-auto flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
               <span className="text-2xl">👋</span>
               <div>
@@ -871,7 +871,7 @@ export default function DashboardPage() {
       <div className="max-w-5xl mx-auto px-6 py-8">
 
         {/* Stats */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-3 mb-8 sm:grid-cols-4 sm:gap-4">
           <div className="bg-white rounded-xl border border-gray-100 p-5">
             <p className="text-3xl font-bold text-gray-900">{properties.length}</p>
             <p className="text-sm text-gray-400 mt-1">Biens</p>
@@ -1343,7 +1343,7 @@ export default function DashboardPage() {
 
       {/* ── Onglet Profil ── */}
       {tab === 'profile' && user && (
-        <div className="max-w-5xl mx-auto px-6 py-8">
+        <div className="max-w-5xl mx-auto px-3 py-8 sm:px-6 [overflow-wrap:anywhere]">
           <ProfileTab userId={user.id} />
           <AccountSettings />
         </div>
