@@ -58,6 +58,11 @@ function compareContacts(a: Contact, b: Contact) {
   return french.compare(a.identity_name, b.identity_name) || french.compare(a.email ?? '', b.email ?? '')
 }
 
+function compareFirst(left: Contact[], right: Contact[], descending = false) {
+  if (!left.length || !right.length) return Number(!left.length) - Number(!right.length)
+  return compareContacts(left[0], right[0]) * (descending ? -1 : 1)
+}
+
 export function relationRows(data: Relations[], query: string, column: Field, descending: boolean) {
   return data.map(entry => ({
     key: entry.agent_id,
@@ -69,11 +74,9 @@ export function relationRows(data: Relations[], query: string, column: Field, de
     vendeurs: [...(entry.vendeurs ?? [])].sort(compareContacts)
   })).filter(row => matchesContacts(fields.flatMap(field => row[field]), query))
     .sort((a,b) => {
-      const left = a[column], right = b[column]
-      if (!left.length || !right.length) return Number(!left.length) - Number(!right.length)
+      return compareFirst(a[column], b[column], descending)
+        || (column === 'parent' ? compareFirst(a.agency, b.agency) : 0)
         || compareContacts(a.agent[0], b.agent[0])
-      const primary = compareContacts(left[0], right[0])
-      return (descending ? -primary : primary) || compareContacts(a.agent[0], b.agent[0])
         || a.key.localeCompare(b.key)
     })
 }

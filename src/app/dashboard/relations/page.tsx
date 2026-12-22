@@ -10,7 +10,7 @@ const labels = { parent: 'Agence Mère', agency: 'Agence', agent: 'Agent', colle
 export default function AgentRelations() {
   const { rows, failed } = useDirectory<Relations>('grouped_relations')
   const [query, setQuery] = useState('')
-  const [order, setOrder] = useState<{ column: Field; descending: boolean }>({ column: 'agent', descending: false })
+  const [order, setOrder] = useState<{ column: Field; descending: boolean }>({ column: 'parent', descending: false })
   const sorted = useMemo(() => relationRows(rows ?? [], query, order.column, order.descending), [rows, query, order])
 
   if (!rows) return <p role="status" className="p-8 text-gray-600">{failed ? 'Annuaire indisponible.' : 'Chargement…'}</p>

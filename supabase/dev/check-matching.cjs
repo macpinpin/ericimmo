@@ -110,6 +110,17 @@ for (const field of fields) {
   assert.notEqual(first(true),first(false))
   assert.equal(relationRows(groups,'',field,false).length,2)
 }
+const hierarchy = [
+  [null, null, 'Adam'], [null, 'Zurich', 'Anne'], ['Silex', 'LLN', 'Alice'],
+  ['Silex', 'BXL', 'Zoé'], ['Silex', 'BXL', 'Éric'], ['Atlas', 'Paris', 'Paul'],
+  [null, 'Anvers', 'Jean'],
+].map(([parent_name, agency_name, identity_name]) => ({
+  parent_name, agency_name, agent_id: identity_name, agent: { identity_name, email: null },
+}))
+assert.deepEqual(relationRows(hierarchy, '', 'parent', false).map(r => r.key),
+  ['Paul', 'Éric', 'Zoé', 'Alice', 'Jean', 'Anne', 'Adam'])
+assert.deepEqual(relationRows(hierarchy, 'silex', 'parent', false).map(r => r.key),
+  ['Éric', 'Zoé', 'Alice'])
 const filtered = relationRows(groups,'victor','agent',false)
 assert.equal(filtered.length,1)
 assert.equal(filtered[0].key,'1')
