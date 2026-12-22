@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 
-export function useDirectory<T>(rpc: 'non_partner_directory' | 'grouped_relations') {
+export function useDirectory<T>(rpc: 'non_partner_directory' | 'grouped_relations' | 'partner_directory', revision = 0) {
   const router = useRouter()
   const [rows, setRows] = useState<T[] | null>(null)
   const [failed, setFailed] = useState(false)
@@ -27,7 +27,7 @@ export function useDirectory<T>(rpc: 'non_partner_directory' | 'grouped_relation
       const size = 500
       while (active) {
         const { data, error } = await supabase.rpc(rpc)
-          .order(rpc === 'non_partner_directory' ? 'personne_id' : 'agent_id').range(people.length, people.length + size - 1)
+          .order(rpc === 'grouped_relations' ? 'agent_id' : 'personne_id').range(people.length, people.length + size - 1)
         if (!active) return
         if (error?.code === '42501') return router.replace('/dashboard')
         if (error) throw error
@@ -38,7 +38,7 @@ export function useDirectory<T>(rpc: 'non_partner_directory' | 'grouped_relation
     }
     void load().catch(() => { if (active) setFailed(true) })
     return () => { active = false; subscription.unsubscribe() }
-  }, [router, rpc])
+  }, [router, rpc, revision])
 
   return { rows, failed }
 }

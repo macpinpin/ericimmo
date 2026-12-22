@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase'
 const sections = [
   { href: '/dashboard/agences', title: 'Agences et agents', description: 'Consulter les agences par réseau, leurs propriétaires et leurs agents.' },
   { href: '/dashboard/personnes', title: 'Personnes et rôles', description: 'Consulter les agents, les vendeurs et les acheteurs.' },
+  { href: '/dashboard/partenaires', title: 'Partenaires', description: 'Gérer les coordonnées des partenaires et leurs agents associés.' },
   { href: '/dashboard/relations', title: 'Agents et contacts', description: 'Voir les collègues, acheteurs et vendeurs de chaque agent.' },
   { href: '/dashboard/criteres', title: 'Gestion des critères', description: 'Gérer les critères personnalisés et les pondérations du matching.' },
 ]
