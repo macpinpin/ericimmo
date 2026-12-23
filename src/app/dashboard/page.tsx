@@ -8,6 +8,7 @@ import { hdImage } from '@/lib/hd-image'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
+import MatchDetail from './MatchDetail'
 import PropertyForm from './PropertyForm'
 import BuyerForm from './BuyerForm'
 import Network from './Network'
@@ -1124,7 +1125,7 @@ export default function DashboardPage() {
                             const prop = m.property as Property | undefined
                             if (!prop && !isDev) return null
                             return (
-                              <div key={m.id} className="bg-white rounded-xl p-4 flex items-center gap-4 border border-gray-100">
+                              <div key={m.id} className="bg-white rounded-xl p-4 flex flex-wrap items-center gap-4 border border-gray-100">
                                 {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2">
@@ -1134,7 +1135,8 @@ export default function DashboardPage() {
                                   {prop && <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>}
                                   <div className="mt-2 max-w-xs"><ScoreBar score={m.priority_ratio ? Number((100*m.priority_ratio).toFixed(2)) : m.score} /></div>
                                 </div>
-                                <div className="flex gap-2 flex-shrink-0">
+                                <div className="flex flex-wrap gap-2">
+                                  {isDev && <MatchDetail match={m}/>}
                                   {m.status === 'new' && <button onClick={() => updateMatchStatus(m.id, 'seen')} className="text-xs px-3 py-1.5 bg-green-50 text-green-600 rounded-lg font-medium hover:bg-green-100 transition-colors">✓ Vu</button>}
                                   <button onClick={() => updateMatchStatus(m.id, 'dismissed')} className="text-xs px-3 py-1.5 bg-gray-50 text-gray-400 rounded-lg font-medium hover:bg-gray-100 transition-colors">✕ Ignorer</button>
                                 </div>
@@ -1255,9 +1257,9 @@ export default function DashboardPage() {
                   const isInterAgent = m.buyer_agent_id !== m.seller_agent_id
                   return (
                     <div key={m.id} className={`bg-white rounded-xl border p-5 ${m.status === 'new' ? 'border-orange-200 shadow-sm shadow-orange-50' : 'border-gray-100'}`}>
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-3">
+                      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 mb-3">
                             {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
                             <ScoreBar score={m.priority_ratio ? Number((100*m.priority_ratio).toFixed(2)) : m.score} />
                             {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
@@ -1305,7 +1307,8 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         </div>
-                        <div className="flex flex-col gap-2 flex-shrink-0">
+                        <div className="flex flex-wrap gap-2 sm:flex-col sm:shrink-0">
+                          {isDev && <MatchDetail match={m}/>}
                           {m.status === 'new' && (
                             <button onClick={() => updateMatchStatus(m.id, 'seen')}
                               className="text-xs px-4 py-2 bg-green-50 text-green-600 rounded-lg font-semibold hover:bg-green-100 transition-colors">

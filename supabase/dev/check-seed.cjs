@@ -181,5 +181,32 @@ assert.equal(await count('property_forms where priorities is not null'),0);
 assert.equal(await count('property_priorities'),0);
 await db.exec('reset role');
 console.log('Priorities, multi-type and threshold OK');
+await db.exec(fs.readFileSync('supabase/dev/20261223_match_detail.sql','utf8'));
+await db.exec(`do $$
+declare b buyer_forms; p property_forms; s record; detail jsonb; mid uuid;
+begin
+ b.property_types:=array['villa','apartment']; b.budget_max:=200; b.bedrooms_min:=3; b.area_min:=80; b.criteria:='{"res_garden":true}';
+ p.type:='apartment'; p.price:=180; p.bedrooms:=4; p.criteria:='{}';
+ select * into s from criteria_private.priority_score(b,p);
+ assert s.earned=9 and s.possible=15 and s.tie=9;
+ assert (select count(*)=5 from criteria_private.priority_lines(b,p));
+ assert (select obtained=0 and property_value is null from criteria_private.priority_lines(b,p) where criterion='res_garden');
+ b.priorities:='{"budget":2,"bedrooms":3}'; p.priorities:='{"budget":3}';
+ assert (select obtained=2 and property_level=3 and tie_points=1 and unit_name='€' from criteria_private.priority_lines(b,p) where criterion='budget');
+ select id into strict mid from matches where buyer_agent_id=auth.uid() and seller_agent_id=auth.uid() and dev_active limit 1;
+ detail:=public.dev_match_detail(mid);
+ assert detail->>'earned'='1' and detail->>'possible'='1' and detail->>'tie'='2';
+ assert detail#>>'{rows,0,actual}'='villa' and detail#>>'{rows,0,buyerPriority}'='3';
+ perform set_config('app.uid',gen_random_uuid()::text,true);
+ begin
+   perform public.dev_match_detail(mid);
+   raise exception 'Unexpected detail access';
+ exception when insufficient_privilege then null;
+ end;
+end $$;`);
+await db.exec('set role anon');
+await assert.rejects(db.exec("select public.dev_match_detail(gen_random_uuid())"),{code:'42501'});
+await db.exec('reset role');
+console.log('Match breakdown, weighted totals and permissions OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})
