@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { balanceParts, commissionAmounts, isPair, splitAmount, saleCommission, type CommissionInput, type Part } from '@/lib/commissions'
 import TransactionComboBox from './TransactionComboBox'
+import { supabase } from '@/lib/supabase'
 import { fmtDate } from '@/lib/cmi'
 import {
   loadSaleBuyers, loadSales, ROLE_LABELS, saveSale,
@@ -22,7 +23,7 @@ type Props = {
   commissionFixedAmount: number | null
 }
 
-type Records = { sales: Sale[]; buyers: SaleBuyer[] }
+type Records = { vat: number | null; sales: Sale[]; buyers: SaleBuyer[] }
 const statusLabels = { draft: 'Brouillon', completed: 'Vente finalisée', cancelled: 'Transaction annulée' }
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
 const percent = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
@@ -48,8 +49,13 @@ function savedCommission(sale: Sale): CommissionInput {
     : { unit: 'rate', raw: String(sale.commission_rate) }
 }
 
-function SaleEditor({ sale, buyers, completed, dossier, close }: {
-  sale: Sale | null; buyers: SaleBuyer[]; completed: boolean; dossier: Props
+function vatSummary(amount: number, rate: number) {
+  const tax = Math.round(Math.round(amount * 100) * Math.round(rate * 100) / 10000) / 100
+  return `TVA (${percent.format(rate)} %) · ${euros.format(tax)} · TTC ${euros.format(amount + tax)}`
+}
+
+function SaleEditor({ defaultVat, sale, buyers, completed, dossier, close }: {
+  defaultVat: number | null; sale: Sale | null; buyers: SaleBuyer[]; completed: boolean; dossier: Props
   close: (notice: string) => void
 }) {
   const { agents, propertyId, mandateId } = dossier
@@ -57,6 +63,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
     id: a.id, searchKey: a.searchKey,
     label: [a.name, a.owner_id ? 'Collègue' : 'Agent', a.agency, a.contact_email || a.email || a.phone].filter(Boolean).join(' · '),
   }))
+  const [vat, setVat] = useState(String((sale ? sale.vat_rate : defaultVat) ?? ''))
   const [buyer, setBuyer] = useState(sale?.buyer_id ?? '')
   const [price, setPrice] = useState(String((sale ? sale.sale_price : dossier.price) ?? ''))
   const [date, setDate] = useState(sale?.sale_date ?? '')
@@ -162,6 +169,7 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
         sale_price: saved ? saved.sale_price : price ? Number(price) : null,
         sale_date: saved ? saved.sale_date : date || null,
         ...(!saved && exact && { first_share_amount: exact.amounts[0] }),
+        vat_rate: saved ? saved.vat_rate : vat === '' ? null : Number(vat),
         commission_rate: saved ? saved.commission_rate : commission.unit === 'rate' && rate !== '' ? Number(rate) : null,
         commission_total: saved ? saved.commission_total : Number(amount),
         status,
@@ -196,10 +204,14 @@ function SaleEditor({ sale, buyers, completed, dossier, close }: {
                 disabled={!(Number(price) > 0)} placeholder={Number(price) > 0 ? '0' : 'Indiquez le prix de vente'}
                 value={rate} onChange={e => changeCommission('rate', e.target.value)} />
             </label>
-            <label className={label}>Commission totale (€)
+            <label className={label}>Commission HT (€)
               <input className={input} type="number" step="0.01" min="0" max="999999999999.99" placeholder="0" value={amount} onChange={e => changeCommission('euros', e.target.value)} />
             </label>
+            <label className={label}>Taux de TVA (%)
+              <input className={input} type="number" step="0.01" min="0" max="100" value={vat} onChange={e => setVat(e.target.value)} />
+            </label>
           </div>
+          {vat !== '' && <p className="mt-2 text-sm text-gray-700">{vatSummary(Number(amount), Number(vat))}</p>}
           <p className="mt-2 text-xs text-gray-600">
             {commission.unit === 'rate'
               ? 'Si le prix de vente change, le taux reste fixe.'
@@ -286,9 +298,10 @@ export default function TransactionsPanel(props: Props) {
 
   useEffect(() => {
     let current = true
-    Promise.all([loadSales(mandateId), loadSaleBuyers(mandateId, agentId, agents)])
-      .then(([sales, buyers]) => {
-        if (current) { setRecords({ sales, buyers }); setError('') }
+    Promise.all([loadSales(mandateId), loadSaleBuyers(mandateId, agentId, agents),
+      supabase.from('identites_privees').select('vat_rate').maybeSingle().throwOnError()])
+      .then(([sales, buyers, profile]) => {
+        if (current) { setRecords({ sales, buyers, vat: profile.data?.vat_rate ?? null }); setError('') }
       })
       .catch(() => { if (current) setError('Impossible de charger les transactions de ce mandat.') })
     return () => { current = false }
@@ -305,7 +318,7 @@ export default function TransactionsPanel(props: Props) {
 
   const completed = !!records?.sales.some(s => s.status === 'completed')
   if (edit !== undefined && records) {
-    return <SaleEditor sale={edit} buyers={records.buyers} completed={completed} dossier={props} close={close} />
+    return <SaleEditor defaultVat={records.vat} sale={edit} buyers={records.buyers} completed={completed} dossier={props} close={close} />
   }
 
   return (
@@ -340,6 +353,7 @@ export default function TransactionsPanel(props: Props) {
               <div><dt className={label}>Date de vente</dt><dd className="text-gray-900">{sale.sale_date ? fmtDate(sale.sale_date) : '—'}</dd></div>
               <div><dt className={label}>Commission totale</dt><dd className="text-gray-900">
                 {euros.format(sale.commission_total)}
+                {sale.vat_rate != null && <span className="block text-xs">HT · {vatSummary(sale.commission_total, sale.vat_rate)}</span>}
                 {sale.sale_price != null && sale.sale_price > 0 && (
                   <span className="block text-xs text-gray-600">{Number(saleCommission(sale.sale_price, savedCommission(sale)).rate).toLocaleString('fr-FR', { maximumFractionDigits: 4 })} % du prix{sale.status === 'draft' && (sale.commission_rate == null ? ' · montant fixe' : ' · taux fixe')}</span>
                 )}

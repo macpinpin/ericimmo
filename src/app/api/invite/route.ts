@@ -27,24 +27,24 @@ export async function POST(req: Request) {
     const dev = isDevMail()
     const url = mailSite() + (dev ? '/login' : '/register')
     const sent = await sendAgentMail('invite', {
-      from: 'Eric Perniaux — Habiteo <invitation@e-mo-tec.com>',
+      from: 'Eric Perniaux — eNestWork <invitation@e-mo-tec.com>',
       to: body.email,
-      subject: dev ? 'Invitation à tester Habiteo en DEV' : '🏠 Votre invitation à rejoindre Habiteo',
+      subject: dev ? 'Invitation à tester eNestWork en DEV' : '🏠 Votre invitation à rejoindre eNestWork',
       html: `
         <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
           <div style="background:#f97316;padding:32px;border-radius:12px 12px 0 0;text-align:center">
-            <h1 style="color:white;margin:0;font-size:28px">🏠 Habiteo</h1>
+            <h1 style="color:white;margin:0;font-size:28px">🏠 eNestWork</h1>
             <p style="color:white;margin:8px 0 0;font-size:14px">Plateforme immobilière pour agents</p>
           </div>
           <div style="background:white;padding:32px;border:1px solid #eee;border-top:none;border-radius:0 0 12px 12px">
             <p style="color:#111;font-size:16px">Bonjour${body.name ? ' ' + escapeHtml(body.name) : ''},</p>
             ${dev ? `
-              <p>Eric Perniaux vous invite à tester Habiteo avec votre compte DEV existant.</p>
+              <p>Eric Perniaux vous invite à tester eNestWork avec votre compte DEV existant.</p>
             ` : `
-              <p>Eric Perniaux vous invite à rejoindre Habiteo pour gérer vos biens, vos acheteurs et recevoir des alertes de matching.</p>
+              <p>Eric Perniaux vous invite à rejoindre eNestWork pour gérer vos biens, vos acheteurs et recevoir des alertes de matching.</p>
               <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:20px;margin:24px 0;text-align:center">
                 <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#f97316">Votre code d’accès bêta</p>
-                <p style="margin:0;font-size:28px;font-weight:bold;color:#f97316;letter-spacing:4px">HABITEO2025</p>
+                <p style="margin:0;font-size:28px;font-weight:bold;color:#f97316;letter-spacing:4px">ENESTWORK2025</p>
               </div>
               <p>Après votre inscription, confirmez votre adresse avec le lien reçu par e-mail avant de vous connecter. Pensez à vérifier vos courriers indésirables.</p>
             `}

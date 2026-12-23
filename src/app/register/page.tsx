@@ -21,7 +21,7 @@ export default function RegisterPage() {
     e.preventDefault()
     setError('')
 
-    if (form.beta.toUpperCase() !== 'HABITEO2025') {
+    if (!['ENESTWORK2025', 'HABITEO2025'].includes(form.beta.toUpperCase())) {
       setError('Code beta invalide. Contactez Eric Perniaux pour obtenir votre accès.')
       return
     }
@@ -96,7 +96,7 @@ export default function RegisterPage() {
         {/* Logo */}
         <div className="text-center mb-8">
           <span className="text-4xl">🏠</span>
-          <h1 className="text-2xl font-bold text-gray-900 mt-2">Habiteo</h1>
+          <h1 className="text-2xl font-bold text-gray-900 mt-2">eNestWork</h1>
           <p className="text-gray-400 text-sm mt-1">Créez votre compte agent</p>
         </div>
 
@@ -146,7 +146,7 @@ export default function RegisterPage() {
         </div>
 
         <p className="text-center text-xs text-gray-300 mt-6">
-          En vous inscrivant, vous acceptez les conditions d&apos;utilisation de Habiteo.
+          En vous inscrivant, vous acceptez les conditions d&apos;utilisation d’eNestWork.
         </p>
       </div>
     </div>

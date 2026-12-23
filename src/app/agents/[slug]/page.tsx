@@ -102,8 +102,9 @@ export default function AgentSlugPage() {
       <div className="bg-orange-500 text-white relative overflow-hidden" style={{minHeight: '200px'}}>
 
         {/* Sélecteur de langue */}
-        <div className="absolute top-4 right-4 z-10">
-          <button
+        <div className="fixed top-2 right-2 z-40 flex items-center gap-2 rounded-lg bg-orange-600 p-1 md:absolute md:top-4 md:right-4 md:bg-transparent">
+          <a href="/dashboard" className="px-2 text-sm font-semibold md:hidden">Espace agent</a>
+          <button aria-label="Langue" aria-expanded={langOpen}
             onClick={() => setLangOpen(o => !o)}
             className="bg-white/20 hover:bg-white/30 text-white text-sm font-semibold px-3 py-1.5 rounded-lg flex items-center gap-2 transition-colors"
           >

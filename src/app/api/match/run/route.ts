@@ -43,7 +43,7 @@ async function runDevMatching(request: Request) {
       if (agents.error) throw agents.error
       for (const agent of agents.data) {
         await sendAgentMail('match', {
-          from: 'Habiteo Matching <invitation@e-mo-tec.com>', to: agent.email,
+          from: 'eNestWork Matching <invitation@e-mo-tec.com>', to: agent.email,
           subject: 'Nouvelles correspondances immobilières',
           html: `<p>Vous avez de nouvelles correspondances en DEV.</p><p><a href="${mailSite()}/dashboard">Ouvrir mon tableau de bord</a></p>`,
         }).catch(() => console.error('Notification de matching DEV indisponible.'))

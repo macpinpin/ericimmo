@@ -117,13 +117,13 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
         </div>` : ''
 
       await sendAgentMail('match', {
-        from: 'Habiteo Matching <invitation@e-mo-tec.com>',
+        from: 'eNestWork Matching <invitation@e-mo-tec.com>',
         to: buyerAgentEmail,
         subject: `🔔 Match ${score}% — ${buyer.name} ↔ ${property.title}`,
         html: `
           <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
             <div style="background:#f97316;padding:24px;border-radius:12px 12px 0 0">
-              <h1 style="color:white;margin:0;font-size:22px">🔔 Nouveau match Habiteo</h1>
+              <h1 style="color:white;margin:0;font-size:22px">🔔 Nouveau match eNestWork</h1>
               ${isInterAgent ? '<p style="color:rgba(255,255,255,0.85);margin:6px 0 0;font-size:13px">Match inter-agents</p>' : ''}
             </div>
             <div style="background:white;padding:24px;border:1px solid #eee;border-top:none;border-radius:0 0 12px 12px">
@@ -159,7 +159,7 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
         </div>` : ''
 
       await sendAgentMail('match', {
-        from: 'Habiteo Matching <invitation@e-mo-tec.com>',
+        from: 'eNestWork Matching <invitation@e-mo-tec.com>',
         to: sellerAgentEmail,
         subject: `🔔 Match ${score}% — Acheteur potentiel pour "${property.title}"`,
         html: `

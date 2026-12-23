@@ -1,5 +1,7 @@
 'use client'
 
+import AccountSettings from './AccountSettings'
+
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { hdImage } from '@/lib/hd-image'
@@ -117,7 +119,7 @@ function InviteTab() {
             <p className="text-sm text-gray-600">En DEV, seuls les SuperUsers peuvent recevoir une invitation. Le lien ouvre la page de connexion.</p>
           ) : <>
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Code beta envoyé</p>
-            <p className="text-lg font-bold text-orange-500 tracking-widest">HABITEO2025</p>
+            <p className="text-lg font-bold text-orange-500 tracking-widest">ENESTWORK2025</p>
           </>}
         </div>
       </div>
@@ -264,7 +266,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
   return (
     <div>
       <label className="block text-sm font-medium text-gray-700 mb-3">Photo de profil</label>
-      <div className="flex items-start gap-6">
+      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
         <div className="flex-shrink-0">
           {imgSrc ? (
             <div>
@@ -311,7 +313,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
           )}
         </div>
 
-        <div className="flex flex-col gap-3 flex-1">
+        <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-1">
           {/* Zone drop */}
           <div
             onDrop={onDrop}
@@ -342,6 +344,12 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
 }
 
 function ProfileTab({ userId }: { userId: string }) {
+  const [card, setCard] = useState('')
+  const [register, setRegister] = useState('')
+  const [vat, setVat] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [bioTranslating, setBioTranslating] = useState(false)
+  const [bioTranslated, setBioTranslated] = useState(false)
   const [superuser, setSuperuser] = useState<boolean | null>(null)
   const [form, setForm] = useState({ name: '', agency: '', phone: '', whatsapp: '', bio: '', powered_by: '', slug: '', contact_email: '' })
   const [photoUrl, setPhotoUrl] = useState('')
@@ -350,9 +358,14 @@ function ProfileTab({ userId }: { userId: string }) {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
-    supabase.from('agent_forms').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('id', userId).single()
-      .then(({ data }) => {
+    Promise.all([supabase.from('agent_forms').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('account_id', userId).single(),
+      supabase.from('identites_privees').select('carte_identite,registre_national,vat_rate').maybeSingle()
+    ]).then(([{ data }, details]) => {
+        if (details.error || !data) setFailed(true)
         if (data) {
+          setCard(details.data?.carte_identite ?? '')
+          setRegister(details.data?.registre_national ?? '')
+          setVat(String(details.data?.vat_rate ?? ''))
           setSuperuser(data.superuser)
           setForm({
             name: data.name || '',
@@ -370,6 +383,31 @@ function ProfileTab({ userId }: { userId: string }) {
       })
   }, [userId])
 
+  async function translateBio() {
+    const bio = form.bio
+    if (!bio || !userId) return
+    setBioTranslating(true)
+    setBioTranslated(false)
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: bio, title: bio }),
+      })
+      const data = await res.json()
+      if (data.translations?.description) {
+        const { error } = await supabase.from('agents').update({ bio, bio_translations: data.translations.description }).eq('id', userId)
+        if (error) throw error
+        setBioTranslated(true)
+        setTimeout(() => setBioTranslated(false), 4000)
+      } else throw new Error()
+    } catch {
+      alert("Traduction indisponible.")
+    } finally {
+      setBioTranslating(false)
+    }
+  }
+
   async function handlePhotoUploaded(url: string) {
     setPhotoUrl(url)
     await supabase.rpc('save_agent', { p_id: userId, p_values: { photo_url: url } })
@@ -378,7 +416,7 @@ function ProfileTab({ userId }: { userId: string }) {
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
-    const { error } = await supabase.rpc('save_agent', { p_id: userId, p_values: {
+    const { error } = await supabase.rpc('save_my_profile', { p_card: card.trim(), p_register: register.trim(), p_vat: vat === '' ? null : Number(vat), p_values: {
       name: form.name,
       phone: form.phone,
       whatsapp: form.whatsapp,
@@ -395,6 +433,7 @@ function ProfileTab({ userId }: { userId: string }) {
 
   const inp = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
 
+  if (failed) return <p role="alert">Profil indisponible.</p>
   if (loading) return <p className="text-gray-400 text-sm">Chargement...</p>
 
   return (
@@ -405,7 +444,7 @@ function ProfileTab({ userId }: { userId: string }) {
           SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Seuls les e-mails de réseau sont activés.'}
         </p>
       )}
-      <div className="bg-white rounded-2xl border border-gray-100 p-6">
+      <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
         <div className="mb-6 pb-6 border-b border-gray-100">
           <PhotoCropper currentUrl={photoUrl} onUploaded={handlePhotoUploaded} userId={userId} />
         </div>
@@ -420,7 +459,7 @@ function ProfileTab({ userId }: { userId: string }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">Slug (URL de votre minisite)</label>
             <div className="flex items-center gap-2">
               <span className="text-sm text-gray-400">/agents/</span>
-              <input className={inp} value={form.slug} onChange={e => setForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))} placeholder="prenom-nom" />
+              <input className={inp + " min-w-0"} value={form.slug} onChange={e => setForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))} placeholder="prenom-nom" />
             </div>
             {form.slug && <p className="text-xs text-gray-400 mt-1">→ /agents/{form.slug}</p>}
           </div>
@@ -444,6 +483,21 @@ function ProfileTab({ userId }: { userId: string }) {
             <label className="block text-sm font-medium text-gray-700 mb-1">Bio (texte affiché sur votre minisite)</label>
             <textarea className={inp} rows={4} value={form.bio} onChange={e => setForm(f => ({ ...f, bio: e.target.value }))} placeholder="Spécialiste de l'immobilier en Algarve..." />
           </div>
+          <button type="button" disabled={bioTranslating || !form.bio} onClick={translateBio} className="text-sm text-purple-700">
+            {bioTranslated ? 'Traduction enregistrée' : bioTranslating ? 'Traduction…' : 'Traduire avec Claude'}
+          </button>
+          <fieldset className="space-y-3 rounded-xl bg-gray-50 p-4 text-sm text-gray-800">
+            <legend className="font-semibold">Informations privées</legend>
+            <label className="block">Numéro de carte d’identité
+              <input required maxLength={64} autoComplete="off" className={inp} value={card} onChange={e => setCard(e.target.value)} />
+            </label>
+            <label className="block">Numéro de registre national
+              <input required maxLength={64} autoComplete="off" className={inp} value={register} onChange={e => setRegister(e.target.value)} />
+            </label>
+            <label className="block">Taux de TVA par défaut sur les commissions (%)
+              <input type="number" min="0" max="100" step="0.01" className={inp} value={vat} onChange={e => setVat(e.target.value)} />
+            </label>
+          </fieldset>
           <button type="submit" disabled={saving}
             className="bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors">
             {saving ? 'Enregistrement…' : saved ? '✅ Enregistré !' : 'Enregistrer'}
@@ -513,6 +567,7 @@ export default function DashboardPage() {
     const networkTab = new URLSearchParams(location.search).has('network')
     if (!user) { router.push(networkTab?'/login?network=1':'/login'); return }
     if(networkTab) setTab('colleagues')
+    else if (new URLSearchParams(location.search).has('profile')) setTab('profile')
     setUser({ id: user.id, email: user.email! })
     supabase.from('agent_forms').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
       setIsSuperuser(data?.superuser === true)
@@ -664,7 +719,7 @@ export default function DashboardPage() {
       b.phone ? `TEL;TYPE=CELL:${b.phone}` : '',
       b.email ? `EMAIL:${b.email}` : '',
       notesParts ? `NOTE:${notesParts}` : '',
-      'CATEGORIES:e-nestwork',
+      'CATEGORIES:eNestWork',
       `REV:${now.replace(/[-:]/g, '').split('.')[0]}Z`,
       'END:VCARD',
     ].filter(Boolean).join('\r\n')
@@ -708,7 +763,7 @@ export default function DashboardPage() {
       c.phone ? `TEL;TYPE=CELL:${c.phone}` : '',
       c.email ? `EMAIL:${c.email}` : '',
       notesParts ? `NOTE:${notesParts}` : '',
-      'CATEGORIES:e-nestwork,Collègues',
+      'CATEGORIES:eNestWork,Collègues',
       `REV:${now.replace(/[-:]/g, '').split('.')[0]}Z`,
       'END:VCARD',
     ].filter(Boolean).join('\r\n')
@@ -778,15 +833,14 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3">
           <span className="text-2xl">🏠</span>
           <div>
-            <h1 className="font-bold text-gray-900">Habiteo</h1>
-            <p className="text-xs text-gray-400">{user?.email}</p>
+            <h1 className="font-bold text-gray-900">eNestWork</h1>
+            <p className="text-xs text-gray-400 [overflow-wrap:anywhere]">{user?.email}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <a href="/biens" className="text-sm text-gray-400 hover:text-gray-600">🌐 Site public</a>
           {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-500 hover:underline font-medium">Voir ma page →</a>}
           {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-700 hover:text-orange-900">Dashboard SuperUser</a>}
-          <a href="/dashboard/settings" className="text-sm text-gray-400 hover:text-gray-600">⚙️ Paramètres</a>
           <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-gray-600">Déconnexion</button>
         </div>
       </header>
@@ -794,11 +848,11 @@ export default function DashboardPage() {
       {/* Bandeau onboarding si profil incomplet */}
       {!profileComplete && (
         <div className="bg-orange-50 border-b border-orange-100 px-6 py-4">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
+          <div className="max-w-5xl mx-auto flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
             <div className="flex items-center gap-3">
               <span className="text-2xl">👋</span>
               <div>
-                <p className="font-semibold text-orange-800 text-sm">Bienvenue sur Habiteo ! Complétez votre profil pour activer votre minisite.</p>
+                <p className="font-semibold text-orange-800 text-sm">Bienvenue sur eNestWork ! Complétez votre profil pour activer votre minisite.</p>
                 <p className="text-xs text-orange-600 mt-0.5">Ajoutez votre photo, téléphone et bio pour que vos clients puissent vous contacter.</p>
               </div>
             </div>
@@ -813,7 +867,7 @@ export default function DashboardPage() {
       <div className="max-w-5xl mx-auto px-6 py-8">
 
         {/* Stats */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
+        <div className="grid grid-cols-2 gap-3 mb-8 sm:grid-cols-4 sm:gap-4">
           <div className="bg-white rounded-xl border border-gray-100 p-5">
             <p className="text-3xl font-bold text-gray-900">{properties.length}</p>
             <p className="text-sm text-gray-400 mt-1">Biens</p>
@@ -865,7 +919,7 @@ export default function DashboardPage() {
           )}
           <button onClick={() => setTab('profile')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-            👤 Profil
+            👤 Mon Profil
           </button>
         </div>
         <button onClick={triggerMatching} disabled={running}
@@ -1280,8 +1334,9 @@ export default function DashboardPage() {
 
       {/* ── Onglet Profil ── */}
       {tab === 'profile' && user && (
-        <div className="max-w-5xl mx-auto px-6 py-8">
+        <div className="max-w-5xl mx-auto px-3 py-8 sm:px-6 [overflow-wrap:anywhere]">
           <ProfileTab userId={user.id} />
+          <AccountSettings />
         </div>
       )}
 

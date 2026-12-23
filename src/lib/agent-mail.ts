@@ -102,10 +102,10 @@ export async function sendPasswordReset(address: string) {
   if (!hash) return false
   const url = mailSite() + '/reset-password#token_hash=' + encodeURIComponent(hash)
   await deliver({
-    from: 'EricImmo <invitation@e-mo-tec.com>', to: email,
-    subject: 'Réinitialiser votre mot de passe EricImmo',
+    from: 'eNestWork <invitation@e-mo-tec.com>', to: email,
+    subject: 'Réinitialiser votre mot de passe eNestWork',
     html: `<div style="font:16px/1.55 Arial,sans-serif;max-width:540px;margin:auto;color:#1f2937">
-      <h2>EricImmo${isDevMail() ? ' · DEV' : ''}</h2>
+      <h2>eNestWork${isDevMail() ? ' · DEV' : ''}</h2>
       <p>Vous avez demandé à réinitialiser votre mot de passe.</p>
       <p><a href="${escapeHtml(url)}" style="display:inline-block;background:#c2410c;color:white;border-radius:10px;padding:12px 20px">Choisir un nouveau mot de passe</a></p>
       <p>Ce lien est temporaire et à usage unique. Si vous n’êtes pas à l’origine de cette demande, ignorez ce message. Votre mot de passe reste inchangé.</p>

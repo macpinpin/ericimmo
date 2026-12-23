@@ -55,10 +55,10 @@ export default function BiensPage() {
     <main className="min-h-screen bg-white">
 
       {/* Header */}
-      <header className="bg-gray-900 px-8 py-10 sticky top-0 z-40">
+      <header className="bg-gray-900 px-2 py-2 md:px-8 md:py-10 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex flex-col items-start">
-            <svg width="400" height="213" viewBox="0 88 300 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg aria-label="eNestWork" className="w-[28vw] h-auto md:w-[400px]" width="400" height="213" viewBox="0 88 300 152" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M 93.4 108.4 A 80 80 0 0 1 206.6 108.4" stroke="#777777" strokeWidth="2.5" strokeLinecap="round"/>
               <path d="M 111.8 126.8 A 54 54 0 0 1 188.2 126.8" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round"/>
               <path d="M 130.2 145.2 A 28 28 0 0 1 169.8 145.2" stroke="#F97316" strokeWidth="4" strokeLinecap="round"/>
@@ -66,20 +66,20 @@ export default function BiensPage() {
               <circle cx="150" cy="165" r="5" fill="#F97316"/>
               <text x="150" y="210" textAnchor="middle" fontFamily="system-ui, sans-serif" fontSize="26" letterSpacing="0.5">
                 <tspan fontWeight="700" fill="#F97316">e</tspan>
-                <tspan fontWeight="200" fill="#FFFFFF">-nestwork</tspan>
+                <tspan fontWeight="200" fill="#FFFFFF">NestWork</tspan>
               </text>
             </svg>
 
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-1 md:gap-4">
             <a href="/dashboard"
-              className="text-[11px] tracking-widest text-gray-400 hover:text-white transition-colors uppercase border border-gray-700 hover:border-gray-400 px-4 py-2">
+              className="text-[11px] tracking-normal sm:tracking-widest text-gray-200 hover:text-white transition-colors uppercase border border-gray-700 hover:border-gray-400 px-2 md:px-4 py-2">
               Espace agent
             </a>
             <div className="relative">
-              <button onClick={() => setLangOpen(o => !o)}
-                className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors border border-gray-700 hover:border-gray-400 px-3 py-2">
-                <span>{currentLang.flag}</span>
+              <button aria-label="Langue" aria-expanded={langOpen} onClick={() => setLangOpen(o => !o)}
+                className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors border border-gray-700 hover:border-gray-400 px-1 sm:px-3 py-2">
+                <span className="hidden sm:inline">{currentLang.flag}</span><span className="text-xs sm:hidden">Langue</span>
                 <span className="text-[11px] tracking-widest uppercase hidden sm:inline">{currentLang.label}</span>
                 <span className="text-[10px] text-gray-500">▾</span>
               </button>
@@ -134,7 +134,7 @@ export default function BiensPage() {
       {/* Footer */}
       <footer className="border-t border-gray-100 py-8 px-6 text-center">
         <div className="text-[10px] tracking-[0.2em] text-gray-300 uppercase">
-          Habiteo · Algarve Portugal · e-mo-tec.com
+          eNestWork · Algarve Portugal · e-mo-tec.com
         </div>
       </footer>
 

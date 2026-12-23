@@ -9,7 +9,7 @@ const labels = { identity_name: 'Personne', agent: 'Agent', vendeur: 'Vendeur', 
 const columns: SortColumn[] = ['identity_name', ...roles]
 
 export default function PersonDirectory() {
-  const { rows, failed } = useDirectory<PersonRow>('person_directory')
+  const { rows, failed } = useDirectory<PersonRow>('non_partner_directory')
   const [query, setQuery] = useState('')
   const [order, setOrder] = useState<SortOrder>({ column:'identity_name', descending:false })
   const sorted = useMemo(() => sortedPeople((rows ?? []).filter(row => matchesContacts([row], query)), order), [rows, order, query])
