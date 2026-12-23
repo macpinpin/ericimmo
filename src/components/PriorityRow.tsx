@@ -32,6 +32,12 @@ export function TypeChoices({ selected, change, label = key => PROPERTY_TYPE_LAB
   </div>
 }
 
+const palette = [
+  {backgroundColor:'#f9fafb', color:'#4b5563'},
+  {backgroundColor:'#dcfce7', color:'#14532d'},
+  {backgroundColor:'#ffedd5', color:'#9a3412'},
+  {backgroundColor:'#fee2e2', color:'#991b1b'},
+]
 const colors = [
   'border-gray-200 bg-gray-50 text-gray-500',
   'border-green-300 bg-green-50 text-green-900',
@@ -65,14 +71,14 @@ export function PriorityRow({code, title, priorities, filled, clear, choose, fix
       <span className="min-w-0 break-words">{title}{paused && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
     </label>
     <div className="col-span-2 row-start-2 min-w-0 empty:hidden @lg:col-span-1 @lg:col-start-2 @lg:row-start-1">{checked && children}</div>
-    <select aria-label={'Priorité · '+title} disabled={!checked} value={level}
+    <select style={palette[level]} aria-label={'Priorité · '+title} disabled={!checked} value={level}
       ref={node => { node?.setCustomValidity(checked && !filled && !fixed ? 'Précisez la valeur de ce critère ou décochez-le.' : '') }}
       onChange={e => priorities.set(code,Number(e.target.value))}
       className={'col-start-2 row-start-1 w-full rounded-lg border px-1 py-2 text-xs font-semibold @lg:col-start-3 '+colors[level]}>
       {!checked && <option value="0">Priorité</option>}
-      <option value="1" className={colors[1]}>1 · Obligatoire</option>
-      <option value="2" className={colors[2]}>2 · Important</option>
-      <option value="3" className={colors[3]}>3 · Intéressant</option>
+      <option value="1" style={palette[1]}>1 · Obligatoire</option>
+      <option value="2" style={palette[2]}>2 · Important</option>
+      <option value="3" style={palette[3]}>3 · Intéressant</option>
     </select>
   </div>
 }
