@@ -208,5 +208,33 @@ await db.exec('set role anon');
 await assert.rejects(db.exec("select public.dev_match_detail(gen_random_uuid())"),{code:'42501'});
 await db.exec('reset role');
 console.log('Match breakdown, weighted totals and permissions OK');
+await db.exec(fs.readFileSync('supabase/dev/20261223_partner_match_detail.sql','utf8'));
+await db.exec(`do $$
+declare mid uuid; seller uuid; buyer_agent uuid:=auth.uid(); pid uuid; detail jsonb; other_side jsonb;
+begin
+ select account_id into strict seller from agents where account_id<>buyer_agent and owner_id is null limit 1;
+ select id,property_id into strict mid,pid from matches where buyer_agent_id=buyer_agent and seller_agent_id=buyer_agent and dev_active limit 1;
+ update properties set agent_id=seller where id=pid;
+ update matches set seller_agent_id=seller where id=mid;
+ detail:=public.dev_match_detail(mid);
+ perform set_config('app.uid',seller::text,true);
+ other_side:=public.dev_match_detail(mid);
+ assert detail=other_side and detail->>'tie'='2';
+ assert detail#>>'{rows,0,buyerPriority}'='3' and detail#>>'{rows,0,propertyPriority}'='2';
+ assert detail#>>'{rows,0,actual}'='villa' and detail#>'{rows,0,wanted}' @> '["apartment","villa"]'::jsonb;
+ assert detail-array['earned','possible','tie','rows']='{}'::jsonb;
+ assert (detail#>'{rows,0}')-array['buyerVisible','propertyVisible','code','label','unit','wanted','actual','buyerPriority','propertyPriority','earned','possible']='{}'::jsonb;
+ assert detail::text not ilike '%New buyer%';
+ perform set_config('app.uid',gen_random_uuid()::text,true);
+ begin
+   perform public.dev_match_detail(mid);
+   raise exception 'Unexpected detail access';
+ exception when insufficient_privilege then null;
+ end;
+end $$;`);
+await db.exec('set role anon');
+await assert.rejects(db.exec("select public.dev_match_detail(gen_random_uuid())"),{code:'42501'});
+await db.exec('reset role');
+console.log('Partner scores, both priorities and buyer privacy OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

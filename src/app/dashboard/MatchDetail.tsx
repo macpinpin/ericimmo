@@ -110,8 +110,9 @@ export default function MatchDetail({match}: {match: Match}) {
             </tbody>
           </table>}
           <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-600">Les priorités du bien servent uniquement à départager les scores égaux.{detail.tie != null && ' Total de départage du bien · '+detail.tie+' pts.'}</p>
-          {detail.rows.some(r=>!r.buyerVisible || !r.propertyVisible || (r.actual!=null && r.propertyPriority==null)) &&
-            <p className="mt-2 text-xs text-gray-500">Les données privées et les priorités du confrère restent masquées.</p>}
+          {match.buyer_agent_id !== match.seller_agent_id &&
+            <p className="mt-2 text-xs text-gray-500">L’identité et les coordonnées de l’acheteur ne sont pas partagées.
+              {detail.rows.some(r=>!r.buyerVisible || !r.propertyVisible) && " Les champs de texte libre du confrère sont masqués."}</p>}
         </>}
       </div>
     </dialog>
