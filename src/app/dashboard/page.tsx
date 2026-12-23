@@ -518,14 +518,23 @@ function ProfileTab({ userId }: { userId: string }) {
   )
 }
 
-function ScoreBar({ score }: { score: number }) {
+function ScoreBar({ match }: { match: Match }) {
+  const score = match.priority_ratio != null ? match.priority_ratio * 100 : match.score
+  const label = score.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+  const { criteria_satisfied: satisfied, criteria_total: total } = match
+  const counted = isDev && satisfied != null && total != null && total > 0
   const color = score >= 80 ? 'bg-green-400' : score >= 60 ? 'bg-orange-400' : 'bg-gray-300'
   return (
     <div className="flex items-center gap-2">
       <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${score}%` }} />
       </div>
-      <span className={`text-sm font-bold ${score >= 80 ? 'text-green-600' : score >= 60 ? 'text-orange-500' : 'text-gray-400'}`}>{score}%</span>
+      <span className={`whitespace-nowrap text-sm font-bold tabular-nums ${score >= 80 ? 'text-green-600' : score >= 60 ? 'text-orange-500' : 'text-gray-400'}`}>
+        {label} %
+        {counted && <span className="font-medium text-gray-700" title="Critères satisfaits sur les critères demandés">
+          {' – '}{satisfied}/{total}<span className="sr-only"> critères satisfaits</span>
+        </span>}
+      </span>
     </div>
   )
 }
@@ -1133,7 +1142,7 @@ export default function DashboardPage() {
                                     {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                   </div>
                                   {prop && <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>}
-                                  <div className="mt-2 max-w-xs"><ScoreBar score={m.priority_ratio ? Number((100*m.priority_ratio).toFixed(2)) : m.score} /></div>
+                                  <div className="mt-2 max-w-xs"><ScoreBar match={m} /></div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                   {isDev && <MatchDetail match={m}/>}
@@ -1261,7 +1270,7 @@ export default function DashboardPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 mb-3">
                             {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
-                            <ScoreBar score={m.priority_ratio ? Number((100*m.priority_ratio).toFixed(2)) : m.score} />
+                            <ScoreBar match={m} />
                             {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
                             <span className="text-xs text-gray-400">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
                           </div>

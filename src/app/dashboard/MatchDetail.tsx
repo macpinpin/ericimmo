@@ -56,6 +56,7 @@ export default function MatchDetail({match}: {match: Match}) {
   const [detail,setDetail] = useState<Detail | null>(null)
   const [failed,setFailed] = useState(false)
   const listed = match.priority_ratio ?? match.score / 100
+  const satisfied = detail?.rows.filter(row => row.earned > 0).length
   const ratio = detail?.possible ? detail.earned / detail.possible : 0
   async function load() {
     const current = ++request.current
@@ -90,7 +91,8 @@ export default function MatchDetail({match}: {match: Match}) {
               <strong>{detail.earned} points obtenus sur {detail.possible}</strong>
               <strong className="text-2xl">{detail.possible ? percent.format(ratio) : 'Aucun critère'}</strong>
             </div>
-            {Math.abs(listed-ratio)>1e-10 && <p className="mt-2 text-amber-900">La liste indique {percent.format(listed)}. Ce détail utilise les valeurs actuelles. Relancez le matching pour mettre la liste à jour.</p>}
+            <p className="mt-1 text-sm text-gray-700">Critères satisfaits · {satisfied}/{detail.rows.length}</p>
+            {(Math.abs(listed-ratio)>1e-10 || (match.criteria_total != null && (match.criteria_total !== detail.rows.length || match.criteria_satisfied !== satisfied))) && <p className="mt-2 text-amber-900">La liste indique {percent.format(listed)}. Ce détail utilise les valeurs actuelles. Relancez le matching pour mettre la liste à jour.</p>}
             <p className="mt-2 text-xs text-gray-600">Chaque critère de l’acheteur vaut 3 points si obligatoire, 2 si important et 1 si intéressant. Un critère non satisfait rapporte 0 point.</p>
           </div>
           {detail.rows.length>0 && <table className="block w-full table-fixed text-left sm:table">

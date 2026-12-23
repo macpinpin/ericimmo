@@ -236,5 +236,25 @@ await db.exec('set role anon');
 await assert.rejects(db.exec("select public.dev_match_detail(gen_random_uuid())"),{code:'42501'});
 await db.exec('reset role');
 console.log('Partner scores, both priorities and buyer privacy OK');
+await db.exec(fs.readFileSync('supabase/dev/20261223_match_counts.sql','utf8'));
+await db.exec(`do $$
+declare b buyer_forms; p property_forms; s record; mid uuid;
+begin
+ b.property_types:=array['villa','apartment']; b.budget_max:=200; b.bedrooms_min:=3; b.area_min:=80; b.criteria:='{"res_garden":true}';
+ p.type:='apartment'; p.price:=180; p.bedrooms:=4; p.criteria:='{}'; p.area_utile:=95;
+ select * into s from criteria_private.priority_totals(b,p);
+ assert s.satisfied=4 and s.total=5 and s.earned=12 and s.possible=15;
+ b.priorities:='{"res_garden":3}';
+ select * into s from criteria_private.priority_totals(b,p);
+ assert s.satisfied=4 and s.total=5 and s.earned=12 and s.possible=13;
+ select id into strict mid from matches where buyer_agent_id=auth.uid() and dev_active and criteria_satisfied=1 and criteria_total=1 limit 1;
+ update matches set criteria_satisfied=null,criteria_total=null where id=mid;
+ perform criteria_private.run_dev_matching();
+ assert exists(select from matches where id=mid and criteria_satisfied=1 and criteria_total=1);
+ delete from matches where id=mid;
+ perform criteria_private.run_dev_matching();
+ assert exists(select from matches where buyer_agent_id=auth.uid() and dev_active and criteria_satisfied=1 and criteria_total=1);
+end $$;`);
+console.log('Match counts, weighted score, refresh and insert OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

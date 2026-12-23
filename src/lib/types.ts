@@ -16,6 +16,8 @@ export type Match = {
   buyer_agent_id: string
   seller_agent_id: string
   priority_ratio?: number
+  criteria_satisfied?: number | null
+  criteria_total?: number | null
   score: number
   status: 'new' | 'seen' | 'dismissed'
   notified_at: string | null
