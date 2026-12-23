@@ -95,13 +95,24 @@ export default function MatchDetail({match}: {match: Match}) {
           </div>
           {detail.rows.length>0 && <table className="block w-full table-fixed text-left sm:table">
             <thead className="hidden text-xs text-gray-600 sm:table-header-group">
-              <tr><th className="p-2">Critère</th><th className="p-2">Acheteur</th><th className="p-2">Bien</th><th className="w-20 p-2 text-right">Points</th></tr>
+              <tr>
+                <th className="p-2">Critère</th>
+                <th className="p-2">Acheteur</th>
+                <th className="p-2">Bien</th>
+                <th scope="col" className="w-20 p-2 text-center">Satisfait</th>
+                <th className="w-20 p-2 text-right">Points</th>
+              </tr>
             </thead>
             <tbody className="block sm:table-row-group">
               {detail.rows.map(row=><tr key={row.code} className="grid grid-cols-2 border-t border-gray-100 py-2 sm:table-row">
                 <th scope="row" className="break-words p-2 align-top font-medium">{row.label}</th>
                 <Cell line={row} buyer/><Cell line={row} buyer={false}/>
-                <td className="col-start-2 row-start-1 p-2 text-right align-top">
+                <td className="col-start-2 row-start-1 justify-self-start p-2 text-center align-top">
+                  <span role="img" aria-label={row.earned > 0 ? 'Critère satisfait' : 'Critère non satisfait'}>
+                    {row.earned > 0 ? '✅' : '❌'}
+                  </span>
+                </td>
+                <td className="col-start-2 row-start-1 p-2 pl-9 text-right align-top sm:pl-2">
                   <span className={'font-semibold tabular-nums '+(row.earned ? 'text-green-800':'text-red-700')}>
                     {row.earned} / {row.possible}<span className="sm:hidden"> pts</span>
                   </span>
