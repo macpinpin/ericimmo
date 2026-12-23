@@ -1,5 +1,6 @@
 'use client'
 
+import { PriorityRow, type usePriorities } from './PriorityRow'
 import { useCriteria, type CriteriaValues, type Criterion } from '@/lib/property-criteria'
 
 type Catalogue = ReturnType<typeof useCriteria>
@@ -11,6 +12,7 @@ type Props = {
   onChange: (values: CriteriaValues) => void
   inputStyle?: string
   labelStyle?: string
+  priorities?: ReturnType<typeof usePriorities>
   catalogue?: Catalogue
 }
 
@@ -143,7 +145,7 @@ function Field({ criterion, value, range, update, inputStyle: input = defaultInp
   )
 }
 
-function Fields({ catalogue, mode, propertyType, values, onChange, inputStyle, labelStyle }: Props & { catalogue: Catalogue }) {
+function Fields({ catalogue, priorities, mode, propertyType, values, onChange, inputStyle, labelStyle }: Props & { catalogue: Catalogue }) {
   const { criteria, loading, error, reload } = catalogue
   if (error) return (
     <p role="alert" className="col-span-full text-sm text-red-600">
@@ -155,7 +157,7 @@ function Fields({ catalogue, mode, propertyType, values, onChange, inputStyle, l
   const groups = new Map<string, Criterion[]>()
   for (const criterion of criteria) {
     if (!criterion[`on_${mode}`]) continue
-    if (propertyType && criterion.property_types.length && !criterion.property_types.includes(propertyType)) continue
+    if (propertyType && criterion.property_types.length && !propertyType.split(',').some(t=>criterion.property_types.includes(t))) continue
     const category = criterion.category
     groups.set(category, [...(groups.get(category) ?? []), criterion])
   }
@@ -166,16 +168,26 @@ function Fields({ catalogue, mode, propertyType, values, onChange, inputStyle, l
       {Array.from(groups, ([category, items]) => (
         <fieldset key={category} className="min-w-0">
           <legend className="mb-2 break-words text-xs font-bold uppercase tracking-widest text-gray-500">{category}</legend>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {items.map(criterion => (
-              <Field inputStyle={inputStyle} labelStyle={labelStyle} key={criterion.code} criterion={criterion} value={values[criterion.code]} range={mode !== 'property'}
-                update={value => {
-                  const next = { ...values }
-                  if (value === undefined) delete next[criterion.code]
-                  else next[criterion.code] = value
-                  onChange(next)
-                }} />
-            ))}
+          <div className={priorities ? '@container' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+            {items.map(criterion => {
+              const {code,kind,label,unit} = criterion
+              const value = values[code]
+              function update(nextValue?: Value) {
+                const next = { ...values }
+                if (nextValue === undefined) delete next[code]
+                else next[code] = nextValue
+                onChange(next)
+              }
+              const control = <Field inputStyle={inputStyle} labelStyle={priorities ? 'sr-only' : labelStyle}
+                key={code} criterion={criterion} value={value} range={mode !== 'property'} update={update} />
+              if (!priorities) return control
+              return <PriorityRow key={code} code={code} title={unit ? label+' ('+unit+')' : label}
+                priorities={priorities} paused={!criterion.on_match}
+                filled={value != null && value !== '' && (!Array.isArray(value) || value.length > 0)}
+                clear={() => update()} choose={() => { if (kind === 'boolean') update(true) }}>
+                {control}
+              </PriorityRow>
+            })}
           </div>
         </fieldset>
       ))}

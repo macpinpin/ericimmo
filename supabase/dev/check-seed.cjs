@@ -148,5 +148,38 @@ begin
  assert exists(select from biens_criteres where property_id=pid and code='res_garden' and valeur='true');
 end $$;`);
 console.log('Residential search catalogue OK');
+await db.exec(fs.readFileSync('supabase/dev/20261223_priorities.sql','utf8'));
+await db.exec(`do $$
+declare b buyer_forms; p property_forms; s record; pid uuid; bid uuid; aid uuid:=auth.uid();
+begin
+ b.property_types:=array['villa','apartment']; b.budget_max:=200; b.bedrooms_min:=3; b.area_min:=80; b.criteria:='{"res_garden":true}';
+ p.type:='apartment'; p.price:=180; p.bedrooms:=4; p.criteria:='{}';
+ assert criteria_private.dev_match_score(b,p)=60;
+ p.area_utile:=95; p.criteria:='{"res_garden":true}';
+ assert criteria_private.dev_match_score(b,p)=100;
+ b.priorities:='{"type":1,"budget":2,"bedrooms":3,"res_garden":2,"area":3}';
+ p.price:=250; p.priorities:='{"type":3}';
+ select * into s from criteria_private.priority_score(b,p);
+ assert s.earned=7 and s.possible=9 and s.tie=10;
+ b.bedrooms_min:=null; b.area_min:=null; b.criteria:='{}'; b.priorities:=null;
+ assert criteria_private.dev_match_score(b,p)=50;
+ b.property_types:='{}'; b.budget_max:=null;
+ assert criteria_private.dev_match_score(b,p)=0;
+ select id into pid from properties where agent_id=aid limit 1;
+ select id into bid from buyers where agent_id=aid limit 1;
+ assert bid is not null and pid is not null;
+ select * into p from public.save_property(pid,jsonb_build_object('agent_id',aid,'title','Test','location','Porto','type','villa','price',150,'status','active','images','[]'::jsonb,'is_offmarket',false,'priorities','{"type":2}'::jsonb),'{}');
+ assert p.priorities='{"type":2}'::jsonb;
+ select * into b from public.save_buyer(bid,jsonb_build_object('agent_id',aid,'name','New buyer','first_name','New','last_name','buyer','status','cold','property_types','["villa","apartment"]'::jsonb,'priorities','{"type":3}'::jsonb),'{}');
+ assert cardinality(b.property_types)=2 and b.priorities='{"type":3}'::jsonb;
+ perform criteria_private.run_dev_matching();
+ assert exists(select from matches where buyer_id=bid and property_id=pid and dev_active and score=100);
+ assert not exists(select from matches where dev_active and priority_ratio<=0.5);
+end $$;`);
+await db.exec('set role anon');
+assert.equal(await count('property_forms where priorities is not null'),0);
+assert.equal(await count('property_priorities'),0);
+await db.exec('reset role');
+console.log('Priorities, multi-type and threshold OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

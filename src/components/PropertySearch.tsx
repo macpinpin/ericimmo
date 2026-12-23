@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '@/lib/supabase'
-import { PROPERTY_TYPES, useCriteria, type CriteriaValues } from '@/lib/property-criteria'
+import { useCriteria, type CriteriaValues } from '@/lib/property-criteria'
 import { EMPTY_FILTERS, filterProperties, filterCode, visibleFilters } from '@/lib/property-search'
 import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
 import type { Lang } from '@/lib/translations'
 import type { Property } from '@/lib/types'
+import { TypeChoices } from './PriorityRow'
 import CriteriaFields from './CriteriaFields'
 
 const FILTER_LABELS: Record<string, Record<string, string>> = {
@@ -83,7 +84,7 @@ export function usePropertySearch(properties: Property[]) {
       setValues(prev => {
         const next = { ...prev }
         for (const { code, property_types } of catalogue.criteria) {
-          if (property_types.length && !property_types.includes(value)) delete next[code]
+          if (property_types.length && !value.split(',').some(t=>property_types.includes(t))) delete next[code]
         }
         return next
       })
@@ -126,14 +127,12 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
   return (
     <div className="bg-gray-50 border-b border-gray-100 px-6 py-6">
       <div className={agentSite ? 'max-w-5xl mx-auto' : 'max-w-7xl mx-auto'}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-          {visible.has('type') && <label className={agentSite ? 'order-last' : undefined}>
-            <span className={labelStyle}>{filterLabel('type', lang)}</span>
-            <select className={inputStyle} value={filters.type} onChange={e => setFilter('type', e.target.value)}>
-              <option value="">{filterLabel('allTypes', lang)}</option>
-              {PROPERTY_TYPES.map(type => <option key={type} value={type}>{filterLabel(type, lang)}</option>)}
-            </select>
-          </label>}
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-4">
+          {visible.has('type') && <fieldset className="col-span-full min-w-0">
+            <legend className={labelStyle}>{filterLabel('type', lang)}</legend>
+            <TypeChoices selected={filters.type ? filters.type.split(',') : []}
+              change={types => setFilter('type',types.join(','))} label={key=>filterLabel(key,lang)}/>
+          </fieldset>}
           {(['district', 'concelho', 'freguesia'] as const).filter(key => visible.has(key)).map(key => (
             <label key={key}>
               <span className={labelStyle}>{filterLabel(key, lang)}</span>
@@ -176,7 +175,7 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
           )}
           {catalogue.error || catalogue.loading ? (
             <CriteriaFields mode="search" propertyType={filters.type} values={values} onChange={setValues} catalogue={catalogue} />
-          ) : catalogue.criteria.some(c => c.on_search && (!filters.type || !c.property_types.length || c.property_types.includes(filters.type))) && (
+          ) : catalogue.criteria.some(c => c.on_search && (!filters.type || !c.property_types.length || filters.type.split(',').some(t=>c.property_types.includes(t)))) && (
             <details className="w-full border-t border-gray-200 pt-3">
               <summary className="cursor-pointer text-sm font-medium text-gray-800 open:mb-4">
                 {filterLabel('more', lang)} ({Object.keys(values).length})

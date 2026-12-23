@@ -560,7 +560,7 @@ export default function DashboardPage() {
   const [colleagueFilters, setColleagueFilters] = useState<ListFilters>(DEFAULT_FILTERS)
 
   const [matches, setMatches] = useState<Match[]>([])
-  const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>('new')
+  const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>(isDev ? 'all' : 'new')
   const [running, setRunning] = useState(false)
   const [matchNotice, setMatchNotice] = useState<{ error: boolean; text: string } | null>(null)
 
@@ -628,8 +628,9 @@ export default function DashboardPage() {
       .from('matches')
       .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agent_forms!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agent_forms!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
-      .order('created_at', { ascending: false })
-    if (isDev) query.eq('dev_active', true)
+    if (isDev) query.eq('dev_active', true).gt('priority_ratio',0.5)
+      .order('priority_ratio',{ascending:false}).order('property_tie',{ascending:false})
+    query.order('created_at', { ascending: false })
     const { data, error } = await query
     if (error && isDev) {
       setMatchNotice({ error: true, text: 'Impossible de charger les matchs. Rechargez la page pour actualiser la liste.' })
@@ -1092,7 +1093,7 @@ export default function DashboardPage() {
                             {b.nationality && <span>🌍 {b.nationality}</span>}
                           </div>
                           <div className="flex gap-4 mt-1 text-xs text-gray-500">
-                            {b.property_type && <span>🏠 {b.property_type}</span>}
+                            {(b.property_types?.length || b.property_type) ? <span>🏠 {b.property_types?.join(' / ') || b.property_type}</span> : null}
                             {(b.budget_min || b.budget_max) && (
                               <span>💰 {b.budget_min ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_min) : '0'}€ — {b.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_max) : '∞'}€</span>
                             )}
@@ -1131,7 +1132,7 @@ export default function DashboardPage() {
                                     {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                   </div>
                                   {prop && <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>}
-                                  <div className="mt-2 max-w-xs"><ScoreBar score={m.score} /></div>
+                                  <div className="mt-2 max-w-xs"><ScoreBar score={m.priority_ratio ? Number((100*m.priority_ratio).toFixed(2)) : m.score} /></div>
                                 </div>
                                 <div className="flex gap-2 flex-shrink-0">
                                   {m.status === 'new' && <button onClick={() => updateMatchStatus(m.id, 'seen')} className="text-xs px-3 py-1.5 bg-green-50 text-green-600 rounded-lg font-medium hover:bg-green-100 transition-colors">✓ Vu</button>}
@@ -1258,7 +1259,7 @@ export default function DashboardPage() {
                         <div className="flex-1">
                           <div className="flex items-center gap-2 mb-3">
                             {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
-                            <ScoreBar score={m.score} />
+                            <ScoreBar score={m.priority_ratio ? Number((100*m.priority_ratio).toFixed(2)) : m.score} />
                             {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
                             <span className="text-xs text-gray-400">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
                           </div>
@@ -1271,7 +1272,7 @@ export default function DashboardPage() {
                                 <>
                                   <p className="font-semibold text-sm text-gray-900">{buyer.name}</p>
                                   <p className="text-xs text-gray-500 mt-0.5">
-                                    {[buyer.property_type, buyer.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(buyer.budget_max) + '€ max' : null].filter(Boolean).join(' · ')}
+                                    {[buyer.property_types?.join(' / ') || buyer.property_type, buyer.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(buyer.budget_max) + '€ max' : null].filter(Boolean).join(' · ')}
                                   </p>
                                 </>
                               ) : (

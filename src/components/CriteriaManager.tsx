@@ -28,7 +28,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
   const [format, setKind] = useState<Criterion['kind'] | 'percent'>(current?.kind === 'decimal' && current.unit === '%' ? 'percent' : current?.kind ?? 'boolean')
   const kind = format === 'percent' ? 'decimal' : format
   const [buyer, setBuyer] = useState(current?.on_buyer ?? true)
-  const [match, setMatch] = useState(current?.on_match ?? false)
+  const [match, setMatch] = useState(current?.on_match ?? true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const choice = kind === 'single' || kind === 'multiple'
@@ -189,7 +189,7 @@ export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () =
                     <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold">{criterion.label}{criterion.unit && ` (${criterion.unit})`}</p>
                       <p className="text-xs text-gray-500">{criterion.category} · {kinds[criterion.kind]}</p>
-                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Obligatoire si demandé' : 'Hors matching'}</p>
+                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Priorité définie sur chaque fiche' : 'Hors matching'}</p>
                     </div>
                     <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}
                       className="text-sm font-semibold text-orange-600 hover:underline">Modifier</button>

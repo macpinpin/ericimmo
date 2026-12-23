@@ -5,10 +5,10 @@ import { useDuplicateDialog } from '@/components/DuplicateDialog'
 import { identityError, confirmedPerson } from '@/lib/personne-duplicate'
 import { supabase } from '@/lib/supabase'
 import type { Buyer } from '@/lib/types'
-import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
+import { type CriteriaValues } from '@/lib/property-criteria'
 import CriteriaFields from '@/components/CriteriaFields'
 import { PersonneSelect, usePersonnes, type Personne } from '@/components/PersonneSelect'
-import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
+import { PriorityRow, TypeChoices, LocationRows, usePriorities } from '@/components/PriorityRow'
 
 type Props = {
   agentId: string
@@ -34,7 +34,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     nationality: buyer?.nationality || '',
     birthday: buyer?.birthday || '',
     source: buyer?.source || '',
-    property_type: buyer?.property_type || '',
+
     budget_min: buyer?.budget_min?.toString() || '',
     budget_max: buyer?.budget_max?.toString() || '',
     bedrooms_min: buyer?.bedrooms_min?.toString() || '',
@@ -49,6 +49,8 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
     last_contact: buyer?.last_contact || new Date().toISOString().split('T')[0],
   })
 
+  const priorities = usePriorities(buyer?.priorities)
+  const [types,setTypes] = useState<string[]>(buyer?.property_types ?? (buyer?.property_type ? [buyer.property_type] : []))
   const [criteria, setCriteria] = useState<CriteriaValues>(buyer?.criteria ?? {})
   const [loading, setLoading] = useState(false)
   const { ask, dialog } = useDuplicateDialog()
@@ -90,7 +92,8 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
       nationality: form.nationality || null,
       birthday: form.birthday || null,
       source: form.source || null,
-      property_type: form.property_type || null,
+      property_types: types,
+      priorities: priorities.values,
       budget_min: form.budget_min ? parseFloat(form.budget_min) : null,
       budget_max: form.budget_max ? parseFloat(form.budget_max) : null,
       bedrooms_min: form.bedrooms_min ? parseInt(form.bedrooms_min) : null,
@@ -230,71 +233,31 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
             </div>
           </div>
 
-          {/* Projet */}
           <p className={section}>Projet immobilier</p>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={lbl}>Type de bien</label>
-              <select className={inp} value={form.property_type} onChange={e => set('property_type', e.target.value)}>
-                <option value="">—</option>
-                {PROPERTY_TYPES.map(type => <option key={type} value={type}>{PROPERTY_TYPE_LABELS[type]}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Chambres minimum</label>
-              <select className={inp} value={form.bedrooms_min} onChange={e => set('bedrooms_min', e.target.value)}>
-                <option value="">—</option>
-                {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}+</option>)}
-              </select>
-            </div>
+          <div className="@container">
+            <p className="mb-2 text-xs text-gray-500">Cochez les critères souhaités. Obligatoire vaut 3 points, important 2 et intéressant 1. Seuls les scores supérieurs à 50 % apparaissent.</p>
+            <PriorityRow code="type" title="Types de bien" priorities={priorities} filled={types.length>0} clear={()=>setTypes([])}>
+              <TypeChoices selected={types} change={setTypes}/>
+            </PriorityRow>
+            <PriorityRow code="bedrooms" title="Chambres minimum" priorities={priorities} filled={!!form.bedrooms_min} clear={()=>set('bedrooms_min','')}>
+              <input aria-label="Chambres minimum" type="number" min="0" step="1" className={inp} value={form.bedrooms_min} onChange={e=>set('bedrooms_min',e.target.value)}/>
+            </PriorityRow>
+            {(['budget','area'] as const).map(code=>{
+              const title = code==='budget' ? 'Budget (€)' : 'Surface (m²)'
+              const min = code==='budget' ? 'budget_min' : 'area_min'
+              const max = code==='budget' ? 'budget_max' : 'area_max'
+              const step = code==='budget' ? '0.01' : 'any'
+              return <PriorityRow key={code} code={code} title={title} priorities={priorities} filled={!!(form[min]||form[max])}
+                clear={()=>{set(min,'');set(max,'')}}>
+                <div className="grid grid-cols-2 gap-1">
+                  <input aria-label={title+' minimum'} className={inp} type="number" min="0" step={step} value={form[min]} onChange={e=>set(min,e.target.value)} placeholder="Min."/>
+                  <input aria-label={title+' maximum'} className={inp} type="number" min={form[min]||0} step={step} value={form[max]} onChange={e=>set(max,e.target.value)} placeholder="Max."/>
+                </div>
+              </PriorityRow>
+            })}
           </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={lbl}>Budget min (€)</label>
-              <input className={inp} type="number" min="0" step="0.01" value={form.budget_min} onChange={e => set('budget_min', e.target.value)} placeholder="100 000" />
-            </div>
-            <div>
-              <label className={lbl}>Budget max (€)</label>
-              <input className={inp} type="number" min={form.budget_min || 0} step="0.01" value={form.budget_max} onChange={e => set('budget_max', e.target.value)} placeholder="500 000" />
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={lbl}>Surface min (m²)</label>
-              <input className={inp} type="number" min="0" step="any" value={form.area_min} onChange={e => set('area_min', e.target.value)} placeholder="100" />
-            </div>
-            <div>
-              <label className={lbl}>Surface max (m²)</label>
-              <input className={inp} type="number" min={form.area_min || '0'} step="any" value={form.area_max} onChange={e => set('area_max', e.target.value)} placeholder="300" />
-            </div>
-          </div>
-
-          <CriteriaFields mode="buyer" inputStyle={inp} propertyType={form.property_type} values={criteria} onChange={setCriteria} />
-
-          {/* Localisation */}
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className={lbl}>District</label>
-              <select className={inp} value={form.district} onChange={e => { set('district', e.target.value); set('concelho', ''); set('freguesia', '') }}>
-                <option value="">— Tous —</option>
-                {getDistricts().map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Concelho</label>
-              <select className={inp} value={form.concelho} onChange={e => { set('concelho', e.target.value); set('freguesia', '') }} disabled={!form.district}>
-                <option value="">— Tous —</option>
-                {getConcelhos(form.district).map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={lbl}>Freguesia</label>
-              <select className={inp} value={form.freguesia} onChange={e => set('freguesia', e.target.value)} disabled={!form.district}>
-                <option value="">— Toutes —</option>
-                {getFreguesias(form.district, form.concelho).map(f => <option key={f} value={f}>{f}</option>)}
-              </select>
-            </div>
-          </div>
+          <LocationRows form={form} set={set} priorities={priorities} input={inp}/>
+          <CriteriaFields mode="buyer" priorities={priorities} inputStyle={inp} propertyType={types.join(',')} values={criteria} onChange={setCriteria} />
 
           {/* Notes */}
           <p className={section}>Notes</p>

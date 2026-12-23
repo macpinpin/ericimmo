@@ -6,7 +6,7 @@ import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
 import CriteriaFields from '@/components/CriteriaFields'
-import { getDistricts, getConcelhos, getFreguesias } from '@/lib/portugal'
+import { PriorityRow, LocationRows, usePriorities } from '@/components/PriorityRow'
 import { importListing, listingToPrefill, missingAfterImport, type ImportedListing, type PropertyPrefill } from '@/lib/import-listing'
 
 export type { PropertyPrefill }
@@ -57,6 +57,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
   const [importError, setImportError] = useState('')
   const [importInfo, setImportInfo] = useState<ReturnType<typeof importSummary> | null>(imported && !property ? importSummary(imported) : null)
 
+  const [error, setError] = useState('')
   const [hidden, setHidden] = useState<Set<string> | null>(null)
   useEffect(() => {
     let active = true
@@ -91,6 +92,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     ref: property?.ref || prefill.ref || '',
   })
   const [isOffmarket, setIsOffmarket] = useState(property?.is_offmarket ?? false)
+  const priorities = usePriorities(property?.priorities)
   const [criteria, setCriteria] = useState<CriteriaValues>(property?.criteria ?? {})
 
   async function uploadFiles(files: FileList | File[]) {
@@ -146,7 +148,6 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     setDragSortIdx(null)
   }
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
 
   function set(field: string, value: string) {
     setForm(prev => ({ ...prev, [field]: value }))
@@ -212,6 +213,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
       title: form.title,
       description: form.description || null,
       price: parseFloat(form.price),
+      priorities: priorities.values,
       type: form.type,
       status: form.status,
       location: form.location,
@@ -312,13 +314,12 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           </div>
 
           {/* Type + Statut */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Type *</label>
-              <select className={inputClass} value={form.type} onChange={e => set('type', e.target.value)}>
+          <div className="@container">
+            <PriorityRow code="type" title="Type de bien" fixed filled priorities={priorities} clear={()=>{}}>
+              <select aria-label="Type de bien" className={inputClass} value={form.type} onChange={e => set('type', e.target.value)}>
                 {PROPERTY_TYPES.map(type => <option key={type} value={type}>{PROPERTY_TYPE_LABELS[type]}</option>)}
               </select>
-            </div>
+            </PriorityRow>
             <div>
               <label className={labelClass}>Statut</label>
               <select className={inputClass} value={form.status} onChange={e => set('status', e.target.value)}>
@@ -342,11 +343,10 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           </button>
 
           {/* Prix + Réf */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Prix (€) *</label>
-              <input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => set('price', e.target.value)} required placeholder="350000" />
-            </div>
+          <div className="@container">
+            <PriorityRow code="budget" title="Prix (€)" fixed filled={!!form.price} priorities={priorities} clear={()=>{}}>
+              <input aria-label="Prix" className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => set('price', e.target.value)} required placeholder="350000" />
+            </PriorityRow>
             <div>
               <label className={labelClass}>Référence</label>
               <input className={inputClass} value={form.ref} onChange={e => set('ref', e.target.value)} placeholder="SAFTI:007718" />
@@ -359,70 +359,26 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
             <input className={inputClass} value={form.location} onChange={e => set('location', e.target.value)} required placeholder="Carvoeiro, Lagoa, Algarve" />
           </div>
 
-          {/* District / Concelho / Freguesia */}
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <label className={labelClass}>District</label>
-              <select className={inputClass} value={form.district} onChange={e => { set('district', e.target.value); set('concelho', ''); set('freguesia', '') }}>
-                <option value="">— Sélectionner —</option>
-                {getDistricts().map(d => <option key={d} value={d}>{d}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>Concelho</label>
-              <select className={inputClass} value={form.concelho} onChange={e => { set('concelho', e.target.value); set('freguesia', '') }} disabled={!form.district}>
-                <option value="">— {form.district ? 'Sélectionner' : 'Choisir district d\'abord'} —</option>
-                {getConcelhos(form.district).map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className={labelClass}>Freguesia</label>
-              <select className={inputClass} value={form.freguesia} onChange={e => set('freguesia', e.target.value)} disabled={!form.district}>
-                <option value="">— {form.district ? 'Sélectionner' : 'Choisir district d\'abord'} —</option>
-                {getFreguesias(form.district, form.concelho).map(f => <option key={f} value={f}>{f}</option>)}
-              </select>
-            </div>
+          <LocationRows form={form} set={set} priorities={priorities} input={inputClass}/>
+          <div className="@container">
+            <p className="mb-2 text-xs text-gray-500">Les priorités du bien départagent les biens à score égal. La surface brute privative ou, à défaut, la surface utile détermine la superficie.</p>
+            {([
+              ['area_bruta_privativa','Surface brute privative (m²)'],
+              ['area_bruta_dependente','Surface brute dépendante (m²)'],
+              ['area_utile','Surface utile (m²)'],
+              ['plot','Terrain (m²)'],
+              ['bedrooms','Chambres'],
+              ['bathrooms','Salles de bain'],
+              ['ano_construcao','Année de construction'],
+            ] as const).map(([code,title])=>hidden && !hidden.has(code) && (
+              <PriorityRow key={code} code={code} title={title} filled={form[code]!==''} priorities={priorities} clear={()=>set(code,'')}>
+                <input aria-label={title} className={inputClass} type="number" min={code==='ano_construcao'?1:0}
+                  max={code==='ano_construcao'?9999:undefined} step={code.startsWith('area_')||code==='plot'?'any':1}
+                  value={form[code]} onChange={e=>set(code,e.target.value)}/>
+              </PriorityRow>
+            ))}
           </div>
-
-          {/* Surfaces */}
-          <div className="grid grid-cols-2 gap-4">
-            {hidden && !hidden.has('area_bruta_privativa') && <div>
-              <label className={labelClass}>Surface brute privative (m²)</label>
-              <input className={inputClass} type="number" min="0" step="any" value={form.area_bruta_privativa} onChange={e => set('area_bruta_privativa', e.target.value)} placeholder="292" />
-            </div>}
-            {hidden && !hidden.has('area_bruta_dependente') && <div>
-              <label className={labelClass}>Surface brute dépendante (m²)</label>
-              <input className={inputClass} type="number" min="0" step="any" value={form.area_bruta_dependente} onChange={e => set('area_bruta_dependente', e.target.value)} placeholder="45" />
-            </div>}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            {hidden && !hidden.has('area_utile') && <div>
-              <label className={labelClass}>Surface utile (m²)</label>
-              <input className={inputClass} type="number" min="0" step="any" value={form.area_utile} onChange={e => set('area_utile', e.target.value)} placeholder="240" />
-            </div>}
-            {hidden && !hidden.has('plot') && <div>
-              <label className={labelClass}>Surface terrain (m²)</label>
-              <input className={inputClass} type="number" min="0" step="any" value={form.plot} onChange={e => set('plot', e.target.value)} placeholder="9140" />
-            </div>}
-          </div>
-
-          {/* Pièces et construction */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            {hidden && !hidden.has('bedrooms') && <div>
-              <label className={labelClass}>Chambres</label>
-              <input className={inputClass} type="number" min="0" value={form.bedrooms} onChange={e => set('bedrooms', e.target.value)} placeholder="5" />
-            </div>}
-            {hidden && !hidden.has('bathrooms') && <div>
-              <label className={labelClass}>Salles de bain</label>
-              <input className={inputClass} type="number" min="0" value={form.bathrooms} onChange={e => set('bathrooms', e.target.value)} placeholder="4" />
-            </div>}
-            {hidden && !hidden.has('ano_construcao') && <div className="col-span-2 sm:col-span-1">
-              <label className={labelClass} htmlFor="construction-year">Année de construction</label>
-              <input id="construction-year" className={inputClass} type="number" min="1" max="9999" value={form.ano_construcao} onChange={e => set('ano_construcao', e.target.value)} placeholder="2005" />
-            </div>}
-          </div>
-
-          <CriteriaFields mode="property" propertyType={form.type} values={criteria} onChange={setCriteria} />
+          <CriteriaFields mode="property" priorities={priorities} propertyType={form.type} values={criteria} onChange={setCriteria} />
 
           {/* Photos */}
           <div>

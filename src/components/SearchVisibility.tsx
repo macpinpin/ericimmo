@@ -48,7 +48,7 @@ export default function SearchVisibility({rows, reload, locked}: {
     <section className="rounded-2xl border border-gray-100 bg-white p-3 sm:p-6">
       <h2 className="text-lg font-bold">Utilisation des critères</h2>
       <p className="my-2 text-sm text-gray-600">Chaque case est enregistrée immédiatement. « Bien » commande la création et la modification sans effacer les valeurs. La recherche concerne le catalogue et les sites des agents.</p>
-      <p className="text-sm text-gray-600">Le prochain matching ignore les critères désactivés et recalcule le score sur les points actifs. Un critère supplémentaire activé est obligatoire si demandé, même à zéro point.</p>
+      <p className="text-sm text-gray-600">Le prochain calcul prend en compte les critères activés et renseignés sur la fiche acheteur. Un critère obligatoire non satisfait ne rapporte aucun point.</p>
       <p className="mt-2 text-xs text-gray-500">Un tiret indique un champ fixe ou indisponible. Pour proposer un filtre privé, vérifiez sa publication dans « Critères personnalisés ». Le matching nécessite la fiche acheteur.</p>
       <div role="status" className="my-2 min-h-5 text-sm text-green-800">{locked ? 'Terminez la modification en cours avant de changer les écrans.' : saving ? 'Enregistrement…' : notice}</div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

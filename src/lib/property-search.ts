@@ -32,7 +32,7 @@ export function filterProperties(
     if (filters.district && property.district !== filters.district) return false
     if (filters.concelho && property.concelho !== filters.concelho) return false
     if (filters.freguesia && property.freguesia !== filters.freguesia) return false
-    if (filters.type && property.type !== filters.type) return false
+    if (filters.type && !filters.type.split(',').includes(property.type)) return false
     if (filters.bedrooms.startsWith('T')) {
       if (property.bedrooms !== Number(filters.bedrooms.slice(1))) return false
     } else if (filters.bedrooms && (property.bedrooms ?? 0) < Number(filters.bedrooms)) return false

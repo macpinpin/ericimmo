@@ -55,6 +55,7 @@ assert.deepEqual(search({bedrooms:'1'}),[])
 assert.deepEqual(search({type:'land',minArea:'20'}),[])
 assert.deepEqual(search({type:'land',maxArea:'20'}),[{type:'land',plot:350}])
 assert.deepEqual(search({}, {lift:true}),[])
+assert.equal(search({type:'land,apartment'}).length,2)
 console.log('Public filters and matching OK')
 
 // Render the search and buyer forms with a synthetic catalogue.
@@ -64,7 +65,7 @@ const compiled = ts.transpileModule(fs.readFileSync('src/components/CriteriaFiel
   compilerOptions: { module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022, jsx:ts.JsxEmit.ReactJSX }
 }).outputText
 const fields = {}
-new Function('exports','require',compiled)(fields, name => name === '@/lib/property-criteria' ? {} : require(name))
+new Function('exports','require',compiled)(fields, name => name === '@/lib/property-criteria' || name === './PriorityRow' ? {} : require(name))
 const common = {category:'Pièces',property_types:[],on_buyer:true,on_search:true,on_property:true}
 const catalogue = {criteria:[
   {...common,code:'hangar',label:'Hangar',kind:'boolean',options:[]},

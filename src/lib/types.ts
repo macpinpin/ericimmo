@@ -15,6 +15,7 @@ export type Match = {
   property_id: string
   buyer_agent_id: string
   seller_agent_id: string
+  priority_ratio?: number
   score: number
   status: 'new' | 'seen' | 'dismissed'
   notified_at: string | null
@@ -30,6 +31,7 @@ export type Buyer = {
   personne_kind: 'physique' | 'morale'
   agent_identity: boolean
   shared_identity: boolean
+  priorities?: Record<string,number> | null
   criteria?: CriteriaValues
   id: string
   agent_id: string
@@ -42,6 +44,7 @@ export type Buyer = {
   nationality: string | null
   birthday: string | null
   source: string | null
+  property_types?: string[]
   property_type: string | null
   budget_min: number | null
   budget_max: number | null
@@ -80,6 +83,7 @@ export type Agent = {
 }
 
 export type Property = {
+  priorities?: Record<string,number> | null
   criteria?: CriteriaValues
   ano_construcao?: number | null
   id: string
