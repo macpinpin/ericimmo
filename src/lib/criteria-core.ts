@@ -17,6 +17,7 @@ export type Criterion = {
   on_buyer: boolean
   on_match: boolean
   options: string[]
+  builtin?: boolean
   created_by: string | null
 }
 type Range = { min?: number; max?: number }
@@ -42,7 +43,7 @@ export function matchesCriteria(property: Property, values: CriteriaValues, defi
     const requested = values[def.code]
     if (requested == null || requested === '' || (Array.isArray(requested) && !requested.length)) return true
     if (def.property_types.length && !def.property_types.includes(property.type)) return false
-    const actual = property.criteria?.[def.code]
+    const actual = def.builtin ? property[def.code as keyof Property] : property.criteria?.[def.code]
     if (Array.isArray(requested)) return Array.isArray(actual) && requested.every(item => actual.includes(item))
     if (typeof requested === 'object') {
       if (requested.min == null && requested.max == null) return true

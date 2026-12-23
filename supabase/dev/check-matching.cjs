@@ -22,6 +22,14 @@ assert.deepEqual(hidden,{...EMPTY_FILTERS,type:'villa'})
 const flat = { price:300000,type:'apartment',bedrooms:0,area_bruta_privativa:87.5,area_utile:80,
   criteria:{lift:false,terrace:9.75,view:['mer','ville'],exposure:'Sud',access:'Métro proche'} }
 const buyer = { property_type:'apartment',area_min:87.5,area_max:87.5 }
+const homes = [flat, {...flat, bedrooms:null}, {...flat, bedrooms:2,bathrooms:2},
+  {...flat, bedrooms:4,bathrooms:4}]
+const searchHomes = filters => filterProperties(homes,{...EMPTY_FILTERS,...filters},{},[])
+assert.deepEqual(searchHomes({bedrooms:'T0'}),[flat])
+assert.deepEqual(searchHomes({bedrooms:'T2',bathrooms:'2'}),[homes[2]])
+assert.deepEqual(searchHomes({bedrooms:'2'}),homes.slice(2))
+assert.deepEqual(searchHomes({bathrooms:'3+'}),[homes[3]])
+assert.deepEqual(searchHomes(visibleFilters({...EMPTY_FILTERS,bathrooms:'1'},new Set())),homes)
 const defs = ['lift','terrace','view','exposure','access'].map((code,i) =>
   ({ code, kind:['boolean','decimal','multiple','single','text'][i],on_search:true,on_match:true,property_types:['apartment'] }))
 const choices = {lift:false,terrace:{min:9.75,max:10},view:['mer'],exposure:'Sud',access:'métro'}

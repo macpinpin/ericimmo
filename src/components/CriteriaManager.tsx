@@ -25,7 +25,8 @@ function CriterionForm({ current, criteria, cancel, saved }: {
   saved: (name: string) => void
 }) {
   const categoryId = useId()
-  const [kind, setKind] = useState<Criterion['kind']>(current?.kind ?? 'boolean')
+  const [format, setKind] = useState<Criterion['kind'] | 'percent'>(current?.kind === 'decimal' && current.unit === '%' ? 'percent' : current?.kind ?? 'boolean')
+  const kind = format === 'percent' ? 'decimal' : format
   const [buyer, setBuyer] = useState(current?.on_buyer ?? true)
   const [match, setMatch] = useState(current?.on_match ?? false)
   const [saving, setSaving] = useState(false)
@@ -56,9 +57,9 @@ function CriterionForm({ current, criteria, cancel, saved }: {
       const result = await supabase.rpc('save_criterion', {
         p_code: current?.code ?? null,
         p_definition: {
-          label: name, category, kind, options, unit: field('unit') || null,
+          label: name, category, kind, options, unit: format === 'percent' ? '%' : field('unit') || null,
           property_types: form.getAll('property_types'),
-          on_property: true, on_search: form.has('on_search'), on_buyer: buyer, on_match: buyer && match,
+          on_property: current?.on_property ?? true, on_search: form.has('on_search'), on_buyer: buyer, on_match: buyer && match,
         },
       })
       if (result.error) {
@@ -87,12 +88,13 @@ function CriterionForm({ current, criteria, cancel, saved }: {
           <datalist id={categoryId}>{Array.from(categories, category => <option key={category} value={category} />)}</datalist>
         </label>
         <label className={label}>Format
-          <select className={input} value={kind} disabled={!!current}
-            onChange={event => setKind(event.target.value as Criterion['kind'])}>
+          <select className={input} value={format} disabled={!!current}
+            onChange={event => setKind(event.target.value as typeof format)}>
+            <option value="percent">Pourcentage (0 à 100 %)</option>
             {Object.entries(kinds).map(([code, title]) => <option key={code} value={code}>{title}</option>)}
           </select>
         </label>
-        {(kind === 'integer' || kind === 'decimal') && (
+        {(kind === 'integer' || format === 'decimal') && (
           <label className={label}>Unité (facultative)
             <input className={input} name="unit" maxLength={20} defaultValue={current?.unit ?? ''} placeholder="m²" />
           </label>
@@ -120,7 +122,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
         </fieldset>
         <fieldset className="space-y-2 text-sm text-gray-700">
           <legend className={label}>Utilisation</legend>
-          <p className="text-xs text-gray-500">Saisie sur la fiche du bien pour tous les agents.</p>
+          <p className="text-xs text-gray-500">La saisie sur le bien se règle dans le tableau des écrans.</p>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="accent-orange-500" name="on_search" defaultChecked={current?.on_search} />
             Publier sur les fiches publiques et proposer comme filtre
@@ -148,13 +150,14 @@ function CriterionForm({ current, criteria, cancel, saved }: {
   )
 }
 
-export default function CriteriaManager({ onSaved }: { onSaved?: () => void }) {
+export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () => void; onEditing?: (editing: boolean) => void }) {
   const { criteria, loading, error, reload } = useCriteria()
   const [edit, setEdit] = useState<Criterion | null | undefined>(undefined)
   const [notice, setNotice] = useState('')
 
   function open(criterion: Criterion | null) {
     setNotice('')
+    onEditing?.(true)
     setEdit(criterion)
   }
 
@@ -163,8 +166,9 @@ export default function CriteriaManager({ onSaved }: { onSaved?: () => void }) {
       <h2 className="mb-1 text-lg font-bold">Critères personnalisés</h2>
       <p className="mb-5 text-sm text-gray-500">Tous les SuperUsers peuvent modifier les critères personnalisés du catalogue.</p>
       {edit !== undefined ? (
-        <CriterionForm current={edit} criteria={criteria} cancel={() => setEdit(undefined)} saved={name => {
+        <CriterionForm current={edit} criteria={criteria} cancel={() => {setEdit(undefined); onEditing?.(false)}} saved={name => {
           setNotice(`Critère « ${name} » enregistré.`)
+          onEditing?.(false)
           setEdit(undefined)
           reload()
           onSaved?.()
@@ -180,7 +184,7 @@ export default function CriteriaManager({ onSaved }: { onSaved?: () => void }) {
             <>
               <button type="button" className={primary} onClick={() => open(null)}>Ajouter un critère</button>
               <ul className="mt-3 divide-y divide-gray-100">
-                {criteria.map(criterion => (
+                {criteria.filter(c => !c.builtin).map(criterion => (
                   <li key={criterion.code} className="flex items-center justify-between gap-2 py-3">
                     <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold">{criterion.label}{criterion.unit && ` (${criterion.unit})`}</p>

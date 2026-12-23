@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
@@ -56,6 +56,17 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
   const [importInfo, setImportInfo] = useState<ReturnType<typeof importSummary> | null>(imported && !property ? importSummary(imported) : null)
+
+  const [hidden, setHidden] = useState<Set<string> | null>(null)
+  useEffect(() => {
+    let active = true
+    supabase.from('criteres').select('code').eq('builtin',true).eq('on_property',false).then(({data,error}) => {
+      if (!active) return
+      if (error) setError('Impossible de charger les critères. Rechargez la page.')
+      else setHidden(new Set(data.map(row => row.code)))
+    })
+    return () => { active = false }
+  }, [])
 
   const [form, setForm] = useState({
     title: property?.title || prefill.title || '',
@@ -190,6 +201,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!hidden) return setError('Critères indisponibles. Rechargez la page.')
     setLoading(true)
     setError('')
 
@@ -333,7 +345,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelClass}>Prix (€) *</label>
-              <input className={inputClass} type="number" value={form.price} onChange={e => set('price', e.target.value)} required placeholder="350000" />
+              <input className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => set('price', e.target.value)} required placeholder="350000" />
             </div>
             <div>
               <label className={labelClass}>Référence</label>
@@ -374,40 +386,40 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
           {/* Surfaces */}
           <div className="grid grid-cols-2 gap-4">
-            <div>
+            {hidden && !hidden.has('area_bruta_privativa') && <div>
               <label className={labelClass}>Surface brute privative (m²)</label>
               <input className={inputClass} type="number" min="0" step="any" value={form.area_bruta_privativa} onChange={e => set('area_bruta_privativa', e.target.value)} placeholder="292" />
-            </div>
-            <div>
+            </div>}
+            {hidden && !hidden.has('area_bruta_dependente') && <div>
               <label className={labelClass}>Surface brute dépendante (m²)</label>
               <input className={inputClass} type="number" min="0" step="any" value={form.area_bruta_dependente} onChange={e => set('area_bruta_dependente', e.target.value)} placeholder="45" />
-            </div>
+            </div>}
           </div>
           <div className="grid grid-cols-2 gap-4">
-            <div>
+            {hidden && !hidden.has('area_utile') && <div>
               <label className={labelClass}>Surface utile (m²)</label>
               <input className={inputClass} type="number" min="0" step="any" value={form.area_utile} onChange={e => set('area_utile', e.target.value)} placeholder="240" />
-            </div>
-            <div>
+            </div>}
+            {hidden && !hidden.has('plot') && <div>
               <label className={labelClass}>Surface terrain (m²)</label>
               <input className={inputClass} type="number" min="0" step="any" value={form.plot} onChange={e => set('plot', e.target.value)} placeholder="9140" />
-            </div>
+            </div>}
           </div>
 
           {/* Pièces et construction */}
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-            <div>
+            {hidden && !hidden.has('bedrooms') && <div>
               <label className={labelClass}>Chambres</label>
               <input className={inputClass} type="number" min="0" value={form.bedrooms} onChange={e => set('bedrooms', e.target.value)} placeholder="5" />
-            </div>
-            <div>
+            </div>}
+            {hidden && !hidden.has('bathrooms') && <div>
               <label className={labelClass}>Salles de bain</label>
               <input className={inputClass} type="number" min="0" value={form.bathrooms} onChange={e => set('bathrooms', e.target.value)} placeholder="4" />
-            </div>
-            <div className="col-span-2 sm:col-span-1">
+            </div>}
+            {hidden && !hidden.has('ano_construcao') && <div className="col-span-2 sm:col-span-1">
               <label className={labelClass} htmlFor="construction-year">Année de construction</label>
               <input id="construction-year" className={inputClass} type="number" min="1" max="9999" value={form.ano_construcao} onChange={e => set('ano_construcao', e.target.value)} placeholder="2005" />
-            </div>
+            </div>}
           </div>
 
           <CriteriaFields mode="property" propertyType={form.type} values={criteria} onChange={setCriteria} />

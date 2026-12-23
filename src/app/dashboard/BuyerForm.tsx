@@ -251,11 +251,11 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={lbl}>Budget min (€)</label>
-              <input className={inp} type="number" value={form.budget_min} onChange={e => set('budget_min', e.target.value)} placeholder="100 000" />
+              <input className={inp} type="number" min="0" step="0.01" value={form.budget_min} onChange={e => set('budget_min', e.target.value)} placeholder="100 000" />
             </div>
             <div>
               <label className={lbl}>Budget max (€)</label>
-              <input className={inp} type="number" value={form.budget_max} onChange={e => set('budget_max', e.target.value)} placeholder="500 000" />
+              <input className={inp} type="number" min={form.budget_min || 0} step="0.01" value={form.budget_max} onChange={e => set('budget_max', e.target.value)} placeholder="500 000" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">

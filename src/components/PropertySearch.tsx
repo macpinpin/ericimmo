@@ -10,11 +10,13 @@ import type { Property } from '@/lib/types'
 import CriteriaFields from './CriteriaFields'
 
 const FILTER_LABELS: Record<string, Record<string, string>> = {
+  more: { fr: 'Filtres supplémentaires', pt: 'Mais filtros', en: 'More filters', de: 'Weitere Filter', nl: 'Meer filters', zh: '更多筛选条件' },
   district:  { fr: 'Province',       pt: 'Distrito',      en: 'District',       de: 'Bezirk',        nl: 'District',   zh: '地区' },
   concelho:  { fr: 'Commune',        pt: 'Concelho',      en: 'Municipality',   de: 'Gemeinde',      nl: 'Gemeente',   zh: '市镇' },
   freguesia: { fr: 'Village',        pt: 'Freguesia',     en: 'Parish',         de: 'Gemeindebezirk',nl: 'Parochie',   zh: '教区' },
   type:      { fr: 'Type de bien',   pt: 'Tipo de imóvel',en: 'Property type',  de: 'Immobilientyp', nl: 'Type woning',zh: '房产类型' },
-  bedrooms:  { fr: 'Chambres min.',  pt: 'Quartos mín.',  en: 'Min. bedrooms',  de: 'Mind. Zimmer',  nl: 'Min. slaapk.',zh: '最少卧室' },
+  bedrooms:  { fr: 'Chambres', pt: 'Quartos', en: 'Bedrooms', de: 'Schlafzimmer', nl: 'Slaapkamers', zh: '卧室' },
+  bathrooms: { fr: 'Salles de bains', pt: 'Casas de banho', en: 'Bathrooms', de: 'Badezimmer', nl: 'Badkamers', zh: '浴室' },
   minArea:   { fr: 'Surface min. (m²)', pt: 'Área mín. (m²)', en: 'Min. area (m²)', de: 'Mind. Fläche (m²)', nl: 'Min. opp. (m²)', zh: '最小面积 (m²)' },
   maxArea:   { fr: 'Surface max. (m²)', pt: 'Área máx. (m²)', en: 'Max. area (m²)', de: 'Max. Fläche (m²)', nl: 'Max. opp. (m²)', zh: '最大面积 (m²)' },
   minPrice:  { fr: 'Prix min. (€)',  pt: 'Preço mín. (€)',en: 'Min. price (€)', de: 'Min. Preis (€)', nl: 'Min. prijs (€)', zh: '最低价格 (€)' },
@@ -147,13 +149,21 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
             <span className={labelStyle}>{filterLabel('bedrooms', lang)}</span>
             <select className={inputStyle} value={filters.bedrooms} onChange={e => setFilter('bedrooms', e.target.value)}>
               <option value="">{filterLabel('allBeds', lang)}</option>
+              {[0,1,2,3].map(n => <option key={n} value={'T'+n}>T{n}</option>)}
               {[1,2,3,4,5].map(n => <option key={n} value={n}>{n}+</option>)}
+            </select>
+          </label>}
+          {visible.has('bathrooms') && <label className="flex-1 min-w-[120px]">
+            <span className={labelStyle}>{filterLabel('bathrooms', lang)}</span>
+            <select className={inputStyle} value={filters.bathrooms} onChange={e => setFilter('bathrooms', e.target.value)}>
+              <option value="">{filterLabel('allBeds', lang)}</option>
+              {['1','2','3+'].map(n => <option key={n}>{n}</option>)}
             </select>
           </label>}
           {(['minArea', 'maxArea', 'minPrice', 'maxPrice'] as const).filter(key => visible.has(filterCode(key))).map(key => (
             <label className="flex-1 min-w-[120px]" key={key}>
               <span className={labelStyle}>{filterLabel(key, lang)}</span>
-              <input className={inputStyle} type="number" step="any" value={filters[key]}
+              <input className={inputStyle} type="number" min="0" step="any" value={filters[key]}
                 onChange={e => setFilter(key, e.target.value)} placeholder={`Ex: ${placeholders[key]}`} />
             </label>
           ))}
@@ -164,7 +174,18 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
               ✕ {filterLabel('reset', lang)}
             </button>
           )}
-          <CriteriaFields mode="search" inputStyle={inputStyle} labelStyle={labelStyle} propertyType={filters.type} values={values} onChange={setValues} catalogue={catalogue} />
+          {catalogue.error || catalogue.loading ? (
+            <CriteriaFields mode="search" propertyType={filters.type} values={values} onChange={setValues} catalogue={catalogue} />
+          ) : catalogue.criteria.some(c => c.on_search && (!filters.type || !c.property_types.length || c.property_types.includes(filters.type))) && (
+            <details className="w-full border-t border-gray-200 pt-3">
+              <summary className="cursor-pointer text-sm font-medium text-gray-800 open:mb-4">
+                {filterLabel('more', lang)} ({Object.keys(values).length})
+              </summary>
+              <div className="pt-4">
+                <CriteriaFields mode="search" inputStyle={inputStyle} labelStyle={labelStyle} propertyType={filters.type} values={values} onChange={setValues} catalogue={catalogue} />
+              </div>
+            </details>
+          )}
         </div>
       </div>
     </div>

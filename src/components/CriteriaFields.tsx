@@ -105,9 +105,10 @@ function Field({ criterion, value, range, update, inputStyle: input = defaultInp
 
   const numeric = {
     type: 'number',
+    inputMode: kind === 'decimal' ? 'decimal' as const : 'numeric' as const,
     step: kind === 'decimal' ? 'any' : 1,
-    min: kind === 'year' ? 1 : undefined,
-    max: kind === 'year' ? 9999 : undefined,
+    min: kind === 'year' ? 1 : unit === '%' || criterion.builtin ? 0 : undefined,
+    max: kind === 'year' ? 9999 : unit === '%' ? 100 : undefined,
   }
   if (!range) {
     return (

@@ -3,7 +3,7 @@ import { matchesCriteria, propertyArea, type CriteriaValues, type Criterion } fr
 
 export const EMPTY_FILTERS = {
   district: '', concelho: '', freguesia: '', type: '', bedrooms: '',
-  minArea: '', maxArea: '', minPrice: '', maxPrice: '',
+  bathrooms: '', minArea: '', maxArea: '', minPrice: '', maxPrice: '',
 }
 
 export function visibleFilters(filters: typeof EMPTY_FILTERS, visible: Set<string>) {
@@ -33,7 +33,11 @@ export function filterProperties(
     if (filters.concelho && property.concelho !== filters.concelho) return false
     if (filters.freguesia && property.freguesia !== filters.freguesia) return false
     if (filters.type && property.type !== filters.type) return false
-    if (filters.bedrooms && (property.bedrooms ?? 0) < Number(filters.bedrooms)) return false
+    if (filters.bedrooms.startsWith('T')) {
+      if (property.bedrooms !== Number(filters.bedrooms.slice(1))) return false
+    } else if (filters.bedrooms && (property.bedrooms ?? 0) < Number(filters.bedrooms)) return false
+    if (filters.bathrooms === '3+' ? (property.bathrooms ?? 0) < 3
+      : filters.bathrooms && property.bathrooms !== Number(filters.bathrooms)) return false
     // En recherche publique, une surface inconnue est historiquement comparée à zéro.
     const area = propertyArea(property) ?? 0
     if (filters.minArea && area < Number(filters.minArea)) return false

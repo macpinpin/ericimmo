@@ -97,4 +97,56 @@ await db.exec("reset role");
 await assert.rejects(db.exec("delete from agents where email='third@example.invalid'"), /buyers_agent_id_fkey/);
 console.log('Buyer ownership, profile migration and RLS OK');
 console.log('Merge, agency and isolation OK');
+{
+const residential=fs.readFileSync('supabase/dev/20261222_residential_search.sql','utf8');
+await db.exec("reset ericimmo.criteria_target");
+await assert.rejects(db.exec(residential), /Cible DEV requise/);
+await db.exec("rollback; set ericimmo.criteria_target='zumzvmeewcdsihecwuck'");
+const before=await count('criteres');
+await db.exec(residential);
+const after=await count('criteres');
+assert.ok(after>before);
+await db.exec(residential);
+assert.equal(await count('criteres'),after);
+assert.equal(await count("criteres where code like 'res\\_%' and (on_match or match_weight<>0)"),0);
+await db.exec('set role anon');
+assert.equal(await count("search_filters where code in ('bathrooms','res_floor')"),2);
+assert.equal(await count("criteria_catalog where code='res_floor' and cardinality(options)=3"),1);
+assert.equal(await count("criteria_catalog where label='Piscine'"),0);
+await db.exec('reset role');
+await db.exec(fs.readFileSync('supabase/dev/20261223_criterion_screens.sql','utf8'));
+await assert.rejects(db.exec("select set_criterion_screen('bedrooms','property',false)"),{code:'42501'});
+await db.exec("update agents set superuser=true where email='third@example.invalid'; set role authenticated");
+await db.exec("select set_criterion_screen('bedrooms','property',false),set_criterion_screen('budget','match',false),set_criterion_screen('res_floor','search',false)");
+assert.equal(await count("criteres where code='bedrooms' and not on_property"),1);
+assert.equal(await count("criteres where code='budget' and match_paused and match_weight=30"),1);
+assert.equal(await count("search_filters where code='res_floor' and search_visible"),0);
+await db.exec("reset role");
+const score = async () => (await db.query(`select criteria_private.dev_match_score(
+  jsonb_populate_record(null::buyer_forms,'{"budget_max":100,"criteria":{"bathrooms":{"min":2}}}'),
+  jsonb_populate_record(null::property_forms,'{"price":500,"bathrooms":1,"criteria":{}}')) score`)).rows[0].score;
+assert.equal(await score(),100);
+await db.exec("select set_criterion_screen('bathrooms','match',true)");
+assert.equal(await score(),0);
+await db.exec("select set_criterion_screen('bathrooms','match',false)");
+assert.equal(await score(),100);
+await db.exec("select set_criterion_screen('budget','match',true)");
+assert.equal(await score(),0);
+await db.exec(`do $$
+declare c public.criteres; pid uuid;
+begin
+ c.kind:='decimal'; c.unit:='%';
+ assert criteria_private.valid_value(c,'12.75',false);
+ assert not criteria_private.valid_value(c,'101',false);
+ assert not criteria_private.valid_value(c,'{"min":-1}',true);
+ assert not criteria_private.valid_value(c,'"55"',false);
+ insert into properties(agent_id,title,status,price,location)
+ select account_id,'Test','draft',10,'Porto' from agents where email='third@example.invalid' returning id into pid;
+ perform criteria_private.write_values(pid,false,'{"type":"villa"}','{"res_garden":true}');
+ perform set_criterion_screen('res_garden','property',false);
+ perform criteria_private.write_values(pid,false,'{"type":"villa"}','{}');
+ assert exists(select from biens_criteres where property_id=pid and code='res_garden' and valeur='true');
+end $$;`);
+console.log('Residential search catalogue OK');
+}
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

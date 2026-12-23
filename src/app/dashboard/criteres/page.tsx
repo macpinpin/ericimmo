@@ -4,11 +4,11 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import CriteriaManager from '@/components/CriteriaManager'
-import SearchVisibility from '@/components/SearchVisibility'
+import SearchVisibility, { type ScreenRow } from '@/components/SearchVisibility'
 import { DEFAULT_WEIGHTS, WEIGHT_CODES, readWeights } from '@/lib/criteria-core'
 import { supabase } from '@/lib/supabase'
 
-type Row = {code: string; label: string; match_weight: number; builtin: boolean}
+type Row = ScreenRow
 type Fields = Record<string, string>
 const notes: Record<string, string> = {
   type: 'Un type demandé différent exclut le bien.',
@@ -20,7 +20,8 @@ const notes: Record<string, string> = {
 }
 const fields = (rows: Row[]) => Object.fromEntries(rows.map(row => [row.code, String(row.match_weight)]))
 
-function Scoring({ rows, reload }: { rows: Row[]; reload: () => void }) {
+function Scoring({ rows, reload, all }: { rows: Row[]; reload: () => void; all: Row[] }) {
+  const [editing,setEditing] = useState(false)
   const [saved, setSaved] = useState(() => fields(rows))
   const [values, setValues] = useState<Fields>(() => fields(rows))
   const [saving, setSaving] = useState(false)
@@ -69,6 +70,7 @@ function Scoring({ rows, reload }: { rows: Row[]; reload: () => void }) {
     order.indexOf(a.code)-order.indexOf(b.code) || a.label.localeCompare(b.label,'fr'))
   return (
     <>
+    <SearchVisibility rows={all} reload={reload} locked={dirty || saving || editing} />
     <form onSubmit={submit} className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-7">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Pondérations du matching</h2>
@@ -77,11 +79,11 @@ function Scoring({ rows, reload }: { rows: Row[]; reload: () => void }) {
         </output>
       </div>
       <p className="mt-2 text-sm text-gray-600">Le seuil reste fixé à 60 points. Les changements s’appliquent à tous les agents au prochain calcul manuel.</p>
-      <fieldset disabled={saving} className="mt-4 divide-y divide-gray-100">
-        {sorted.map(({code,label,builtin}) => (
+      <fieldset disabled={saving || editing} className="mt-4 divide-y divide-gray-100">
+        {sorted.map(({code,label,builtin,match_paused}) => (
           <label key={code} className="flex items-center justify-between gap-3 py-3">
-            <span className="min-w-0 break-words text-sm font-medium">{label}
-              <span className="mt-1 block text-xs font-normal text-gray-600">{!builtin
+            <span className="min-w-0 break-words text-sm font-medium">{label}{match_paused && " (suspendu)"}
+              <span className="mt-1 block text-xs font-normal text-gray-600">{!builtin || !order.includes(code)
                 ? 'Obligatoire si demandé, même à zéro point.'
                 : code === 'budget' ? `Tolérance de 15 % sur le maximum · ${oddBudget || invalid ? 'demi-score' : Number(values.budget)/2+' pts'}` : notes[code]}</span>
             </span>
@@ -107,14 +109,14 @@ function Scoring({ rows, reload }: { rows: Row[]; reload: () => void }) {
         <button disabled={saving || !dirty || !!warning} className="rounded-lg bg-orange-600 px-4 py-2.5 text-white hover:bg-orange-700 disabled:bg-gray-200 disabled:text-gray-500">
           {saving ? 'Enregistrement…' : 'Enregistrer les pondérations'}
         </button>
-        <button type="button" disabled={saving} onClick={()=>change(fields(rows.map(row=>({...row,match_weight:DEFAULT_WEIGHTS[row.code as keyof typeof DEFAULT_WEIGHTS] ?? 0}))))}>
+        <button type="button" disabled={saving || editing} onClick={()=>change(fields(rows.map(row=>({...row,match_weight:DEFAULT_WEIGHTS[row.code as keyof typeof DEFAULT_WEIGHTS] ?? 0}))))}>
           Barème initial
         </button>
         {dirty && <button type="button" disabled={saving} onClick={()=>change(saved)}>Annuler</button>}
       </div>
     </form>
     {dirty ? <p className="text-sm text-gray-600">Enregistrez ou annulez les pondérations avant de modifier les critères personnalisés.</p>
-      : <CriteriaManager onSaved={reload} />}
+      : <CriteriaManager onEditing={setEditing} onSaved={reload} />}
     </>
   )
 }
@@ -134,10 +136,10 @@ export default function CriteriaPage() {
       const agent = await supabase.from('agent_forms').select('superuser').eq('account_id',user.id).maybeSingle()
       if (!active) return
       if (!agent.data?.superuser) return router.replace('/dashboard')
-      const result = await supabase.from('criteres').select('code,label,builtin,match_weight').eq('on_match',true)
+      const result = await supabase.from('criteres').select('*').order('category').order('label')
       if (!active) return
       if (result.error) throw result.error
-      readWeights(result.data)
+      readWeights(result.data.filter(r=>r.on_match))
       setCatalog({rows:result.data,key:version})
     }
     void load().catch(()=>{if(active) setFailed(true)})
@@ -153,8 +155,7 @@ export default function CriteriaPage() {
       </header>
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <h1 className="text-2xl font-bold">Gestion des critères</h1>
-        <SearchVisibility key={'visibility-'+catalog.key} />
-        <Scoring key={catalog.key} rows={catalog.rows} reload={()=>setVersion(v=>v+1)} />
+        <Scoring key={catalog.key} all={catalog.rows} rows={catalog.rows.filter(r=>r.on_match)} reload={()=>setVersion(v=>v+1)} />
       </div>
     </main>
   )
