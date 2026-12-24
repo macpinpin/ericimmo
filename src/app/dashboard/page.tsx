@@ -8,6 +8,7 @@ import { hdImage } from '@/lib/hd-image'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
+import MatchProperty from './MatchProperty'
 import MatchDetail from './MatchDetail'
 import PropertyForm from './PropertyForm'
 import BuyerForm from './BuyerForm'
@@ -569,8 +570,9 @@ export default function DashboardPage() {
   const [buyerListFilters, setBuyerListFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const [colleagueFilters, setColleagueFilters] = useState<ListFilters>(DEFAULT_FILTERS)
 
+  const [selectedMatchProperty, setSelectedMatchProperty] = useState<Property | null>(null)
   const [matches, setMatches] = useState<Match[]>([])
-  const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>(isDev ? 'all' : 'new')
+  const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>('new')
   const [running, setRunning] = useState(false)
   const [matchNotice, setMatchNotice] = useState<{ error: boolean; text: string } | null>(null)
 
@@ -654,6 +656,7 @@ export default function DashboardPage() {
     if (running || !user) return
     setRunning(true)
     if (isDev) {
+      setMatchFilter('new')
       setMatchNotice(null)
       setTab('matches')
     }
@@ -674,7 +677,7 @@ export default function DashboardPage() {
       if (!await loadMatches(user.id)) return
       setTab('matches')
       if (isDev) {
-        setMatchFilter('all')
+        setMatchFilter('new')
         setMatchNotice({ error: false, text: summary })
       } else {
         alert(`Matching terminé — ${data.matched} nouveau(x) match(s) trouvé(s)`)
@@ -833,7 +836,7 @@ export default function DashboardPage() {
   const newMatchCount = matches.filter(m => m.status === 'new').length
 
   function getBuyerMatches(buyerId: string) {
-    return matches.filter(m => m.buyer_id === buyerId && m.status !== 'dismissed')
+    return matches.filter(m => m.buyer_id === buyerId && (isDev ? m.status === 'new' : m.status !== 'dismissed'))
   }
 
   if (loading) return (
@@ -921,7 +924,7 @@ export default function DashboardPage() {
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             Transactions
           </button>
-          <button onClick={() => setTab('matches')}
+          <button onClick={() => { setMatchFilter('new'); setTab('matches') }}
             className={`relative px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🔔 Matchs ({matches.length})
             {newMatchCount > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-orange-500 text-white rounded-full flex items-center justify-center">{newMatchCount}</span>}
@@ -1243,7 +1246,7 @@ export default function DashboardPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex flex-wrap gap-2">
                 {(['new', 'seen', 'all', 'dismissed'] as const).map(f => (
-                  <button key={f} onClick={() => setMatchFilter(f)}
+                  <button key={f} aria-pressed={matchFilter === f} onClick={() => setMatchFilter(f)}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${matchFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
                     {f === 'new' ? `🆕 Nouveaux (${matches.filter(m => m.status === 'new').length})` : f === 'seen' ? `✓ Vus (${matches.filter(m => m.status === 'seen').length})` : f === 'all' ? `Tous (${matches.length})` : `✕ Ignorés (${matches.filter(m => m.status === 'dismissed').length})`}
                   </button>
@@ -1253,7 +1256,7 @@ export default function DashboardPage() {
             {filteredMatches.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🔔</p>
-                <p className="text-gray-500">{isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
+                <p className="text-gray-500">{matchFilter === 'new' ? 'Aucun nouveau match' : isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
                 {!isDev && <p className="text-xs text-gray-400 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
               </div>
             ) : (
@@ -1301,8 +1304,12 @@ export default function DashboardPage() {
                                 </>
                               )}
                             </div>
-                            <div className="bg-green-50 rounded-xl p-3">
-                              <p className="text-xs font-bold text-green-400 uppercase tracking-wide mb-1">
+                            <div className="relative bg-green-50 rounded-xl p-3">
+                              {prop && <button type="button" aria-haspopup="dialog"
+                                aria-label={'Voir le bien · '+prop.title}
+                                onClick={() => setSelectedMatchProperty(prop)}
+                                className="absolute inset-0 cursor-pointer rounded-xl hover:bg-green-600/5 hover:ring-1 hover:ring-green-400 focus-visible:outline-2 focus-visible:outline-green-700" />}
+                              <p className="text-xs font-bold text-green-700 uppercase tracking-wide mb-1">
                                 {m.seller_agent_id === user?.id ? '🏡 Votre bien' : '🏡 Bien confrère'}
                               </p>
                               {prop ? (
@@ -1346,6 +1353,8 @@ export default function DashboardPage() {
           </>
         )}
       </div>
+
+      {selectedMatchProperty && <MatchProperty property={selectedMatchProperty} onClose={() => setSelectedMatchProperty(null)} />}
 
       {/* ── Onglet Invitations (admin only) ── */}
       {tab === 'invite' && isAdmin && (

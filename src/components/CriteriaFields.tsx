@@ -78,18 +78,16 @@ function Field({ criterion, value, range, update, inputStyle: input = defaultInp
     )
   }
 
-  if (kind === 'single' || kind === 'boolean') {
+  if (kind === 'single') {
     return (
       <label className="min-w-0">
         <span className={label}>{title}</span>
         <select className={input} value={String(value ?? '')} onChange={event => {
           const selected = event.target.value
-          update(selected === '' ? undefined : kind === 'boolean' ? selected === 'true' : selected)
+          update(selected === '' ? undefined : selected)
         }}>
-          <option value="">{!range ? 'Non renseigné' : kind === 'boolean' ? 'Pas important' : 'Peu importe'}</option>
-          {kind === 'boolean'
-            ? <><option value="true">Oui</option><option value="false">Non</option></>
-            : options.map(option => <option key={option} value={option}>{option}</option>)}
+          <option value="">{!range ? 'Non renseigné' : 'Peu importe'}</option>
+          {options.map(option => <option key={option} value={option}>{option}</option>)}
         </select>
       </label>
     )
@@ -178,11 +176,11 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
                 else next[code] = nextValue
                 onChange(next)
               }
-              if (mode === 'property' && kind === 'boolean') {
+              if (mode !== 'buyer' && kind === 'boolean') {
                 return <label key={code} className="flex min-h-12 cursor-pointer items-center gap-2 border-b border-gray-100 py-2 text-sm font-medium text-gray-800">
                   <input type="checkbox" className="size-4 shrink-0 accent-orange-600"
-                    checked={value === true} onChange={event => update(event.target.checked)} />
-                  <span>{label}{!criterion.on_match && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
+                    checked={value === true} onChange={event => update(event.target.checked || (mode === 'property' ? false : undefined))} />
+                  <span>{label}{mode === 'property' && !criterion.on_match && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
                 </label>
               }
               if (mode === 'buyer' && kind === 'boolean') {

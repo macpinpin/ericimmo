@@ -288,5 +288,17 @@ begin
  assert s.total=1 and s.satisfied=1 and s.possible=3 and s.earned=3,'unchecked garden';
 end $$;`);
 console.log('Unchecked buyer criterion excluded from points and counts OK');
+await db.exec(`do $$
+declare mid uuid; previous text;
+begin
+ perform criteria_private.run_dev_matching();
+ select id into strict mid from matches where buyer_agent_id=auth.uid() and dev_active limit 1;
+ foreach previous in array array['seen','dismissed'] loop
+   update matches set status=previous,dev_active=false where id=mid;
+   perform criteria_private.run_dev_matching();
+   assert exists(select from matches where id=mid and dev_active and status=previous),'status lost on recalculation';
+ end loop;
+end $$;`);
+console.log('Seen and ignored matches keep their status after reactivation OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

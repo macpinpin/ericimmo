@@ -76,17 +76,20 @@ const catalogue = {criteria:[
   {...common,code:'hangar',label:'Hangar',kind:'boolean',options:[]},
   {...common,code:'views',label:'Vue',kind:'multiple',options:['Mer','Parc']},
 ]}
-for (const mode of ['search']) {
-  for (const [value,expected] of [[undefined,'Pas important'],[false,'Non'],[true,'Oui']]) {
-    const html = renderToStaticMarkup(React.createElement(fields.default,{
-      mode,catalogue,values:{hangar:value,views:['Mer','Parc']},onChange:()=>{}
-    }))
-    assert.equal((html.match(/<select/g)||[]).length,2)
-    assert.doesNotMatch(html,/type="(checkbox|radio)"/)
-    assert.ok(html.includes('selected="">'+expected+'</option>'))
-    for (const item of ['Mer','Parc']) assert.ok(html.includes('aria-label="Retirer '+item+'"'))
-  }
+for (const value of [undefined,true]) {
+  const html = renderToStaticMarkup(React.createElement(fields.default,{
+    mode:'search',catalogue,values:{hangar:value,views:['Mer','Parc']},onChange:()=>{}
+  }))
+  assert.equal((html.match(/<select/g)||[]).length,1)
+  assert.equal((html.match(/type="checkbox"/g)||[]).length,1)
+  assert.equal(html.includes('checked=""'),value===true)
+  assert.doesNotMatch(html,/>Oui<|>Non<|Pas important|Hors matching/)
+  for (const item of ['Mer','Parc']) assert.ok(html.includes('aria-label="Retirer '+item+'"'))
 }
+const lifted = {...flat,criteria:{lift:true}}
+const pool = [flat,lifted,{...flat,criteria:{}}]
+assert.deepEqual(filterProperties(pool,EMPTY_FILTERS,{lift:true},defs),[lifted])
+assert.deepEqual(filterProperties(pool,EMPTY_FILTERS,{},defs),pool)
 for (const mode of ['property','buyer']) {
   const html = renderToStaticMarkup(React.createElement(fields.default,{
     mode,catalogue,values:{hangar:true},onChange:()=>{},
