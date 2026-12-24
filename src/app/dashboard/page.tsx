@@ -1,5 +1,6 @@
 'use client'
 
+import TabTiming from './TabTiming'
 import AccountSettings from './AccountSettings'
 
 import { useEffect, useRef, useState } from 'react'
@@ -923,7 +924,7 @@ export default function DashboardPage() {
         {/* Onglets */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
-          <button onClick={() => setTab('properties')}
+          <button data-properties-tab onClick={() => setTab('properties')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
           </button>
@@ -1356,6 +1357,7 @@ export default function DashboardPage() {
 
       {selectedMatchProperty && <MatchProperty property={selectedMatchProperty} onClose={() => setSelectedMatchProperty(null)} />}
 
+      {isDev && <TabTiming />}
       {/* ── Onglet Invitations (admin only) ── */}
       {tab === 'invite' && isAdmin && (
         <div className="max-w-5xl mx-auto px-6 py-8">
