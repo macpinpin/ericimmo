@@ -741,6 +741,7 @@ export default function DashboardPage() {
 
   const [selectedMatchProperty, setSelectedMatchProperty] = useState<Property | null>(null)
   const [matches, setMatches] = useState<Match[]>([])
+  const [matchesVisited, setMatchesVisited] = useState(false)
   const [buyerScope, setBuyerScope] = useState<BuyerScope>('all')
   const [propertyScope, setPropertyScope] = useState<BuyerScope>('all')
   const [propertySearch, setPropertySearch] = useState('')
@@ -750,6 +751,14 @@ export default function DashboardPage() {
   const [matchNotice, setMatchNotice] = useState<{ error: boolean; text: string } | null>(null)
 
   useEffect(() => { checkUser() }, [])
+  useEffect(() => {
+    // Switching between a long match list and a short property list must not
+    // resize every line of the dashboard when the scrollbar disappears.
+    const root = document.documentElement
+    const previous = root.style.scrollbarGutter
+    root.style.scrollbarGutter = 'stable'
+    return () => { root.style.scrollbarGutter = previous }
+  }, [])
 
   async function checkUser() {
     const { data: { user } } = await supabase.auth.getUser()
@@ -848,6 +857,7 @@ export default function DashboardPage() {
       if (!res.ok || data.error) throw new Error(data.error || 'Impossible de lancer le matching.')
       const summary = isDev ? devMatchSummary(data) : ''
       if (!await loadMatches(user.id)) return
+      setMatchesVisited(true)
       setTab('matches')
       if (isDev) {
         resetMatchFilters()
@@ -1008,7 +1018,21 @@ export default function DashboardPage() {
   const results = useMemo(() => matchResults(searchedMatches,user?.id,matchFilter,buyerScope,propertyScope),
     [searchedMatches,user?.id,matchFilter,buyerScope,propertyScope])
   const filteredMatches = results.rows
+  // Keep the existing cards when switching back to properties, without mounting
+  // a hidden list on first load. Filtering and status changes still update it.
+  const matchCards = useMemo(() => matchesVisited ? (
+    <div className="grid gap-4">
+      {filteredMatches.map(m => (
+        <MatchCard key={m.id} m={m} isMine={m.buyer_agent_id === user?.id}
+          buyer={m.buyer_agent_id === user?.id ? ownBuyers.get(m.buyer_id) : undefined}
+          ownProperty={m.seller_agent_id === user?.id}
+          updateMatchStatus={updateMatchStatus} setSelectedMatchProperty={setSelectedMatchProperty} />
+      ))}
+    </div>
+  ) : null, [matchesVisited, filteredMatches, ownBuyers, user?.id, updateMatchStatus])
+
   function resetMatchFilters() {
+    setMatchesVisited(true)
     setPropertyScope('all')
     setPropertySearch('')
     setBuyerScope('all')
@@ -1091,34 +1115,34 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           <button data-properties-tab onClick={() => setTab('properties')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
           </button>
           <button onClick={() => setTab('buyers')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             👤 Acheteurs ({buyers.length})
           </button>
           <button onClick={() => setTab('colleagues')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🤝 Collègues{!isDev && ' ('+colleagues.length+')'}
           </button>
           <button onClick={() => setTab('sales')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             Transactions
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
-            className={`relative px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`relative px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🔔 Matchs ({matches.length})
             {newMatchCount > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-orange-500 text-white rounded-full flex items-center justify-center">{newMatchCount}</span>}
           </button>
           {isAdmin && (
             <button onClick={() => setTab('invite')}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
               ✉️ Invitations
             </button>
           )}
           <button onClick={() => setTab('profile')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             👤 Mon Profil
           </button>
         </div>
@@ -1347,8 +1371,8 @@ export default function DashboardPage() {
         )}
 
         {/* ── Onglet Matchs ── */}
-        {tab === 'matches' && (
-          <>
+        {matchesVisited && (
+          <div hidden={tab !== 'matches'}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <input type="search" value={matchSearch} onChange={event => setMatchSearch(event.target.value)}
                 aria-label="Rechercher un acheteur ou un confrère" placeholder="Rechercher un acheteur ou un confrère…"
@@ -1390,17 +1414,8 @@ export default function DashboardPage() {
                 <p className="text-gray-500">{matchSearch.trim() || propertySearch.trim() ? 'Aucun match pour cette recherche' : matchFilter === 'new' ? 'Aucun nouveau match' : isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
                 {!isDev && <p className="text-xs text-gray-400 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
               </div>
-            ) : (
-              <div className="grid gap-4">
-                {filteredMatches.map(m => (
-                  <MatchCard key={m.id} m={m} isMine={m.buyer_agent_id === user?.id}
-                    buyer={m.buyer_agent_id === user?.id ? ownBuyers.get(m.buyer_id) : undefined}
-                    ownProperty={m.seller_agent_id === user?.id}
-                    updateMatchStatus={updateMatchStatus} setSelectedMatchProperty={setSelectedMatchProperty} />
-                ))}
-              </div>
-            )}
-          </>
+            ) : matchCards}
+          </div>
         )}
       </div>
 
