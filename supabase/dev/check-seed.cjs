@@ -273,5 +273,20 @@ begin
  assert not exists(select from jsonb_array_elements(detail->'rows') r where r ? 'propertyPriority');
 end $$;`);
 console.log('Buyer-only priorities OK');
+await db.exec(`do $$
+declare b buyer_forms; p property_forms; s record; payload jsonb;
+begin
+ select * into strict b from buyer_forms where agent_id=auth.uid() limit 1;
+ payload:=jsonb_build_object('agent_id',auth.uid(),'name','New buyer','first_name','New','last_name','buyer','status','cold','property_types','["villa"]'::jsonb);
+ p.type:='villa'; p.criteria:='{"res_garden":false}';
+ select * into strict b from public.save_buyer(b.id,payload||'{"priorities":{"res_garden":2}}'::jsonb,'{"res_garden":true}');
+ select * into s from criteria_private.priority_totals(b,p);
+ assert s.total=2 and s.satisfied=1 and s.possible=5 and s.earned=3,'checked garden';
+ select * into strict b from public.save_buyer(b.id,payload||'{"priorities":{}}'::jsonb,'{}');
+ assert not (b.criteria ? 'res_garden') and not (b.priorities ? 'res_garden');
+ select * into s from criteria_private.priority_totals(b,p);
+ assert s.total=1 and s.satisfied=1 and s.possible=3 and s.earned=3,'unchecked garden';
+end $$;`);
+console.log('Unchecked buyer criterion excluded from points and counts OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})

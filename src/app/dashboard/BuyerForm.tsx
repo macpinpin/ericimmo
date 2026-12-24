@@ -51,7 +51,9 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
 
   const priorities = usePriorities(buyer?.priorities)
   const [types,setTypes] = useState<string[]>(buyer?.property_types ?? (buyer?.property_type ? [buyer.property_type] : []))
-  const [criteria, setCriteria] = useState<CriteriaValues>(buyer?.criteria ?? {})
+  const [criteria, setCriteria] = useState<CriteriaValues>(() =>
+    Object.fromEntries(Object.entries(buyer?.criteria ?? {}).filter(([, value]) => value !== false))
+  )
   const [loading, setLoading] = useState(false)
   const { ask, dialog } = useDuplicateDialog()
   const [error, setError] = useState('')

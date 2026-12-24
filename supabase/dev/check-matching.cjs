@@ -97,7 +97,8 @@ for (const mode of ['property','buyer']) {
     assert.doesNotMatch(html,/Priorité|Obligatoire|<select|Non renseigné/)
     assert.match(html,/checked=""/)
   } else {
-    assert.ok(html.includes('selected="">Oui</option>'))
+    assert.doesNotMatch(html,/>Oui<|>Non<|Pas important|Non renseigné/)
+    assert.match(html,/checked=""/)
     assert.match(html,/selected="">2 · Important/)
   }
 }
@@ -108,6 +109,12 @@ for (const hangar of [undefined,false,true]) {
   }))
   assert.equal(html.includes('checked=""'),hangar===true)
   assert.doesNotMatch(html,/<select/)
+  const buyerHtml = renderToStaticMarkup(React.createElement(fields.default,{
+    mode:'buyer',catalogue,values,onChange:()=>{},priorities:{values:{},set:()=>{}}
+  }))
+  assert.equal(buyerHtml.includes('checked=""'),hangar===true)
+  assert.equal(buyerHtml.includes('selected="">1 · Obligatoire'),hangar===true)
+  assert.doesNotMatch(buyerHtml,/>Oui<|>Non<|Pas important|Non renseigné/)
   const defs = [...catalogue.criteria,{...catalogue.criteria[0],code:'hidden',on_property:false},
     {...catalogue.criteria[0],code:'other',property_types:['land']}]
   assert.deepEqual(core.propertyCriteriaForSave(values,defs,'villa'),{hangar:hangar===true})

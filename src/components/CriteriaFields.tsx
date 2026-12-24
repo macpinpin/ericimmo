@@ -185,13 +185,18 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
                   <span>{label}{!criterion.on_match && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
                 </label>
               }
+              if (mode === 'buyer' && kind === 'boolean') {
+                return <PriorityRow key={code} code={code} title={label} priorities={priorities}
+                  paused={!criterion.on_match} filled={value === true}
+                  choose={() => update(true)} clear={() => update()} />
+              }
               const control = <Field inputStyle={inputStyle} labelStyle={mode !== 'search' ? 'sr-only' : labelStyle}
                 key={code} criterion={criterion} value={value} range={mode !== 'property'} update={update} />
               if (mode === 'search') return control
               return <PriorityRow key={code} code={code} title={unit ? label+' ('+unit+')' : label}
                 priorities={mode === 'buyer' ? priorities : undefined} paused={!criterion.on_match}
                 filled={value != null && value !== '' && (!Array.isArray(value) || value.length > 0)}
-                clear={() => update()} choose={() => { if (kind === 'boolean') update(true) }}>
+                clear={() => update()}>
                 {control}
               </PriorityRow>
             })}
