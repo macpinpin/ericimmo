@@ -639,7 +639,7 @@ export default function DashboardPage() {
       .select('*, buyer:buyer_forms(*), property:property_forms(*), buyer_agent:agent_forms!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agent_forms!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
     if (isDev) query.eq('dev_active', true).gt('priority_ratio',0.5)
-      .order('priority_ratio',{ascending:false}).order('property_tie',{ascending:false})
+      .order('priority_ratio',{ascending:false})
     query.order('created_at', { ascending: false })
     const { data, error } = await query
     if (error && isDev) {

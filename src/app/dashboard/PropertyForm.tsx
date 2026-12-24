@@ -6,7 +6,7 @@ import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
 import CriteriaFields from '@/components/CriteriaFields'
-import { PriorityRow, LocationRows, usePriorities } from '@/components/PriorityRow'
+import { PriorityRow, LocationRows } from '@/components/PriorityRow'
 import { importListing, listingToPrefill, missingAfterImport, type ImportedListing, type PropertyPrefill } from '@/lib/import-listing'
 
 export type { PropertyPrefill }
@@ -92,7 +92,6 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     ref: property?.ref || prefill.ref || '',
   })
   const [isOffmarket, setIsOffmarket] = useState(property?.is_offmarket ?? false)
-  const priorities = usePriorities(property?.priorities)
   const [criteria, setCriteria] = useState<CriteriaValues>(property?.criteria ?? {})
 
   async function uploadFiles(files: FileList | File[]) {
@@ -213,7 +212,6 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
       title: form.title,
       description: form.description || null,
       price: parseFloat(form.price),
-      priorities: priorities.values,
       type: form.type,
       status: form.status,
       location: form.location,
@@ -315,7 +313,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
           {/* Type + Statut */}
           <div className="@container">
-            <PriorityRow code="type" title="Type de bien" fixed filled priorities={priorities} clear={()=>{}}>
+            <PriorityRow code="type" title="Type de bien" fixed filled clear={()=>{}}>
               <select aria-label="Type de bien" className={inputClass} value={form.type} onChange={e => set('type', e.target.value)}>
                 {PROPERTY_TYPES.map(type => <option key={type} value={type}>{PROPERTY_TYPE_LABELS[type]}</option>)}
               </select>
@@ -344,7 +342,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
           {/* Prix + Réf */}
           <div className="@container">
-            <PriorityRow code="budget" title="Prix (€)" fixed filled={!!form.price} priorities={priorities} clear={()=>{}}>
+            <PriorityRow code="budget" title="Prix (€)" fixed filled={!!form.price} clear={()=>{}}>
               <input aria-label="Prix" className={inputClass} type="number" min="0" step="0.01" value={form.price} onChange={e => set('price', e.target.value)} required placeholder="350000" />
             </PriorityRow>
             <div>
@@ -359,9 +357,9 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
             <input className={inputClass} value={form.location} onChange={e => set('location', e.target.value)} required placeholder="Carvoeiro, Lagoa, Algarve" />
           </div>
 
-          <LocationRows form={form} set={set} priorities={priorities} input={inputClass}/>
+          <LocationRows form={form} set={set} input={inputClass}/>
           <div className="@container">
-            <p className="mb-2 text-xs text-gray-500">Les priorités du bien départagent les biens à score égal. La surface brute privative ou, à défaut, la surface utile détermine la superficie.</p>
+            <p className="mb-2 text-xs text-gray-500">La surface brute privative ou, à défaut, la surface utile détermine la superficie.</p>
             {([
               ['area_bruta_privativa','Surface brute privative (m²)'],
               ['area_bruta_dependente','Surface brute dépendante (m²)'],
@@ -371,14 +369,14 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
               ['bathrooms','Salles de bain'],
               ['ano_construcao','Année de construction'],
             ] as const).map(([code,title])=>hidden && !hidden.has(code) && (
-              <PriorityRow key={code} code={code} title={title} filled={form[code]!==''} priorities={priorities} clear={()=>set(code,'')}>
+              <PriorityRow key={code} code={code} title={title} filled={form[code]!==''} clear={()=>set(code,'')}>
                 <input aria-label={title} className={inputClass} type="number" min={code==='ano_construcao'?1:0}
                   max={code==='ano_construcao'?9999:undefined} step={code.startsWith('area_')||code==='plot'?'any':1}
                   value={form[code]} onChange={e=>set(code,e.target.value)}/>
               </PriorityRow>
             ))}
           </div>
-          <CriteriaFields mode="property" priorities={priorities} propertyType={form.type} values={criteria} onChange={setCriteria} />
+          <CriteriaFields mode="property" propertyType={form.type} values={criteria} onChange={setCriteria} />
 
           {/* Photos */}
           <div>

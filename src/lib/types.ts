@@ -85,7 +85,6 @@ export type Agent = {
 }
 
 export type Property = {
-  priorities?: Record<string,number> | null
   criteria?: CriteriaValues
   ano_construcao?: number | null
   id: string

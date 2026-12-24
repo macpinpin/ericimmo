@@ -47,7 +47,7 @@ const colors = [
 export function PriorityRow({code, title, priorities, filled, clear, choose, fixed, children, paused}: {
   code: string
   title: string
-  priorities: ReturnType<typeof usePriorities>
+  priorities?: ReturnType<typeof usePriorities>
   filled: boolean
   clear: () => void
   choose?: () => void
@@ -57,36 +57,36 @@ export function PriorityRow({code, title, priorities, filled, clear, choose, fix
 }) {
   const [opened,setOpened] = useState(false)
   const checked = !!fixed || opened || filled
-  const level = checked ? priorities.values[code] ?? 1 : 0
-  return <div className="grid grid-cols-[minmax(0,1fr)_8.8rem] items-center gap-x-2 gap-y-1 border-b border-gray-100 py-2 @lg:grid-cols-[minmax(7rem,1fr)_minmax(9rem,1.3fr)_9rem]">
+  const level = checked && priorities ? priorities.values[code] ?? 1 : 0
+  return <div className={'grid items-center gap-x-2 gap-y-1 border-b border-gray-100 py-2 '+(priorities ? 'grid-cols-[minmax(0,1fr)_8.8rem] @lg:grid-cols-[minmax(7rem,1fr)_minmax(9rem,1.3fr)_9rem]' : 'grid-cols-1 @lg:grid-cols-[minmax(7rem,1fr)_minmax(9rem,1.3fr)]')}>
     <label className="flex min-h-9 items-center gap-2 text-sm font-medium text-gray-800">
       <input type="checkbox" checked={checked} disabled={fixed} className="size-4 shrink-0 accent-orange-600"
+        ref={node => { node?.setCustomValidity(checked && !filled && !fixed ? 'Précisez la valeur de ce critère ou décochez-le.' : '') }}
         onChange={e => {
           const active = e.target.checked
           setOpened(active)
-          priorities.set(code, active ? 1 : 0)
+          priorities?.set(code, active ? 1 : 0)
           if (active) choose?.()
           else clear()
         }}/>
       <span className="min-w-0 break-words">{title}{paused && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
     </label>
-    <div className="col-span-2 row-start-2 min-w-0 empty:hidden @lg:col-span-1 @lg:col-start-2 @lg:row-start-1">{checked && children}</div>
-    <select style={palette[level]} aria-label={'Priorité · '+title} disabled={!checked} value={level}
-      ref={node => { node?.setCustomValidity(checked && !filled && !fixed ? 'Précisez la valeur de ce critère ou décochez-le.' : '') }}
-      onChange={e => priorities.set(code,Number(e.target.value))}
+    <div className={'row-start-2 min-w-0 empty:hidden @lg:col-span-1 @lg:col-start-2 @lg:row-start-1 '+(priorities ? 'col-span-2' : '')}>{checked && children}</div>
+    {priorities && <select style={palette[level]} aria-label={'Priorité · '+title} disabled={!checked} value={level}
+      onChange={e => priorities?.set(code,Number(e.target.value))}
       className={'col-start-2 row-start-1 w-full rounded-lg border px-1 py-2 text-xs font-semibold @lg:col-start-3 '+colors[level]}>
       {!checked && <option value="0">Priorité</option>}
       <option value="1" style={palette[1]}>1 · Obligatoire</option>
       <option value="2" style={palette[2]}>2 · Important</option>
       <option value="3" style={palette[3]}>3 · Intéressant</option>
-    </select>
+    </select>}
   </div>
 }
 
 export function LocationRows({form, set, priorities, input}: {
   form: { district: string; concelho: string; freguesia: string }
   set: (field: string, value: string) => void
-  priorities: ReturnType<typeof usePriorities>
+  priorities?: ReturnType<typeof usePriorities>
   input: string
 }) {
   return <div className="@container">
@@ -96,8 +96,8 @@ export function LocationRows({form, set, priorities, input}: {
       const options = index === 0 ? getDistricts() : index === 1 ? getConcelhos(form.district) : getFreguesias(form.district,form.concelho)
       function change(value: string) {
         set(code,value)
-        if (index === 0) { set('concelho',''); priorities.set('concelho',0) }
-        if (index < 2) { set('freguesia',''); priorities.set('freguesia',0) }
+        if (index === 0) { set('concelho',''); priorities?.set('concelho',0) }
+        if (index < 2) { set('freguesia',''); priorities?.set('freguesia',0) }
       }
       return <PriorityRow key={code+(index ? form.district : "")+(index===2 ? form.concelho : "")} priorities={priorities} code={code} title={title} filled={!!form[code]} clear={()=>change('')}>
         <select className={input} aria-label={title} value={form[code]} onChange={e=>change(e.target.value)}>

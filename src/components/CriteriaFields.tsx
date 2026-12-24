@@ -168,7 +168,7 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
       {Array.from(groups, ([category, items]) => (
         <fieldset key={category} className="min-w-0">
           <legend className="mb-2 break-words text-xs font-bold uppercase tracking-widest text-gray-500">{category}</legend>
-          <div className={priorities ? '@container' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
+          <div className={mode !== 'search' ? '@container' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
             {items.map(criterion => {
               const {code,kind,label,unit} = criterion
               const value = values[code]
@@ -178,11 +178,11 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
                 else next[code] = nextValue
                 onChange(next)
               }
-              const control = <Field inputStyle={inputStyle} labelStyle={priorities ? 'sr-only' : labelStyle}
+              const control = <Field inputStyle={inputStyle} labelStyle={mode !== 'search' ? 'sr-only' : labelStyle}
                 key={code} criterion={criterion} value={value} range={mode !== 'property'} update={update} />
-              if (!priorities) return control
+              if (mode === 'search') return control
               return <PriorityRow key={code} code={code} title={unit ? label+' ('+unit+')' : label}
-                priorities={priorities} paused={!criterion.on_match}
+                priorities={mode === 'buyer' ? priorities : undefined} paused={!criterion.on_match}
                 filled={value != null && value !== '' && (!Array.isArray(value) || value.length > 0)}
                 clear={() => update()} choose={() => { if (kind === 'boolean') update(true) }}>
                 {control}

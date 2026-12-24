@@ -15,11 +15,10 @@ type Line = {
   buyerVisible: boolean
   propertyVisible: boolean
   buyerPriority: number | null
-  propertyPriority: number | null
   earned: number
   possible: number
 }
-type Detail = { rows: Line[]; earned: number; possible: number; tie: number | null }
+type Detail = { rows: Line[]; earned: number; possible: number }
 
 const number = new Intl.NumberFormat('fr-FR',{maximumFractionDigits: 5})
 const percent = new Intl.NumberFormat('fr-FR',{style:'percent',maximumFractionDigits:2})
@@ -39,7 +38,7 @@ function format(value: Value, row: Line): string {
 
 function Cell({line, buyer}: {line: Line; buyer: boolean}) {
   const visible = buyer ? line.buyerVisible : line.propertyVisible
-  const level = buyer ? line.buyerPriority : line.propertyPriority
+  const level = buyer ? line.buyerPriority : null
   return <td className="min-w-0 break-words p-2 align-top">
     <span className="mb-1 block text-xs text-gray-500 sm:hidden">{buyer ? 'Acheteur' : 'Bien'}</span>
     {visible ? format(buyer ? line.wanted : line.actual,line) : <em className="text-gray-500">Confidentiel</em>}
@@ -122,7 +121,6 @@ export default function MatchDetail({match}: {match: Match}) {
               </tr>)}
             </tbody>
           </table>}
-          <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-600">Les priorités du bien servent uniquement à départager les scores égaux.{detail.tie != null && ' Total de départage du bien · '+detail.tie+' pts.'}</p>
           {match.buyer_agent_id !== match.seller_agent_id &&
             <p className="mt-2 text-xs text-gray-500">L’identité et les coordonnées de l’acheteur ne sont pas partagées.
               {detail.rows.some(r=>!r.buyerVisible || !r.propertyVisible) && " Les champs de texte libre du confrère sont masqués."}</p>}

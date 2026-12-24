@@ -43,13 +43,13 @@ export default function CriteriaPage() {
       <div className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-8">
         <h1 className="text-2xl font-bold">Gestion des critères</h1>
         <section className="rounded-2xl bg-white p-5 text-sm">
-          <h2 className="font-bold">Priorités sur chaque fiche</h2>
+          <h2 className="font-bold">Priorités de l’acheteur</h2>
           <div className="my-3 flex flex-wrap gap-2 font-semibold">
             <span className="rounded-lg bg-green-50 p-2 text-green-900">1 · Obligatoire · 3 pts</span>
             <span className="rounded-lg bg-orange-50 p-2 text-orange-900">2 · Important · 2 pts</span>
             <span className="rounded-lg bg-red-50 p-2 text-red-900">3 · Intéressant · 1 pt</span>
           </div>
-          <p>Le score correspond aux points obtenus sur les points demandés par l’acheteur. Trois critères obligatoires sur cinq donnent 60 %. Seuls les résultats supérieurs à 50 % apparaissent. À égalité, les priorités du bien départagent les résultats.</p>
+          <p>Le score correspond aux points obtenus sur les points demandés par l’acheteur. Trois critères obligatoires sur cinq donnent 60 %. Seuls les résultats supérieurs à 50 % apparaissent. À score égal, les matchs les plus récents apparaissent en premier.</p>
         </section>
         <SearchVisibility rows={catalog.rows} reload={reload} locked={editing || catalog.key!==version}/>
         <CriteriaManager key={catalog.key} onSaved={reload} onEditing={setEditing}/>

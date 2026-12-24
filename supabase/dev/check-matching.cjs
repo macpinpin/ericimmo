@@ -64,14 +64,19 @@ const { renderToStaticMarkup } = require('react-dom/server')
 const compiled = ts.transpileModule(fs.readFileSync('src/components/CriteriaFields.tsx','utf8'), {
   compilerOptions: { module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022, jsx:ts.JsxEmit.ReactJSX }
 }).outputText
+const rows = {}
+const rowCode = ts.transpileModule(fs.readFileSync('src/components/PriorityRow.tsx','utf8'), {
+  compilerOptions: { module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022, jsx:ts.JsxEmit.ReactJSX }
+}).outputText
+new Function('exports','require',rowCode)(rows, name => name.startsWith('@/') ? {} : require(name))
 const fields = {}
-new Function('exports','require',compiled)(fields, name => name === '@/lib/property-criteria' || name === './PriorityRow' ? {} : require(name))
+new Function('exports','require',compiled)(fields, name => name === './PriorityRow' ? rows : name === '@/lib/property-criteria' ? {} : require(name))
 const common = {category:'Pièces',property_types:[],on_buyer:true,on_search:true,on_property:true}
 const catalogue = {criteria:[
   {...common,code:'hangar',label:'Hangar',kind:'boolean',options:[]},
   {...common,code:'views',label:'Vue',kind:'multiple',options:['Mer','Parc']},
 ]}
-for (const mode of ['search','buyer']) {
+for (const mode of ['search']) {
   for (const [value,expected] of [[undefined,'Pas important'],[false,'Non'],[true,'Oui']]) {
     const html = renderToStaticMarkup(React.createElement(fields.default,{
       mode,catalogue,values:{hangar:value,views:['Mer','Parc']},onChange:()=>{}
@@ -82,7 +87,17 @@ for (const mode of ['search','buyer']) {
     for (const item of ['Mer','Parc']) assert.ok(html.includes('aria-label="Retirer '+item+'"'))
   }
 }
-console.log('Search and buyer dropdowns OK')
+for (const mode of ['property','buyer']) {
+  const html = renderToStaticMarkup(React.createElement(fields.default,{
+    mode,catalogue,values:{hangar:true},onChange:()=>{},
+    priorities:mode==='buyer' ? {values:{hangar:2},set:()=>{}} : undefined
+  }))
+  assert.equal((html.match(/type="checkbox"/g)||[]).length,2)
+  assert.ok(html.includes('selected="">Oui</option>'))
+  if(mode==='property') assert.doesNotMatch(html,/Priorité|Obligatoire/)
+  else assert.match(html,/selected="">2 · Important/)
+}
+console.log('Search filters, property checkboxes and buyer priorities OK')
 
 // Role columns put X first on the first click and retain alphabetical tie-breaking.
 const { sortedPeople, nextOrder, roles } = require('../../src/lib/person-directory.ts')

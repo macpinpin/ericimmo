@@ -189,7 +189,7 @@ export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () =
                     <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold">{criterion.label}{criterion.unit && ` (${criterion.unit})`}</p>
                       <p className="text-xs text-gray-500">{criterion.category} · {kinds[criterion.kind]}</p>
-                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Priorité définie sur chaque fiche' : 'Hors matching'}</p>
+                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Priorité définie par l’acheteur' : 'Hors matching'}</p>
                     </div>
                     <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}
                       className="text-sm font-semibold text-orange-600 hover:underline">Modifier</button>

@@ -256,5 +256,20 @@ begin
  assert exists(select from matches where buyer_agent_id=auth.uid() and dev_active and criteria_satisfied=1 and criteria_total=1);
 end $$;`);
 console.log('Match counts, weighted score, refresh and insert OK');
+await db.exec(fs.readFileSync('supabase/dev/20261224115847_dev_buyer_only_priorities.sql','utf8'));
+await db.exec(`do $$
+declare p property_forms; mid uuid; detail jsonb;
+begin
+ perform set_criterion_screen('res_garden','property',true);
+ select * into strict p from public.save_property(null,jsonb_build_object('agent_id',auth.uid(),'title','Test','location','Porto','type','villa','price',150,'status','active','images','[]'::jsonb,'is_offmarket',false,'priorities','{"type":2}'::jsonb),'{"res_garden":true}');
+ assert p.priorities is null and p.criteria->>'res_garden'='true','property values';
+ perform criteria_private.run_dev_matching();
+ assert not exists(select from matches where property_tie is not null),'tie';
+ select id into strict mid from matches where dev_active and buyer_agent_id=auth.uid() limit 1;
+ detail:=public.dev_match_detail(mid);
+ assert not (detail ? 'tie') and (detail->'rows'->0) ? 'buyerPriority',detail;
+ assert not exists(select from jsonb_array_elements(detail->'rows') r where r ? 'propertyPriority');
+end $$;`);
+console.log('Buyer-only priorities OK');
 }
 await db.close()})().catch(e=>{console.error(e.stack);process.exit(1)})
