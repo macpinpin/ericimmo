@@ -23,6 +23,17 @@ export type Criterion = {
 type Range = { min?: number; max?: number }
 export type CriteriaValues = Record<string, string | string[] | number | boolean | Range>
 
+// An untouched checkbox on a property also represents an explicit negative.
+export function propertyCriteriaForSave(values: CriteriaValues, definitions: Criterion[], type: string) {
+  const result = { ...values }
+  for (const def of definitions) {
+    if (!def.on_property || def.kind !== 'boolean') continue
+    if (def.property_types.length && !def.property_types.includes(type)) continue
+    result[def.code] = values[def.code] === true
+  }
+  return result
+}
+
 export function propertyArea(property: Pick<Property, 'area_bruta_privativa' | 'area_utile'>) {
   return property.area_bruta_privativa || property.area_utile || null
 }

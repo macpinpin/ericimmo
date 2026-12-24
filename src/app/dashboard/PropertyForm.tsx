@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
-import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/property-criteria'
+import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, useCriteria, propertyCriteriaForSave, type CriteriaValues } from '@/lib/property-criteria'
 import CriteriaFields from '@/components/CriteriaFields'
 import { PriorityRow, LocationRows } from '@/components/PriorityRow'
 import { importListing, listingToPrefill, missingAfterImport, type ImportedListing, type PropertyPrefill } from '@/lib/import-listing'
@@ -92,6 +92,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     ref: property?.ref || prefill.ref || '',
   })
   const [isOffmarket, setIsOffmarket] = useState(property?.is_offmarket ?? false)
+  const catalogue = useCriteria()
   const [criteria, setCriteria] = useState<CriteriaValues>(property?.criteria ?? {})
 
   async function uploadFiles(files: FileList | File[]) {
@@ -201,7 +202,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!hidden) return setError('Critères indisponibles. Rechargez la page.')
+    if (!hidden || catalogue.loading || catalogue.error) return setError('Critères indisponibles. Rechargez la page.')
     setLoading(true)
     setError('')
 
@@ -236,7 +237,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     const result = await supabase.rpc('save_property', {
       p_id: property?.id ?? null,
       p_values: payload,
-      p_criteria: criteria,
+      p_criteria: propertyCriteriaForSave(criteria, catalogue.criteria, form.type),
     }).single<Property>()
 
     if (result.error) {
@@ -376,7 +377,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
               </PriorityRow>
             ))}
           </div>
-          <CriteriaFields mode="property" propertyType={form.type} values={criteria} onChange={setCriteria} />
+          <CriteriaFields mode="property" catalogue={catalogue} propertyType={form.type} values={criteria} onChange={setCriteria} />
 
           {/* Photos */}
           <div>
@@ -502,7 +503,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <div className="flex gap-3 pt-2">
             <button
               type="submit"
-              disabled={loading || uploading}
+              disabled={loading || uploading || catalogue.loading || !!catalogue.error}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors"
             >
               {loading ? 'Enregistrement…' : property ? 'Enregistrer les modifications' : 'Ajouter le bien'}

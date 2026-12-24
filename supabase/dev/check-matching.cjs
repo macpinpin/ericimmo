@@ -93,9 +93,24 @@ for (const mode of ['property','buyer']) {
     priorities:mode==='buyer' ? {values:{hangar:2},set:()=>{}} : undefined
   }))
   assert.equal((html.match(/type="checkbox"/g)||[]).length,2)
-  assert.ok(html.includes('selected="">Oui</option>'))
-  if(mode==='property') assert.doesNotMatch(html,/Priorité|Obligatoire/)
-  else assert.match(html,/selected="">2 · Important/)
+  if(mode==='property') {
+    assert.doesNotMatch(html,/Priorité|Obligatoire|<select|Non renseigné/)
+    assert.match(html,/checked=""/)
+  } else {
+    assert.ok(html.includes('selected="">Oui</option>'))
+    assert.match(html,/selected="">2 · Important/)
+  }
+}
+for (const hangar of [undefined,false,true]) {
+  const values = hangar === undefined ? {} : {hangar}
+  const html = renderToStaticMarkup(React.createElement(fields.default,{
+    mode:'property',catalogue,values,onChange:()=>{}
+  }))
+  assert.equal(html.includes('checked=""'),hangar===true)
+  assert.doesNotMatch(html,/<select/)
+  const defs = [...catalogue.criteria,{...catalogue.criteria[0],code:'hidden',on_property:false},
+    {...catalogue.criteria[0],code:'other',property_types:['land']}]
+  assert.deepEqual(core.propertyCriteriaForSave(values,defs,'villa'),{hangar:hangar===true})
 }
 console.log('Search filters, property checkboxes and buyer priorities OK')
 

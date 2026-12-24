@@ -263,6 +263,8 @@ begin
  perform set_criterion_screen('res_garden','property',true);
  select * into strict p from public.save_property(null,jsonb_build_object('agent_id',auth.uid(),'title','Test','location','Porto','type','villa','price',150,'status','active','images','[]'::jsonb,'is_offmarket',false,'priorities','{"type":2}'::jsonb),'{"res_garden":true}');
  assert p.priorities is null and p.criteria->>'res_garden'='true','property values';
+ select * into strict p from public.save_property(p.id,jsonb_build_object('agent_id',auth.uid(),'title','Test','location','Porto','type','villa','price',150,'status','active','images','[]'::jsonb,'is_offmarket',false),'{"res_garden":false}');
+ assert p.criteria->'res_garden'='false'::jsonb,'unchecked property value';
  perform criteria_private.run_dev_matching();
  assert not exists(select from matches where property_tie is not null),'tie';
  select id into strict mid from matches where dev_active and buyer_agent_id=auth.uid() limit 1;
