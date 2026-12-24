@@ -192,3 +192,22 @@ console.log('Agent relations: search, all six sorts, missing and multiple seller
   for (const q of ['secret','private@','444555']) assert.deepEqual(find(q),[])
   console.log('Buyer search and partner privacy OK')
 }
+
+{
+  const {filterMatchProperties,matchResults} = require('../../src/lib/match-buyers.ts')
+  const own = {status:'new',buyer_agent_id:'me',seller_agent_id:'me',property:{title:'Villa',location:'Bruxelles',ref:'REF-11'}}
+  const other = {...own,seller_agent_id:'them',property:{title:'Maison rénovée',concelho:'Faro',ref:'REF-22'}}
+  const incoming = {...own,buyer_agent_id:'them'}
+  const seen = {...own,status:'seen'}
+  const ignored = {...other,status:'dismissed'}
+  const all = [own,other,incoming,seen,ignored]
+  assert.deepEqual(filterMatchProperties([...all,{property:null}],'faro renovee'),[other,ignored])
+  assert.deepEqual(filterMatchProperties(all,'ref-11'),[own,incoming,seen])
+  assert.deepEqual(matchResults(all,'me','seen','all','mine').rows,[own,incoming])
+  assert.deepEqual(matchResults(all,'me','all','all','partners').rows,[other])
+  assert.deepEqual(matchResults(all,'me','new','mine','partners').rows,[other])
+  assert.deepEqual(matchResults(all,'me','new','partners','mine').rows,[incoming])
+  assert.equal(matchResults(all,'me','new','partners','all').propertyPartners,0)
+  assert.deepEqual(matchResults(all,'me','seen','all','all').rows,[seen])
+  console.log('Property search, combined ownership, counts and new status OK')
+}

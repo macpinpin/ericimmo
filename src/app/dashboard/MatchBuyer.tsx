@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { PROPERTY_TYPE_LABELS } from '@/lib/criteria-core'
 import type { Buyer, Match } from '@/lib/types'
@@ -18,6 +18,10 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
   const own = mine && buyer?.agent_id === match.buyer_agent_id ? buyer : undefined
   const agent = mine ? null : match.buyer_agent
   const dialog = useRef<HTMLDialogElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (visible && !dialog.current?.open) dialog.current?.showModal()
+  }, [visible])
   const title = useId()
   const request = useRef(0)
   const [lines,setLines] = useState<Line[] | null>(null)
@@ -34,7 +38,7 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
     const current = ++request.current
     setLines(null)
     setFailed(false)
-    if (!dialog.current?.open) dialog.current?.showModal()
+    setVisible(true)
     try {
       const {data,error} = await supabase.rpc('dev_match_detail',{p_match:match.id})
       if (error || !Array.isArray(data?.rows)) throw error
@@ -54,7 +58,7 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
         own.budget_max && own.budget_max.toLocaleString('fr-FR')+' € max'].filter(Boolean).join(' · ')}</p>
     </> : <><p className="text-xs italic text-gray-600">{mine ? 'Fiche indisponible' : 'Identité et coordonnées confidentielles'}</p>{partner}</>}
 
-    <dialog ref={dialog} aria-labelledby={title} onClose={() => { request.current++; setLines(null) }}
+    {visible && <dialog ref={dialog} aria-labelledby={title} onClose={() => { setVisible(false); request.current++; setLines(null) }}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       className="m-auto max-h-[88dvh] w-[min(40rem,94vw)] overflow-auto overscroll-contain rounded-2xl bg-white text-gray-900 shadow-xl backdrop:bg-gray-950/45">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-gray-100 bg-white px-5 py-3">
@@ -81,6 +85,6 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
               </tr>)}
             </tbody></table>}
       </div>
-    </dialog>
+    </dialog>}
   </div>
 }

@@ -3,14 +3,14 @@
 import TabTiming from './TabTiming'
 import AccountSettings from './AccountSettings'
 
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { hdImage } from '@/lib/hd-image'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import MatchBuyer from './MatchBuyer'
-import { filterMatchBuyers, type BuyerScope } from '@/lib/match-buyers'
+import { filterMatchBuyers, filterMatchProperties, matchResults, type BuyerScope } from '@/lib/match-buyers'
 import MatchProperty from './MatchProperty'
 import MatchDetail from './MatchDetail'
 import PropertyForm from './PropertyForm'
@@ -524,7 +524,7 @@ function ProfileTab({ userId }: { userId: string }) {
 
 function ScoreBar({ match }: { match: Match }) {
   const score = match.priority_ratio != null ? match.priority_ratio * 100 : match.score
-  const label = score.toLocaleString('fr-FR', { maximumFractionDigits: 2 })
+  const label = percentLabel.format(score)
   const { criteria_satisfied: satisfied, criteria_total: total } = match
   const counted = isDev && satisfied != null && total != null && total > 0
   const color = score >= 80 ? 'bg-green-400' : score >= 60 ? 'bg-orange-400' : 'bg-gray-300'
@@ -542,6 +542,75 @@ function ScoreBar({ match }: { match: Match }) {
     </div>
   )
 }
+
+const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+const percentLabel = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
+
+const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, updateMatchStatus, setSelectedMatchProperty}: {
+  m: Match
+  buyer?: Buyer
+  isMine: boolean
+  ownProperty: boolean
+  updateMatchStatus: (id: string, status: 'seen' | 'dismissed') => void
+  setSelectedMatchProperty: (property: Property) => void
+}) {
+  const prop = m.property
+  return (
+    <div className={`[content-visibility:auto] [contain-intrinsic-block-size:auto_208px] bg-white rounded-xl border p-5 ${m.status === 'new' ? 'border-orange-200 shadow-sm shadow-orange-50' : 'border-gray-100'}`}>
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
+            <ScoreBar match={m} />
+            {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
+            <span className="text-xs text-gray-400">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <MatchBuyer match={m} mine={isMine} buyer={buyer} />
+            <div className="relative bg-green-50 rounded-xl p-3">
+              {prop && <button type="button" aria-haspopup="dialog"
+                aria-label={'Voir le bien · '+prop.title}
+                onClick={() => setSelectedMatchProperty(prop)}
+                className="absolute inset-0 cursor-pointer rounded-xl hover:bg-green-600/5 hover:ring-1 hover:ring-green-400 focus-visible:outline-2 focus-visible:outline-green-700" />}
+              <p className="text-xs font-bold text-green-700 uppercase tracking-wide mb-1">
+                {ownProperty ? '🏡 Votre bien' : '🏡 Bien confrère'}
+              </p>
+              {prop ? (
+                <>
+                  <p className="font-semibold text-sm text-gray-900">{prop.title}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">
+                    {prop.location} · {euros.format(prop.price)}
+                  </p>
+                </>
+              ) : <p className="text-xs text-gray-400 italic">{isDev ? 'Détails du bien confidentiels' : '—'}</p>}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2 sm:flex-col sm:shrink-0">
+          {isDev && <MatchDetail match={m}/>}
+          {m.status === 'new' && (
+            <button onClick={() => updateMatchStatus(m.id, 'seen')}
+              className="text-xs px-4 py-2 bg-green-50 text-green-600 rounded-lg font-semibold hover:bg-green-100 transition-colors">
+              ✓ Marquer comme vu
+            </button>
+          )}
+          {m.status !== 'dismissed' && (
+            <button onClick={() => updateMatchStatus(m.id, 'dismissed')}
+              className="text-xs px-4 py-2 bg-gray-50 text-gray-400 rounded-lg font-medium hover:bg-gray-100 transition-colors">
+              ✕ Ignorer
+            </button>
+          )}
+          {m.status === 'dismissed' && (
+            <button onClick={() => updateMatchStatus(m.id, 'seen')}
+              className="text-xs px-4 py-2 bg-gray-50 text-gray-500 rounded-lg font-medium hover:bg-gray-100 transition-colors">
+              ↩ Restaurer
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+})
 
 export default function DashboardPage() {
   const router = useRouter()
@@ -576,6 +645,8 @@ export default function DashboardPage() {
   const [selectedMatchProperty, setSelectedMatchProperty] = useState<Property | null>(null)
   const [matches, setMatches] = useState<Match[]>([])
   const [buyerScope, setBuyerScope] = useState<BuyerScope>('all')
+  const [propertyScope, setPropertyScope] = useState<BuyerScope>('all')
+  const [propertySearch, setPropertySearch] = useState('')
   const [matchSearch, setMatchSearch] = useState('')
   const [matchFilter, setMatchFilter] = useState<'all' | 'new' | 'seen' | 'dismissed'>('new')
   const [running, setRunning] = useState(false)
@@ -697,7 +768,7 @@ export default function DashboardPage() {
     }
   }
 
-  async function updateMatchStatus(id: string, status: 'seen' | 'dismissed') {
+  const updateMatchStatus = useCallback(async (id: string, status: 'seen' | 'dismissed') => {
     const query = supabase.from('matches').update({ status }).eq('id', id)
     if (isDev) {
       const { error } = await query.eq('dev_active', true).select('id').single()
@@ -707,7 +778,7 @@ export default function DashboardPage() {
       }
     } else await query
     setMatches(prev => prev.map(m => m.id === id ? { ...m, status } : m))
-  }
+  }, [])
 
   async function deleteProperty(id: string) {
     if (!confirm('Supprimer ce bien ?')) return
@@ -831,25 +902,26 @@ export default function DashboardPage() {
     setEditBuyer(null)
   }
 
-  const drafts = mandates.filter(m => !m.property_id)
-  const mandateByProperty = Object.fromEntries(mandates.filter(m => m.property_id).map(m => [m.property_id!, m]))
-  const filteredProperties = applyListFilters(properties, propertyFilters, PROPERTY_LIST)
-  const statusBuyers = buyerFilter === 'all' ? buyers : buyers.filter(b => b.status === buyerFilter)
-  const filteredBuyers = applyListFilters(statusBuyers, buyerListFilters, BUYER_LIST)
-  const filteredColleagues = applyListFilters(colleagues, colleagueFilters, COLLEAGUE_LIST)
-  const ownBuyers = new Map(buyers.filter(b => b.agent_id === user?.id).map(b => [b.id,b]))
-  const searchedMatches = filterMatchBuyers(matches, ownBuyers, user?.id, matchSearch)
-  const fresh = searchedMatches.filter(m => m.status === 'new')
-  const mineCount = fresh.filter(m => m.buyer_agent_id === user?.id).length
-  const filteredMatches = searchedMatches.filter(m =>
-    (matchFilter === 'all' || m.status === matchFilter) &&
-    (buyerScope === 'all' || (buyerScope === 'mine') === (m.buyer_agent_id === user?.id)))
+  const drafts = useMemo(() => mandates.filter(m => !m.property_id), [mandates])
+  const mandateByProperty = useMemo(() => Object.fromEntries(mandates.filter(m => m.property_id).map(m => [m.property_id!, m])), [mandates])
+  const filteredProperties = useMemo(() => applyListFilters(properties, propertyFilters, PROPERTY_LIST), [properties, propertyFilters])
+  const statusBuyers = useMemo(() => buyerFilter === 'all' ? buyers : buyers.filter(b => b.status === buyerFilter), [buyers,buyerFilter])
+  const filteredBuyers = useMemo(() => applyListFilters(statusBuyers, buyerListFilters, BUYER_LIST), [statusBuyers,buyerListFilters])
+  const filteredColleagues = useMemo(() => applyListFilters(colleagues, colleagueFilters, COLLEAGUE_LIST), [colleagues,colleagueFilters])
+  const ownBuyers = useMemo(() => new Map(buyers.filter(b => b.agent_id === user?.id).map(b => [b.id,b])), [buyers,user?.id])
+  const searchedMatches = useMemo(() => filterMatchProperties(filterMatchBuyers(matches, ownBuyers, user?.id, matchSearch), propertySearch),
+    [matches,ownBuyers,user?.id,matchSearch,propertySearch])
+  const results = useMemo(() => matchResults(searchedMatches,user?.id,matchFilter,buyerScope,propertyScope),
+    [searchedMatches,user?.id,matchFilter,buyerScope,propertyScope])
+  const filteredMatches = results.rows
   function resetMatchFilters() {
+    setPropertyScope('all')
+    setPropertySearch('')
     setBuyerScope('all')
     setMatchSearch('')
     setMatchFilter('new')
   }
-  const newMatchCount = matches.filter(m => m.status === 'new').length
+  const newMatchCount = useMemo(() => matches.filter(m => m.status === 'new').length, [matches])
 
   function getBuyerMatches(buyerId: string) {
     return matches.filter(m => m.buyer_id === buyerId && (isDev ? m.status === 'new' : m.status !== 'dismissed'))
@@ -925,34 +997,34 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           <button data-properties-tab onClick={() => setTab('properties')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
           </button>
           <button onClick={() => setTab('buyers')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             👤 Acheteurs ({buyers.length})
           </button>
           <button onClick={() => setTab('colleagues')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🤝 Collègues{!isDev && ' ('+colleagues.length+')'}
           </button>
           <button onClick={() => setTab('sales')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             Transactions
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
-            className={`relative px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`relative px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🔔 Matchs ({matches.length})
             {newMatchCount > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-orange-500 text-white rounded-full flex items-center justify-center">{newMatchCount}</span>}
           </button>
           {isAdmin && (
             <button onClick={() => setTab('invite')}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
               ✉️ Invitations
             </button>
           )}
           <button onClick={() => setTab('profile')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold transition-colors ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             👤 Mon Profil
           </button>
         </div>
@@ -1025,7 +1097,7 @@ export default function DashboardPage() {
               <div className="grid gap-4">
                 {filteredProperties.map(p => (
                   <div key={p.id} className="bg-white rounded-xl border border-gray-100 p-5 flex items-center gap-5">
-                    {p.images?.[0] && <img src={p.images[0]} alt={p.title} className="w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
+                    {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="font-semibold text-gray-900 truncate">{p.title}</h3>
@@ -1033,7 +1105,7 @@ export default function DashboardPage() {
                       </div>
                       <p className="text-sm text-gray-400">{p.location}</p>
                       <p className="text-sm font-bold text-orange-500 mt-1">
-                        {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(p.price)}
+                        {euros.format(p.price)}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 flex-shrink-0">
@@ -1160,7 +1232,7 @@ export default function DashboardPage() {
                                     <p className="font-semibold text-sm text-gray-900 truncate">{prop?.title ?? 'Détails du bien confidentiels'}</p>
                                     {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                   </div>
-                                  {prop && <p className="text-xs text-gray-400">{prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}</p>}
+                                  {prop && <p className="text-xs text-gray-400">{prop.location} · {euros.format(prop.price)}</p>}
                                   <div className="mt-2 max-w-xs"><ScoreBar match={m} /></div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
@@ -1267,15 +1339,27 @@ export default function DashboardPage() {
                 <button key={scope} type="button" aria-pressed={buyerScope === scope}
                   onClick={() => { setMatchFilter('new'); setBuyerScope(buyerScope === scope ? 'all' : scope) }}
                   className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">
-                  {scope === 'mine' ? 'Mes acheteurs' : 'Acheteurs confrères'} ({scope === 'mine' ? mineCount : fresh.length - mineCount})
+                  {scope === 'mine' ? 'Mes acheteurs' : 'Acheteurs confrères'} ({scope === 'mine' ? results.buyerMine : results.buyerPartners})
                 </button>
               ))}
-              {(matchSearch || buyerScope !== 'all') && <button type="button" className="px-2 py-2 text-sm text-gray-600 underline" onClick={resetMatchFilters}>Réinitialiser</button>}
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <input type="search" value={propertySearch} onChange={event => setPropertySearch(event.target.value)}
+                aria-label="Bien · titre, référence ou lieu" placeholder="Bien · titre, référence ou lieu…"
+                className="min-w-0 w-full flex-auto rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm text-gray-900 focus:border-orange-500 sm:w-72" />
+              {(['mine','partners'] as const).map(scope => (
+                <button key={scope} type="button" aria-pressed={propertyScope === scope}
+                  onClick={() => { setMatchFilter('new'); setPropertyScope(propertyScope === scope ? 'all' : scope) }}
+                  className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">
+                  {scope === 'mine' ? 'Mes biens' : 'Biens confrères'} ({scope === 'mine' ? results.propertyMine : results.propertyPartners})
+                </button>
+              ))}
+              {(matchSearch || propertySearch || buyerScope !== 'all' || propertyScope !== 'all') && <button type="button" className="px-2 py-2 text-sm text-gray-600 underline" onClick={resetMatchFilters}>Réinitialiser</button>}
             </div>
             <div className="flex items-center justify-between mb-4">
               <div className="flex flex-wrap gap-2">
                 {(['new', 'seen', 'all', 'dismissed'] as const).map(f => (
-                  <button key={f} aria-pressed={matchFilter === f} onClick={() => { setBuyerScope('all'); setMatchFilter(f) }}
+                  <button key={f} aria-pressed={matchFilter === f} onClick={() => { setBuyerScope('all'); setPropertyScope('all'); setMatchFilter(f) }}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${matchFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
                     {f === 'new' ? `🆕 Nouveaux (${searchedMatches.filter(m => m.status === 'new').length})` : f === 'seen' ? `✓ Vus (${searchedMatches.filter(m => m.status === 'seen').length})` : f === 'all' ? `Tous (${searchedMatches.length})` : `✕ Ignorés (${searchedMatches.filter(m => m.status === 'dismissed').length})`}
                   </button>
@@ -1285,70 +1369,17 @@ export default function DashboardPage() {
             {filteredMatches.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🔔</p>
-                <p className="text-gray-500">{matchSearch.trim() ? 'Aucun match pour cette recherche' : matchFilter === 'new' ? 'Aucun nouveau match' : isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
+                <p className="text-gray-500">{matchSearch.trim() || propertySearch.trim() ? 'Aucun match pour cette recherche' : matchFilter === 'new' ? 'Aucun nouveau match' : isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
                 {!isDev && <p className="text-xs text-gray-400 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
               </div>
             ) : (
               <div className="grid gap-4">
-                {filteredMatches.map(m => {
-                  const prop = m.property as Property | undefined
-                  const isMine = m.buyer_agent_id === user?.id
-                  return (
-                    <div key={m.id} className={`bg-white rounded-xl border p-5 ${m.status === 'new' ? 'border-orange-200 shadow-sm shadow-orange-50' : 'border-gray-100'}`}>
-                      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 mb-3">
-                            {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
-                            <ScoreBar match={m} />
-                            {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
-                            <span className="text-xs text-gray-400">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
-                          </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <MatchBuyer match={m} mine={isMine} buyer={isMine ? ownBuyers.get(m.buyer_id) : undefined} />
-                            <div className="relative bg-green-50 rounded-xl p-3">
-                              {prop && <button type="button" aria-haspopup="dialog"
-                                aria-label={'Voir le bien · '+prop.title}
-                                onClick={() => setSelectedMatchProperty(prop)}
-                                className="absolute inset-0 cursor-pointer rounded-xl hover:bg-green-600/5 hover:ring-1 hover:ring-green-400 focus-visible:outline-2 focus-visible:outline-green-700" />}
-                              <p className="text-xs font-bold text-green-700 uppercase tracking-wide mb-1">
-                                {m.seller_agent_id === user?.id ? '🏡 Votre bien' : '🏡 Bien confrère'}
-                              </p>
-                              {prop ? (
-                                <>
-                                  <p className="font-semibold text-sm text-gray-900">{prop.title}</p>
-                                  <p className="text-xs text-gray-500 mt-0.5">
-                                    {prop.location} · {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(prop.price)}
-                                  </p>
-                                </>
-                              ) : <p className="text-xs text-gray-400 italic">{isDev ? 'Détails du bien confidentiels' : '—'}</p>}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2 sm:flex-col sm:shrink-0">
-                          {isDev && <MatchDetail match={m}/>}
-                          {m.status === 'new' && (
-                            <button onClick={() => updateMatchStatus(m.id, 'seen')}
-                              className="text-xs px-4 py-2 bg-green-50 text-green-600 rounded-lg font-semibold hover:bg-green-100 transition-colors">
-                              ✓ Marquer comme vu
-                            </button>
-                          )}
-                          {m.status !== 'dismissed' && (
-                            <button onClick={() => updateMatchStatus(m.id, 'dismissed')}
-                              className="text-xs px-4 py-2 bg-gray-50 text-gray-400 rounded-lg font-medium hover:bg-gray-100 transition-colors">
-                              ✕ Ignorer
-                            </button>
-                          )}
-                          {m.status === 'dismissed' && (
-                            <button onClick={() => updateMatchStatus(m.id, 'seen')}
-                              className="text-xs px-4 py-2 bg-gray-50 text-gray-500 rounded-lg font-medium hover:bg-gray-100 transition-colors">
-                              ↩ Restaurer
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  )
-                })}
+                {filteredMatches.map(m => (
+                  <MatchCard key={m.id} m={m} isMine={m.buyer_agent_id === user?.id}
+                    buyer={m.buyer_agent_id === user?.id ? ownBuyers.get(m.buyer_id) : undefined}
+                    ownProperty={m.seller_agent_id === user?.id}
+                    updateMatchStatus={updateMatchStatus} setSelectedMatchProperty={setSelectedMatchProperty} />
+                ))}
               </div>
             )}
           </>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/criteria-core'
 import type { Match } from '@/lib/types'
@@ -50,6 +50,10 @@ export function Cell({line, buyer}: {line: Line; buyer: boolean}) {
 
 export default function MatchDetail({match}: {match: Match}) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (visible && !dialog.current?.open) dialog.current?.showModal()
+  }, [visible])
   const title = useId()
   const request = useRef(0)
   const [detail,setDetail] = useState<Detail | null>(null)
@@ -61,7 +65,7 @@ export default function MatchDetail({match}: {match: Match}) {
     const current = ++request.current
     setDetail(null)
     setFailed(false)
-    if (!dialog.current?.open) dialog.current?.showModal()
+    setVisible(true)
     try {
       const {data,error} = await supabase.rpc('dev_match_detail',{p_match:match.id})
       if (error || !data) throw error
@@ -76,7 +80,7 @@ export default function MatchDetail({match}: {match: Match}) {
       className="rounded-lg border border-orange-200 bg-white px-3 py-2 text-xs font-semibold text-orange-800 hover:bg-orange-50">
       Détail du calcul
     </button>
-    <dialog ref={dialog} aria-labelledby={title} onClose={()=>{ request.current++ }}
+    {visible && <dialog ref={dialog} aria-labelledby={title} onClose={()=>{ setVisible(false); request.current++ }}
       className="m-auto max-h-[88dvh] w-[min(48rem,94vw)] overflow-auto rounded-2xl bg-white text-gray-900 shadow-xl backdrop:bg-gray-950/45">
       <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-gray-100 bg-white px-4 py-3">
         <h2 className="text-lg font-bold" id={title}>Détail du calcul</h2>
@@ -126,6 +130,6 @@ export default function MatchDetail({match}: {match: Match}) {
               {detail.rows.some(r=>!r.buyerVisible || !r.propertyVisible) && " Les champs de texte libre du confrère sont masqués."}</p>}
         </>}
       </div>
-    </dialog>
+    </dialog>}
   </>
 }
