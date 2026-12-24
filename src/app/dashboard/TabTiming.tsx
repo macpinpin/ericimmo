@@ -11,14 +11,19 @@ export default function TabTiming() {
     const node = output.current
     if (!node) return
     node.hidden = false
-    const samples = new Map<number, number>()
+    const samples = new Map<number, { total: number; processing: number }>()
     const observer = new PerformanceObserver(list => {
       for (const entry of list.getEntries() as (PerformanceEventTiming & { interactionId: number })[]) {
         if (!entry.interactionId || !(entry.target instanceof Element) ||
             !entry.target.closest('[data-properties-tab]')) continue
-        samples.set(entry.interactionId, Math.max(samples.get(entry.interactionId) ?? 0, entry.duration))
+        const prior = samples.get(entry.interactionId)
+        samples.set(entry.interactionId, {
+          total: Math.max(prior?.total ?? 0, entry.duration),
+          processing: (prior?.processing ?? 0) + entry.processingEnd - entry.processingStart
+        })
+        if (samples.size > 10) samples.delete(samples.keys().next().value!)
       }
-      if (samples.size) node.value = 'Mes biens · Event Timing (ms) · ' + Array.from(samples.values()).slice(-10).join(' / ')
+      if (samples.size) node.value = 'Mes biens · total (traitement) en ms · ' + Array.from(samples.values(), x => x.total+' ('+Math.round(x.processing)+')').join(' / ')
     })
     observer.observe({type:'event', durationThreshold:16} as PerformanceObserverInit)
     return () => observer.disconnect()

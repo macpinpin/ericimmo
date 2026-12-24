@@ -612,6 +612,104 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
   )
 })
 
+// Keep the list, decoded thumbnails and Next links mounted when switching tabs.
+const PropertiesPanel = memo(function PropertiesPanel({
+  properties, mandates, setEditProp, setShowPropertyForm, deleteProperty, deleteMandate
+}: {
+  properties: Property[]
+  mandates: Mandate[]
+  setEditProp: (p: Property) => void
+  setShowPropertyForm: (show: boolean) => void
+  deleteProperty: (id: string) => void
+  deleteMandate: (id: string) => void
+}) {
+  const [propertyFilters, setPropertyFilters] = useState<ListFilters>(DEFAULT_FILTERS)
+  const drafts = useMemo(() => mandates.filter(m => !m.property_id), [mandates])
+  const mandateByProperty = useMemo(() => Object.fromEntries(mandates.filter(m => m.property_id).map(m => [m.property_id!, m])), [mandates])
+  const filteredProperties = useMemo(() => applyListFilters(properties, propertyFilters, PROPERTY_LIST), [properties, propertyFilters])
+  return (
+    <>
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-lg font-semibold text-gray-900">Mes biens</h2>
+        <Link href="/dashboard/bien/nouveau"
+          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
+          + Ajouter un bien
+        </Link>
+      </div>
+      {drafts.length > 0 && (
+        <div className="mb-6">
+          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Dossiers en cours (pas encore publiés)</p>
+          <div className="grid gap-2">
+            {drafts.map(m => {
+              const d = withDefaults(m.data)
+              const place = [d.imovel.morada, d.imovel.freguesia || d.imovel.concelho].filter(Boolean).join(' – ')
+              return (
+                <div key={m.id} className="bg-white rounded-xl border border-dashed border-orange-200 px-5 py-3 flex items-center gap-4">
+                  <span className="text-xl">📂</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-900 text-sm truncate">{ownersLabel(d) || place || 'Nouveau dossier'}</p>
+                    <p className="text-xs text-gray-400 truncate">
+                      Mandat {CMI_TYPES[m.contract_type]?.fr.toLowerCase()}{place && ownersLabel(d) ? ` · ${place}` : ''} · créé le {new Date(m.created_at).toLocaleDateString('fr-FR')}
+                    </p>
+                  </div>
+                  <Link href={`/dashboard/bien/${m.id}`} className="text-sm text-orange-500 hover:text-orange-700 font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-50 transition-colors">Continuer →</Link>
+                  <button onClick={() => deleteMandate(m.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+      {properties.length === 0 && drafts.length > 0 ? null : properties.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
+          <p className="text-4xl mb-3">🏡</p>
+          <p className="text-gray-500 mb-4">Aucun bien pour l’instant</p>
+          <Link href="/dashboard/bien/nouveau" className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
+            Ajouter mon premier bien
+          </Link>
+        </div>
+      ) : (
+        <>
+        <ListToolbar id="properties" filters={propertyFilters} onChange={setPropertyFilters}
+          searchPlaceholder="Titre ou référence" placePlaceholder="Lieu du bien"
+          places={collectPlaces(properties, PROPERTY_LIST.placeFields)}
+          total={properties.length} shown={filteredProperties.length} />
+        {filteredProperties.length === 0 ? <NoResults onReset={() => setPropertyFilters(DEFAULT_FILTERS)} /> : (
+        <div className="grid gap-4">
+          {filteredProperties.map(p => (
+            <div key={p.id} className="bg-white rounded-xl border border-gray-100 p-5 flex items-center gap-5">
+              {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <h3 className="font-semibold text-gray-900 truncate">{p.title}</h3>
+                  {p.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium flex-shrink-0">🔒 Off-market</span>}
+                </div>
+                <p className="text-sm text-gray-400">{p.location}</p>
+                <p className="text-sm font-bold text-orange-500 mt-1">
+                  {euros.format(p.price)}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                {p.matterport_url && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded-lg font-medium">360°</span>}
+                <span className={`text-xs px-2 py-1 rounded-lg font-medium ${p.status === 'active' ? 'bg-green-50 text-green-600' : p.status === 'sold' ? 'bg-gray-100 text-gray-500' : 'bg-yellow-50 text-yellow-600'}`}>
+                  {p.status === 'active' ? 'Actif' : p.status === 'sold' ? 'Vendu' : 'Brouillon'}
+                </span>
+                {mandateByProperty[p.id] && (
+                  <Link href={`/dashboard/bien/${mandateByProperty[p.id].id}`} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">📂 Dossier</Link>
+                )}
+                <button onClick={() => { setEditProp(p); setShowPropertyForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
+                <button onClick={() => deleteProperty(p.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        )}
+        </>
+      )}
+    </>
+  )
+})
+
 export default function DashboardPage() {
   const router = useRouter()
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
@@ -638,7 +736,6 @@ export default function DashboardPage() {
   const [editColleague, setEditColleague] = useState<Colleague | null>(null)
   const [expandedBuyer, setExpandedBuyer] = useState<string | null>(null)
 
-  const [propertyFilters, setPropertyFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const [buyerListFilters, setBuyerListFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const [colleagueFilters, setColleagueFilters] = useState<ListFilters>(DEFAULT_FILTERS)
 
@@ -701,7 +798,7 @@ export default function DashboardPage() {
     setMandates((data || []) as Mandate[])
   }
 
-  async function deleteMandate(id: string) {
+  const deleteMandate = useCallback(async (id: string) => {
     if (!confirm('Supprimer ce dossier (mandat et documents) ?')) return
     const { data: files, error: fileError } = await supabase.from('property_documents').select('file_url').eq('mandate_id', id)
     if (fileError) return alert('Impossible de vérifier les documents de ce dossier.')
@@ -709,7 +806,7 @@ export default function DashboardPage() {
     if (error) return alert(error.code === '23503' ? 'Ce mandat est lié à une transaction.' : 'Suppression du dossier impossible.')
     if (files?.length) await supabase.storage.from('property-documents').remove(files.map(f => f.file_url))
     setMandates(prev => prev.filter(m => m.id !== id))
-  }
+  }, [])
 
   async function loadMatches(agentId: string) {
     const query = supabase
@@ -780,12 +877,12 @@ export default function DashboardPage() {
     setMatches(prev => prev.map(m => m.id === id ? { ...m, status } : m))
   }, [])
 
-  async function deleteProperty(id: string) {
+  const deleteProperty = useCallback(async (id: string) => {
     if (!confirm('Supprimer ce bien ?')) return
     const { error } = await supabase.from('properties').delete().eq('id', id).select('id').single()
     if (error) return alert('Suppression impossible. Vérifiez les transactions liées au bien.')
     setProperties(prev => prev.filter(p => p.id !== id))
-  }
+  }, [])
 
   async function deleteBuyer(id: string) {
     if (!confirm('Supprimer cet acheteur ?')) return
@@ -902,9 +999,6 @@ export default function DashboardPage() {
     setEditBuyer(null)
   }
 
-  const drafts = useMemo(() => mandates.filter(m => !m.property_id), [mandates])
-  const mandateByProperty = useMemo(() => Object.fromEntries(mandates.filter(m => m.property_id).map(m => [m.property_id!, m])), [mandates])
-  const filteredProperties = useMemo(() => applyListFilters(properties, propertyFilters, PROPERTY_LIST), [properties, propertyFilters])
   const statusBuyers = useMemo(() => buyerFilter === 'all' ? buyers : buyers.filter(b => b.status === buyerFilter), [buyers,buyerFilter])
   const filteredBuyers = useMemo(() => applyListFilters(statusBuyers, buyerListFilters, BUYER_LIST), [statusBuyers,buyerListFilters])
   const filteredColleagues = useMemo(() => applyListFilters(colleagues, colleagueFilters, COLLEAGUE_LIST), [colleagues,colleagueFilters])
@@ -1046,87 +1140,11 @@ export default function DashboardPage() {
         {tab === 'sales' && <SalesList mandates={mandates} properties={properties} buyers={buyers} />}
 
         {/* ── Onglet Biens ── */}
-        {tab === 'properties' && (
-          <>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900">Mes biens</h2>
-              <Link href="/dashboard/bien/nouveau"
-                className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                + Ajouter un bien
-              </Link>
-            </div>
-            {drafts.length > 0 && (
-              <div className="mb-6">
-                <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Dossiers en cours (pas encore publiés)</p>
-                <div className="grid gap-2">
-                  {drafts.map(m => {
-                    const d = withDefaults(m.data)
-                    const place = [d.imovel.morada, d.imovel.freguesia || d.imovel.concelho].filter(Boolean).join(' – ')
-                    return (
-                      <div key={m.id} className="bg-white rounded-xl border border-dashed border-orange-200 px-5 py-3 flex items-center gap-4">
-                        <span className="text-xl">📂</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-gray-900 text-sm truncate">{ownersLabel(d) || place || 'Nouveau dossier'}</p>
-                          <p className="text-xs text-gray-400 truncate">
-                            Mandat {CMI_TYPES[m.contract_type]?.fr.toLowerCase()}{place && ownersLabel(d) ? ` · ${place}` : ''} · créé le {new Date(m.created_at).toLocaleDateString('fr-FR')}
-                          </p>
-                        </div>
-                        <Link href={`/dashboard/bien/${m.id}`} className="text-sm text-orange-500 hover:text-orange-700 font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-50 transition-colors">Continuer →</Link>
-                        <button onClick={() => deleteMandate(m.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-            {properties.length === 0 && drafts.length > 0 ? null : properties.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
-                <p className="text-4xl mb-3">🏡</p>
-                <p className="text-gray-500 mb-4">Aucun bien pour l’instant</p>
-                <Link href="/dashboard/bien/nouveau" className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                  Ajouter mon premier bien
-                </Link>
-              </div>
-            ) : (
-              <>
-              <ListToolbar id="properties" filters={propertyFilters} onChange={setPropertyFilters}
-                searchPlaceholder="Titre ou référence" placePlaceholder="Lieu du bien"
-                places={collectPlaces(properties, PROPERTY_LIST.placeFields)}
-                total={properties.length} shown={filteredProperties.length} />
-              {filteredProperties.length === 0 ? <NoResults onReset={() => setPropertyFilters(DEFAULT_FILTERS)} /> : (
-              <div className="grid gap-4">
-                {filteredProperties.map(p => (
-                  <div key={p.id} className="bg-white rounded-xl border border-gray-100 p-5 flex items-center gap-5">
-                    {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <h3 className="font-semibold text-gray-900 truncate">{p.title}</h3>
-                        {p.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium flex-shrink-0">🔒 Off-market</span>}
-                      </div>
-                      <p className="text-sm text-gray-400">{p.location}</p>
-                      <p className="text-sm font-bold text-orange-500 mt-1">
-                        {euros.format(p.price)}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-shrink-0">
-                      {p.matterport_url && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded-lg font-medium">360°</span>}
-                      <span className={`text-xs px-2 py-1 rounded-lg font-medium ${p.status === 'active' ? 'bg-green-50 text-green-600' : p.status === 'sold' ? 'bg-gray-100 text-gray-500' : 'bg-yellow-50 text-yellow-600'}`}>
-                        {p.status === 'active' ? 'Actif' : p.status === 'sold' ? 'Vendu' : 'Brouillon'}
-                      </span>
-                      {mandateByProperty[p.id] && (
-                        <Link href={`/dashboard/bien/${mandateByProperty[p.id].id}`} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">📂 Dossier</Link>
-                      )}
-                      <button onClick={() => { setEditProp(p); setShowPropertyForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
-                      <button onClick={() => deleteProperty(p.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              )}
-              </>
-            )}
-          </>
-        )}
+        <div hidden={tab !== 'properties'}>
+          <PropertiesPanel properties={properties} mandates={mandates}
+            setEditProp={setEditProp} setShowPropertyForm={setShowPropertyForm}
+            deleteProperty={deleteProperty} deleteMandate={deleteMandate} />
+        </div>
 
         {/* ── Onglet Acheteurs ── */}
         {tab === 'buyers' && (
