@@ -31,4 +31,21 @@ check({ ...shared, NEXT_PUBLIC_SUPABASE_URL: 'https://bznztsufkektfabevojb.supab
 for (const key of ['ANTHROPIC_API_KEY','SUPABASE_SERVICE_ROLE_KEY','CRON_SECRET']) {
   check({ ...shared, [key]: 'dummy' });
 }
-console.log('19 checks OK');
+const importShared = { NODE_ENV: 'production', VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'develop',
+  DEV_IMPORT_LISTING_AI: 'shared', ANTHROPIC_API_KEY: 'test-ai' };
+check(importShared, true);
+check({ ...shared, ...importShared }, true);
+check({ ...importShared, VERCEL_GIT_COMMIT_REF: 'feature' });
+check({ ...importShared, VERCEL_ENV: 'production' });
+check({ ...importShared, VERCEL_ENV: 'development' });
+check({ ...importShared, ANTHROPIC_API_KEY: '' });
+check({ ...importShared, SUPABASE_SERVICE_ROLE_KEY: 'dummy' });
+check({ ...importShared, CRON_SECRET: 'dummy' });
+check({ ...importShared, NEXT_PUBLIC_SUPABASE_URL: 'https://example.invalid' });
+const importDedicated = { ...importShared, DEV_IMPORT_LISTING_AI: 'dedicated',
+  ANTHROPIC_API_KEY: '', DEV_IMPORT_ANTHROPIC_API_KEY: 'dev-ai' };
+check(importDedicated, true);
+check({ ...importDedicated, ANTHROPIC_API_KEY: 'dummy' });
+check({ ...importDedicated, DEV_IMPORT_ANTHROPIC_API_KEY: '' });
+check({ DEV_IMPORT_ANTHROPIC_API_KEY: 'dummy' });
+console.log('DEV environment safeguards OK (including listing import)');

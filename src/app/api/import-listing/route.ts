@@ -11,7 +11,7 @@ import { selectListingImages } from '@/lib/server/listing-images'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+const DEV_SUPABASE_URL = 'https://zumzvmeewcdsihecwuck.supabase.co'
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36'
 const PROPERTY_TYPES = ['villa', 'apartment', 'land', 'commercial', 'other']
@@ -263,20 +263,79 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T, i: number) =
   return out
 }
 
+
+function idealistaFields(raw: string, source: string) {
+  const text = raw.replace(/&#39;|&apos;/gi, "'").replace(/&sup2;/gi, '²').replace(/\s+/g,' ')
+  const features = text.split(/Caractéristiques de base/i)[1]?.split(/Diagnostic de performance|Certificat énergétique|Mise à jour/i)[0]
+  const title = raw.match(/((?:Appartement|Duplex|Penthouse|Maison|Villa|Chalet) à vendre [–-] [^\n]{1,160})/i)?.[1]?.trim() || text.match(/((?:Appartement|Duplex|Penthouse|Maison|Villa|Chalet) à vendre [–-] .{1,160}?)(?= [\d .]+ €| Voir la carte)/i)?.[1]
+  const price = Number(raw.match(/(\d[\d. \u00a0\u202f]{0,14})\s*€/)?.[1].replace(/[\s.]/g,''))
+  if (!features || !title || !price) return null
+  const criteria: Record<string,string|boolean> = {}
+  const checks = {
+    res_wardrobes: /armoires encastrées/i, res_lift: /avec ascenseur/i,
+    res_balcony: /\bbalcon\b/i, res_terrace: /\bterrasse\b/i,
+    res_pool: /\bpiscine\b/i, res_garden: /\bjardin\b/i, res_cellar: /\bcave\b/i,
+    res_parking: /place de parking incluse/i,
+  }
+  for (const [code, re] of Object.entries(checks)) if (re.test(features)) criteria[code] = true
+  const style = title.match(/^(Appartement|Duplex|Penthouse)/i)?.[1]
+  if (style) criteria.res_apt_style = style
+  if (/en bon état/i.test(features)) criteria.res_condition = 'En bon état'
+  else if (/à rénover/i.test(features)) criteria.res_condition = 'À rénover'
+  const location = raw.match(/\n([^\n]{2,100}?)\s+Voir la carte/i)?.[1]?.trim() || ''
+  const bedrooms = Number(features.match(/(\d+) chambres?/i)?.[1]) || null
+  const bathrooms = Number(features.match(/(\d+) salles? de bains?/i)?.[1]) || null
+  const area_utile = Number((features.match(/surface habitable ([\d.,]+) m²/i) || features.match(/([\d.,]+) m² (?:utiles|habitables)/i))?.[1].replace(',','.')) || null
+  const ref = text.match(/Référence de l['’]annonce ([\w./-]+)/i)?.[1] || null
+  const summary = [price+' €', location, bedrooms && bedrooms+' ch.', bathrooms && bathrooms+' sdb',
+    area_utile && area_utile+' m² habitables', ref && 'réf. '+ref, ...Object.values(criteria).filter(v=>typeof v==='string'),
+    ...Object.entries({res_wardrobes:'armoires encastrées', res_lift:'ascenseur', res_balcony:'balcon',res_terrace:'terrasse',res_pool:'piscine',res_garden:'jardin',res_cellar:'cave',res_parking:'parking'}).filter(([code])=>criteria[code]).map(([,label])=>label)]
+  return { title, price, location, bedrooms, bathrooms, area_utile, ref, criteria,
+    type: style ? 'apartment' : 'villa', source, district:null, concelho:null, freguesia:null,
+    area_bruta_privativa:null, area_bruta_dependente:null, plot:null, matterport_url:null, video_url:null,
+    description: features.trim().slice(0,1500)+'\n'+source, remarques: [summary.filter(Boolean).join(' · ')] }
+}
+
+function idealistaPhotos(raw: string) {
+  const photos = new Map<string,string>()
+  for (const [url,id] of raw.matchAll(/https:\/\/img\d+\.idealista\.com\/blur\/WEB_DETAIL[-_A-Z0-9]*\/0\/id\.pro\.es\.image\.master\/(?:[\da-f]{2}\/){3}(\d+)\.(?:jpe?g|webp)/gi)) {
+    if (!photos.has(id)) photos.set(id,url)
+    if (photos.size >= MAX_PHOTOS) break
+  }
+  return [...photos.values()]
+}
+
 export async function POST(req: Request) {
-  if (process.env.NEXT_PUBLIC_APP_ENV === 'dev') {
+  const env = process.env
+  const dev = env.NEXT_PUBLIC_APP_ENV === 'dev' || env.VERCEL_ENV === 'preview' ||
+    env.VERCEL_GIT_COMMIT_REF === 'develop' || env.NODE_ENV === 'development' ||
+    env.NEXT_PUBLIC_SUPABASE_URL === DEV_SUPABASE_URL
+  const apiKey = dev && env.DEV_IMPORT_LISTING_AI === 'dedicated'
+    ? env.DEV_IMPORT_ANTHROPIC_API_KEY : env.ANTHROPIC_API_KEY
+  const localOnly = dev && !env.DEV_IMPORT_LISTING_AI && !apiKey?.trim() && !env.DEV_IMPORT_ANTHROPIC_API_KEY?.trim()
+  if (dev && (env.NEXT_PUBLIC_APP_ENV !== 'dev' || env.VERCEL_ENV !== 'preview' ||
+      env.VERCEL_GIT_COMMIT_REF !== 'develop' || env.NEXT_PUBLIC_SUPABASE_URL !== DEV_SUPABASE_URL ||
+      !env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.startsWith('sb_publishable_') ||
+      !!env.SUPABASE_SERVICE_ROLE_KEY?.trim() || !!env.CRON_SECRET?.trim() ||
+      (!localOnly && (!['shared', 'dedicated'].includes(env.DEV_IMPORT_LISTING_AI || '') || !apiKey?.trim())))) {
     return Response.json({ error: 'Service désactivé en DEV' }, { status: 503 })
   }
   try {
     // L'agent est identifié par son jeton de connexion (et non par un identifiant envoyé par la page)
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
     if (!token) return NextResponse.json({ error: 'Non connecté' }, { status: 401 })
-    const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+    // DEV: authentification et stockage avec les droits RLS de l'agent uniquement.
+    const supabase = dev
+      ? createClient(DEV_SUPABASE_URL, env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+          global: { headers: { Authorization: `Bearer ${token}` } },
+          auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+        })
+      : createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!)
     const { data: { user } } = await supabase.auth.getUser(token)
     if (!user) return NextResponse.json({ error: 'Non connecté' }, { status: 401 })
     const agentId = user.id
 
-    const { url } = await req.json()
+    const { url, pasted } = await req.json()
     if (!url) return NextResponse.json({ error: 'Lien manquant' }, { status: 400 })
 
     let parsed: URL
@@ -284,6 +343,44 @@ export async function POST(req: Request) {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return NextResponse.json({ error: 'Lien invalide' }, { status: 400 })
     }
+
+
+    if (dev && parsed.origin === 'https://www.idealista.com' && /^\/fr\/inmueble\/\d+\/?$/.test(parsed.pathname)) {
+      const source = parsed.origin + parsed.pathname
+      let raw = typeof pasted === 'string' ? pasted.trim().slice(0,80000) : ''
+      let media = raw
+      if (!raw) {
+        try {
+          const result = await safeFetch(source, { maxBytes: 4_000_000, timeoutMs: 15000, accept:'text/html' })
+          const html = result.buffer.toString('utf8')
+          if (new URL(result.finalUrl).pathname !== parsed.pathname) throw new Error('Redirection')
+          raw = stripTags(html.replace(/<\/(?:div|h1|li|p)>/gi,' | ')).replace(/ *\| */g,'\n')
+          media = html.split(/class="[^"]*related-listings/i)[0]
+        } catch {
+          return NextResponse.json({error:'Lecture directe refusée ou indisponible. Collez le contenu de l’annonce ci-dessous.'},{status:422})
+        }
+      }
+      const fields = idealistaFields(raw,source)
+      if (!fields) return NextResponse.json({error:'Annonce non reconnue. Collez la fiche en français avec ses caractéristiques.'},{status:422})
+      const photos = idealistaPhotos(media)
+      const bucket = supabase.storage.from('property-images')
+      const downloads = await mapLimit(photos, 4, async url => {
+        try {
+          const img = await safeFetch(url,{maxBytes:8_000_000,timeoutMs:8000,accept:'image/jpeg,image/webp'})
+          if (!/^image\/(?:jpeg|webp)/i.test(img.contentType) || img.buffer.length < MIN_PHOTO_BYTES) return null
+          const photo = await importHD(img.buffer)
+          const hash = Buffer.from(await crypto.subtle.digest('SHA-256',new Uint8Array(photo))).toString('hex')
+          const path = agentId+'/import-'+hash+'.webp'
+          const {error} = await bucket.upload(path,photo,{contentType:'image/webp'})
+          if (error && !/already exists|duplicate/i.test(error.message)) return null
+          return bucket.getPublicUrl(path).data.publicUrl
+        } catch { return null }
+      })
+      const images = [...new Set(downloads.filter(Boolean))]
+      fields.remarques.push(images.length+' photo(s) distincte(s) sur '+photos.length+' liens détectés (maximum 40).')
+      return NextResponse.json({...fields, images})
+    }
+    if (localOnly) return NextResponse.json({error:'En DEV, utilisez une annonce idealista.com en français.'},{status:422})
 
     // 1. Page ouverte dans un vrai navigateur (scripts exécutés) ;
     // 2. à défaut, simple téléchargement de la page.
@@ -353,6 +450,7 @@ Réponds uniquement avec un objet JSON (sans texte autour) de cette forme :
 - remarques : courtes remarques en français pour l'agent (information ambiguë, prix non affiché, données contradictoires…).
 Utilise null pour toute information absente ou incertaine.`
 
+    const anthropic = new Anthropic({ apiKey })
     const message = await anthropic.messages.create({
       model: 'claude-opus-5-5',
       max_tokens: 8000,

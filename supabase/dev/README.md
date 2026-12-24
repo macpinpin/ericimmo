@@ -20,9 +20,19 @@ Le fichier local .env.development.local est ignoré par Git. Il reste dans ce do
 | NEXT_PUBLIC_SUPABASE_ANON_KEY | clé publique du projet DEV |
 | NEXT_PUBLIC_SITE_URL | https://test.e-mo-tec.com (http://localhost:3000 en local) |
 | RESEND_API_KEY | clé partagée héritée sur Preview develop, vide en local |
-| ANTHROPIC_API_KEY, CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
+| CRON_SECRET, SUPABASE_SERVICE_ROLE_KEY | chacune vide, sans héritage |
+| ANTHROPIC_API_KEY | vide sauf si l'import d'annonces utilise explicitement le compte partagé |
+| DEV_IMPORT_LISTING_AI | `shared` ou `dedicated`, uniquement sur Preview develop ; vide pour désactiver |
+| DEV_IMPORT_ANTHROPIC_API_KEY | clé dédiée DEV uniquement si le mode `dedicated` est choisi |
 
-Le matching DEV reste manuel. Les inscriptions, l’IA, le cron et le renvoi des confirmations d’inscription restent désactivés. Les règles de messagerie du 18 décembre s’appliquent aux contacts, invitations, nouvelles correspondances et récupérations de compte.
+Le matching DEV reste manuel. Les inscriptions, les autres routes IA, le cron et le renvoi des confirmations d'inscription restent désactivés. Les règles de messagerie du 18 décembre s'appliquent aux contacts, invitations, nouvelles correspondances et récupérations de compte.
+
+## Import d'annonces en DEV
+
+- Activer uniquement sur Preview develop : `DEV_IMPORT_LISTING_AI=shared` pour le compte Anthropic partagé (la surcharge vide `ANTHROPIC_API_KEY` de develop doit alors être retirée), ou `dedicated` avec `DEV_IMPORT_ANTHROPIC_API_KEY` et la surcharge `ANTHROPIC_API_KEY` toujours vide. Ne modifier aucune variable PROD. Les appels IA sont facturés sur le compte de la clé sélectionnée.
+- Sur develop, la lecture structurée des annonces en français de www.idealista.com fonctionne sans clé IA, par lien ou par copie du texte et des URL des photos (40 maximum). En modification, vérifier les critères avant enregistrement.
+- L'API vérifie la session DEV avant de lire l'annonce. Le stockage des photos utilise la clé publique DEV et le jeton de l'agent, sans clé administrateur. Les autres routes IA restent désactivées.
+- Pour suspendre l'import IA, remettre `ANTHROPIC_API_KEY` et `DEV_IMPORT_ANTHROPIC_API_KEY` à vide sur develop, retirer `DEV_IMPORT_LISTING_AI`, puis redéployer la Preview. Vérifier via `node supabase/dev/check-env.cjs` et `node supabase/dev/check-import-listing.cjs`.
 
 ## E-mails et récupération du mot de passe
 
@@ -70,7 +80,7 @@ L'onglet Transactions du dossier sert à enregistrer une vente. Le tableau de bo
 
 Exécuter depuis la racine du dépôt avec Node 24, après `npm ci`. Pour les tests PostgreSQL en mémoire, installer `npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3` ou définir `PGTEST` avec le chemin absolu de son fichier `index.cjs`.
 
-- `npm run test:dev` lance les huit suites locales. Les tests de migration chargent les données fictives en mémoire. Les fournisseurs d’e-mails, les liens de récupération et le navigateur de redimensionnement sont simulés. Le contrôle ESLint porte sur les quatre pages publiques modifiées et le hook de langue.
+- `npm run test:dev` lance les neuf suites locales. Les tests de migration chargent les données fictives en mémoire. Les fournisseurs d'e-mails, les liens de récupération, l'import d'annonces et le navigateur de redimensionnement sont simulés. Le contrôle ESLint porte sur les quatre pages publiques modifiées et le hook de langue.
 - `npm run test:dev -- --api` ajoute les contrôles REST sur DEV. Utiliser la configuration publique DEV de `.env.development.local`. Les variables facultatives `DEV_TEST_VENDEUR_PASSWORD` et `DEV_TEST_ACHETEUR_PASSWORD` permettent aussi une connexion Auth et une déconnexion de la session de test uniquement. Sans elles, la suite indique SKIP pour chaque connexion. Ne jamais enregistrer les secrets dans Git.
 - Pour les dix scénarios réels, lancer **tout** le fichier `supabase/dev/regression-dev.sql` dans le connecteur Supabase du projet DEV `zumzvmeewcdsihecwuck`. Variante automatisée si un jeton de gestion est déjà disponible dans `SUPABASE_ACCESS_TOKEN`, utiliser `npm run test:dev -- --api --sql`. La cible est fixe. Le seul résultat valide comporte les lignes 1 à 10. Un message d’erreur, une expiration ou une ligne manquante invalide cette exécution.
 - Le scénario vérifie la migration et l’empreinte des deux comptes, puis applique leurs droits via le rôle PostgreSQL authenticated et le sujet JWT local. Il couvre les accès anonymes, les contacts, les deux SuperUsers, les critères, les annonces, le matching, les mandats et les commissions. Les écritures sont temporaires et la transaction finit par ROLLBACK. Ne pas exécuter des fragments. En cas d’erreur dans une session SQL persistante, exécuter ROLLBACK avant de la réutiliser.

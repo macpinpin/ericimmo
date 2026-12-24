@@ -52,6 +52,8 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     property?.translations || {}
   )
 
+  const devImport = process.env.NEXT_PUBLIC_APP_ENV === 'dev'
+  const [pasted,setPasted] = useState('')
   const [importUrl, setImportUrl] = useState('')
   const [importing, setImporting] = useState(false)
   const [importError, setImportError] = useState('')
@@ -93,7 +95,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
   })
   const [isOffmarket, setIsOffmarket] = useState(property?.is_offmarket ?? false)
   const catalogue = useCriteria()
-  const [criteria, setCriteria] = useState<CriteriaValues>(property?.criteria ?? {})
+  const [criteria, setCriteria] = useState<CriteriaValues>(property?.criteria ?? imported?.criteria ?? {})
 
   async function uploadFiles(files: FileList | File[]) {
     setUploading(true)
@@ -159,12 +161,14 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
     setImportError('')
     setImportInfo(null)
     try {
-      const listing = await importListing(importUrl.trim())
+      const listing = await importListing(importUrl.trim(), pasted)
+      if (property && listing.ref && form.ref && form.ref !== listing.ref) throw new Error('Référence différente de ce bien.')
+      if (listing.criteria) setCriteria(prev => ({ ...prev, ...listing.criteria }))
       const pf = listingToPrefill(listing)
       setForm(prev => {
         const next = { ...prev }
         for (const [k, v] of Object.entries(pf)) {
-          if (k !== 'images' && typeof v === 'string' && v && k in next) (next as Record<string, string>)[k] = v
+          if (k !== 'images' && typeof v === 'string' && v && k in next && (!property || !next[k as keyof typeof next])) (next as Record<string, string>)[k] = v
         }
         return next
       })
@@ -270,14 +274,14 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-5">
           {/* Import depuis un lien */}
-          {!property && (
+          {(!property || devImport) && (
             <div className="bg-purple-50 border border-purple-100 rounded-xl p-4">
               <label className={labelClass}>Importer depuis un lien (idealista, Imovirtual, SAFTI...)</label>
               <div className="flex gap-2 mt-1">
                 <input
                   className={inputClass}
                   value={importUrl}
-                  onChange={e => setImportUrl(e.target.value)}
+                  onChange={e => { setImportUrl(e.target.value); setPasted('') }}
                   placeholder="https://www.idealista.pt/imovel/..."
                 />
                 <button
@@ -289,11 +293,22 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
                   {importing ? '⏳ Lecture… (jusqu\'à 1 min)' : '✨ Importer'}
                 </button>
               </div>
-              {!importInfo && <p className="text-xs text-purple-500 mt-2">L&apos;IA lit l&apos;annonce, remplit les champs ci-dessous et récupère les photos. Rien n&apos;est enregistré avant que vous cliquiez sur « Ajouter le bien ».</p>}
+              {devImport && <details className="mt-2 text-sm"><summary>Importer une copie de la page Idealista</summary>
+                <textarea className="w-full border rounded p-2" placeholder="Texte de l’annonce et liens des photos" value={pasted} onChange={e=>setPasted(e.target.value)}
+                  onPaste={e=>{
+                    const html = e.clipboardData.getData('text/html')
+                    const links = html.match(/https:\/\/img\d+\.idealista\.com\/blur\/WEB_DETAIL[^" <>]+/gi)
+                    if (links?.length) {
+                      e.preventDefault()
+                      setPasted(e.clipboardData.getData('text/plain')+'\n'+links.join('\n'))
+                    }
+                  }} />
+              </details>}
+              <p className="text-xs text-purple-600 mt-2">{property ? 'Les champs vides seront complétés, les critères détectés et les photos ajoutés. Vérifiez avant d’enregistrer.' : 'Vérifiez les champs et les photos avant d’ajouter le bien.'}</p>
               {importError && <p className="text-red-500 text-xs mt-2">{importError}</p>}
             </div>
           )}
-          {!property && importInfo && (
+          {importInfo && (
             <div className="bg-green-50 border border-green-100 rounded-xl p-4 text-sm text-green-800">
               <p className="font-semibold">✅ Annonce importée : champs pré-remplis{importInfo.photos ? ` et ${importInfo.photos} photo${importInfo.photos > 1 ? 's' : ''} récupérée${importInfo.photos > 1 ? 's' : ''}` : ''}.</p>
               <p className="text-xs mt-1">Vérifiez chaque champ, retirez les photos inutiles (plans, logos…) et remettez-les dans l&apos;ordre, puis enregistrez.</p>

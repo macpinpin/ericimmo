@@ -14,6 +14,7 @@ const tests = [
   ['Image processing','supabase/dev/check-hd.cjs'],
   ['Filters and scoring','supabase/dev/check-matching.cjs'],
   ['Manual matching route','supabase/dev/check-match-route.cjs'],
+  ['Listing import route','supabase/dev/check-import-listing.cjs'],
   ['Email and reset flows with simulated providers','supabase/dev/check-mail-routes.cjs'],
   ['TypeScript','node_modules/typescript/bin/tsc','--noEmit','--incremental','false'],
   ['Public pages lint','node_modules/eslint/bin/eslint.js','--quiet',

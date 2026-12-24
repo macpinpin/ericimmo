@@ -24,6 +24,7 @@ export type ImportedListing = {
   video_url: string | null
   images: string[]
   remarques: string[]
+  criteria?: Record<string,boolean|string>
   source: string
 }
 
@@ -36,12 +37,12 @@ export type PropertyPrefill = Partial<{
   images: string[]
 }>
 
-export async function importListing(url: string): Promise<ImportedListing> {
+export async function importListing(url: string, pasted?: string): Promise<ImportedListing> {
   const { data: { session } } = await supabase.auth.getSession()
   const res = await fetch('/api/import-listing', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, pasted }),
   })
   const text = await res.text()
   let data: (ImportedListing & { error?: string }) | null = null
@@ -81,7 +82,7 @@ export function missingAfterImport(l: ImportedListing): string[] {
   return [
     l.price == null && 'prix',
     !l.district && 'district',
-    l.area_bruta_privativa == null && 'surface',
+    l.area_bruta_privativa == null && l.area_utile == null && 'surface',
     l.type !== 'land' && l.bedrooms == null && 'chambres',
     l.images.length === 0 && 'photos',
   ].filter((x): x is string => !!x)
