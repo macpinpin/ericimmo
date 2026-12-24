@@ -177,3 +177,18 @@ assert.deepEqual(filtered[0].vendeurs.map(c=>c.identity_name),['André','Bernard
 assert.deepEqual(relationRows([{agent_id:'3',agent:people[0]}],'','vendeurs',false)[0].vendeurs,[])
 console.log('Agent relations: search, all six sorts, missing and multiple sellers OK')
 }
+
+{
+  const {filterMatchBuyers} = require('../../src/lib/match-buyers.ts')
+  const buyer = {agent_id:'me',name:'Élodie Martin',phone:'+32 123 456',email:'elodie@example.test'}
+  const hidden = {agent_id:'other',name:'Secret',email:'private@example.test',phone:'444555'}
+  const records = new Map([['a',buyer],['b',hidden]])
+  const mine = {buyer_id:'a',buyer_agent_id:'me'}
+  const partner = {buyer_id:'b',buyer_agent_id:'other',buyer:hidden,buyer_agent:{name:'André Immo'}}
+  const find = query => filterMatchBuyers([mine,partner],records,'me',query)
+  assert.deepEqual(find(''),[mine,partner])
+  for (const q of ['martin elodie','123456','elodie@']) assert.deepEqual(find(q),[mine])
+  assert.deepEqual(find('andre'),[partner])
+  for (const q of ['secret','private@','444555']) assert.deepEqual(find(q),[])
+  console.log('Buyer search and partner privacy OK')
+}

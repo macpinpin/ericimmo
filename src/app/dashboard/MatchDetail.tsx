@@ -6,7 +6,7 @@ import { PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/criteria-core'
 import type { Match } from '@/lib/types'
 
 type Value = CriteriaValues[string] | null
-type Line = {
+export type Line = {
   code: string
   label: string
   unit: string | null
@@ -36,7 +36,7 @@ function format(value: Value, row: Line): string {
   return value.max != null ? '≤ '+format(value.max,row) : 'Non renseigné'
 }
 
-function Cell({line, buyer}: {line: Line; buyer: boolean}) {
+export function Cell({line, buyer}: {line: Line; buyer: boolean}) {
   const visible = buyer ? line.buyerVisible : line.propertyVisible
   const level = buyer ? line.buyerPriority : null
   return <td className="min-w-0 break-words p-2 align-top">
