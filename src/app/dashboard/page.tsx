@@ -1120,7 +1120,7 @@ export default function DashboardPage() {
           </button>
           <button onClick={() => setTab('buyers')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-            👤 Acheteurs ({buyers.length})
+            👤 Mes contacts ({buyers.length})
           </button>
           <button onClick={() => setTab('colleagues')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
@@ -1184,7 +1184,7 @@ export default function DashboardPage() {
               </div>
               <button onClick={() => { setEditBuyer(null); setShowBuyerForm(true) }}
                 className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                + Ajouter un acheteur
+                + Ajouter un contact
               </button>
             </div>
             {buyers.length > 0 && (
