@@ -629,31 +629,33 @@ const PropertiesPanel = memo(function PropertiesPanel({
   const filteredProperties = useMemo(() => applyListFilters(properties, propertyFilters, PROPERTY_LIST), [properties, propertyFilters])
   return (
     <>
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="text-lg font-semibold text-gray-900">Mes biens</h2>
         <Link href="/dashboard/bien/nouveau"
-          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
+          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-3 sm:px-5 py-2.5 rounded-xl transition-colors">
           + Ajouter un bien
         </Link>
       </div>
       {drafts.length > 0 && (
         <div className="mb-6">
           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Dossiers en cours (pas encore publiés)</p>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             {drafts.map(m => {
               const d = withDefaults(m.data)
               const place = [d.imovel.morada, d.imovel.freguesia || d.imovel.concelho].filter(Boolean).join(' – ')
               return (
-                <div key={m.id} className="bg-white rounded-xl border border-dashed border-orange-200 px-5 py-3 flex items-center gap-4">
+                <div key={m.id} className="bg-white rounded-xl border border-dashed border-orange-200 p-3 sm:px-5 flex flex-wrap items-center gap-x-3 gap-y-2 sm:flex-nowrap sm:gap-4">
                   <span className="text-xl">📂</span>
-                  <div className="flex-1 min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-gray-900 text-sm truncate">{ownersLabel(d) || place || 'Nouveau dossier'}</p>
                     <p className="text-xs text-gray-400 truncate">
                       Mandat {CMI_TYPES[m.contract_type]?.fr.toLowerCase()}{place && ownersLabel(d) ? ` · ${place}` : ''} · créé le {new Date(m.created_at).toLocaleDateString('fr-FR')}
                     </p>
                   </div>
-                  <Link href={`/dashboard/bien/${m.id}`} className="text-sm text-orange-500 hover:text-orange-700 font-semibold px-3 py-1.5 rounded-lg hover:bg-orange-50 transition-colors">Continuer →</Link>
-                  <button onClick={() => deleteMandate(m.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
+                  <div className="flex w-full flex-wrap justify-between border-t border-orange-100 pt-1 sm:contents">
+                    <Link href={`/dashboard/bien/${m.id}`} className="text-sm text-orange-500 hover:text-orange-700 font-semibold px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-orange-50 transition-colors">Continuer →</Link>
+                    <button onClick={() => deleteMandate(m.id)} className="text-sm text-red-400 hover:text-red-600 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
+                  </div>
                 </div>
               )
             })}
@@ -661,10 +663,10 @@ const PropertiesPanel = memo(function PropertiesPanel({
         </div>
       )}
       {properties.length === 0 && drafts.length > 0 ? null : properties.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
+        <div className="bg-white rounded-2xl border border-dashed border-gray-200 px-3 py-8 sm:p-12 text-center">
           <p className="text-4xl mb-3">🏡</p>
           <p className="text-gray-500 mb-4">Aucun bien pour l’instant</p>
-          <Link href="/dashboard/bien/nouveau" className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
+          <Link href="/dashboard/bien/nouveau" className="inline-block bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
             Ajouter mon premier bien
           </Link>
         </div>
@@ -675,13 +677,13 @@ const PropertiesPanel = memo(function PropertiesPanel({
           places={collectPlaces(properties, PROPERTY_LIST.placeFields)}
           total={properties.length} shown={filteredProperties.length} />
         {filteredProperties.length === 0 ? <NoResults onReset={() => setPropertyFilters(DEFAULT_FILTERS)} /> : (
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {filteredProperties.map(p => (
-            <div key={p.id} className="bg-white rounded-xl border border-gray-100 p-5 flex items-center gap-5">
-              {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <h3 className="font-semibold text-gray-900 truncate">{p.title}</h3>
+            <div key={p.id} className="bg-white rounded-xl border border-gray-100 p-3 sm:p-5 flex flex-wrap items-start gap-3 md:flex-nowrap md:items-center md:gap-5">
+              {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-16 sm:w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
+              <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+                <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+                  <h3 className="font-semibold text-gray-900 leading-snug md:truncate">{p.title}</h3>
                   {p.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium flex-shrink-0">🔒 Off-market</span>}
                 </div>
                 <p className="text-sm text-gray-400">{p.location}</p>
@@ -689,16 +691,18 @@ const PropertiesPanel = memo(function PropertiesPanel({
                   {euros.format(p.price)}
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-shrink-0">
+              <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
                 {p.matterport_url && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded-lg font-medium">360°</span>}
                 <span className={`text-xs px-2 py-1 rounded-lg font-medium ${p.status === 'active' ? 'bg-green-50 text-green-600' : p.status === 'sold' ? 'bg-gray-100 text-gray-500' : 'bg-yellow-50 text-yellow-600'}`}>
                   {p.status === 'active' ? 'Actif' : p.status === 'sold' ? 'Vendu' : 'Brouillon'}
                 </span>
-                {mandateByProperty[p.id] && (
-                  <Link href={`/dashboard/bien/${mandateByProperty[p.id].id}`} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">📂 Dossier</Link>
-                )}
-                <button onClick={() => { setEditProp(p); setShowPropertyForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
-                <button onClick={() => deleteProperty(p.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
+                <div className="flex w-full flex-wrap items-center justify-between border-t border-gray-100 pt-1 md:contents">
+                  {mandateByProperty[p.id] && (
+                    <Link href={`/dashboard/bien/${mandateByProperty[p.id].id}`} className="text-sm text-gray-400 hover:text-gray-700 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-50 transition-colors">📂 Dossier</Link>
+                  )}
+                  <button onClick={() => { setEditProp(p); setShowPropertyForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
+                  <button onClick={() => deleteProperty(p.id)} className="text-sm text-red-400 hover:text-red-600 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
+                </div>
               </div>
             </div>
           ))}
