@@ -135,7 +135,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
       <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl my-8">
         <div className="flex items-center justify-between p-6 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">
-            {buyer ? "Modifier l'acheteur" : 'Ajouter un acheteur'}
+            {buyer ? 'Modifier le contact' : 'Ajouter un contact'}
           </h2>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
         </div>
@@ -168,7 +168,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
           {!buyer && <PersonneSelect list={people} value={linked?.id} onSelect={setLinked} />}
           {!buyer && !linked && <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={companyOnly} onChange={e=>setCompanyOnly(e.target.checked)} />
-            L’acheteur est une société
+            Le contact est une société
           </label>}
           {locked && <p className="rounded-xl bg-orange-50 p-3 text-sm text-gray-800">
             {linked?.name ?? buyer?.name} · {linked ? 'Cette recherche utilisera les coordonnées de la personne sélectionnée.' : 'Coordonnées gérées depuis la fiche agent.'}
@@ -270,7 +270,7 @@ export default function BuyerForm({ agentId, buyer, onSaved, onClose }: Props) {
           <div className="flex gap-3 pt-2">
             <button type="submit" disabled={loading}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white font-semibold py-3 rounded-xl transition-colors">
-              {loading ? 'Enregistrement…' : buyer ? 'Enregistrer' : "Ajouter l'acheteur"}
+              {loading ? 'Enregistrement…' : buyer ? 'Enregistrer' : 'Ajouter le contact'}
             </button>
             <button type="button" onClick={onClose} className="px-6 py-3 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">
               Annuler
