@@ -8,9 +8,9 @@ import { supabase } from '@/lib/supabase'
 const sections = [
   { href: '/dashboard/agences-meres', title: 'Agences Mères', description: 'Créer et renommer les réseaux, consulter leurs agences et supprimer les réseaux vides.' },
   { href: '/dashboard/agences', title: 'Agences et agents', description: 'Consulter les agences par réseau, leurs propriétaires et leurs agents.' },
-  { href: '/dashboard/personnes', title: 'Personnes et rôles', description: 'Consulter les agents, les vendeurs et les acheteurs.' },
+  { href: '/dashboard/personnes', title: 'Personnes et rôles', description: 'Consulter les agents, les vendeurs et les contacts.' },
   { href: '/dashboard/partenaires', title: 'Partenaires', description: 'Gérer les coordonnées des partenaires et leurs agents associés.' },
-  { href: '/dashboard/relations', title: 'Agents et contacts', description: 'Voir les collègues, acheteurs et vendeurs de chaque agent.' },
+  { href: '/dashboard/relations', title: 'Agents et contacts', description: 'Voir les collègues, contacts et vendeurs de chaque agent.' },
   { href: '/dashboard/criteres', title: 'Gestion des critères', description: 'Choisir les critères de recherche, de saisie et de matching.' },
 ]
 

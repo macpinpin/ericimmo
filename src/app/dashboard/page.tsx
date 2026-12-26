@@ -43,7 +43,7 @@ const PROPERTY_LIST = {
 }
 const BUYER_LIST = {
   nameFields: (b: Buyer) => [b.name, b.first_name, b.last_name, b.company, b.email, b.phone],
-  // Lieu = zone de recherche de l'acheteur
+  // Lieu = zone de recherche du contact
   placeFields: (b: Buyer) => [b.district, b.concelho, b.freguesia],
   sortLabel: (b: Buyer) => `${b.last_name || b.name} ${b.first_name || ''}`,
 }
@@ -899,9 +899,9 @@ export default function DashboardPage() {
   }, [])
 
   async function deleteBuyer(id: string) {
-    if (!confirm('Supprimer cet acheteur ?')) return
+    if (!confirm('Supprimer ce contact ?')) return
     const { error } = await supabase.from('buyers').delete().eq('id', id).select('id').single()
-    if (error) return alert(error.code === '23503' ? 'Cet acheteur est lié à une transaction.' : 'Suppression impossible.')
+    if (error) return alert(error.code === '23503' ? 'Ce contact est lié à une transaction.' : 'Suppression impossible.')
     setBuyers(prev => prev.filter(b => b.id !== id))
   }
 
@@ -1174,7 +1174,7 @@ export default function DashboardPage() {
             deleteProperty={deleteProperty} deleteMandate={deleteMandate} />
         </div>
 
-        {/* ── Onglet Acheteurs ── */}
+        {/* ── Onglet Mes contacts ── */}
         {tab === 'buyers' && (
           <>
             <div className="flex items-center justify-between mb-4">
@@ -1202,9 +1202,9 @@ export default function DashboardPage() {
             ) : filteredBuyers.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">👤</p>
-                <p className="text-gray-500 mb-4">Aucun acheteur pour l’instant</p>
+                <p className="text-gray-500 mb-4">Aucun contact pour l’instant</p>
                 <button onClick={() => setShowBuyerForm(true)} className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                  Ajouter mon premier acheteur
+                  Ajouter mon premier contact
                 </button>
               </div>
             ) : (
@@ -1263,7 +1263,7 @@ export default function DashboardPage() {
                           <button onClick={() => deleteBuyer(b.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
                         </div>
                       </div>
-                      {/* Matchs de cet acheteur */}
+                      {/* Matchs de ce contact */}
                       {isExpanded && bMatches.length > 0 && (
                         <div className="border-t border-gray-50 bg-orange-50/30 px-5 py-4 flex flex-col gap-3">
                           <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Biens correspondants</p>
@@ -1379,13 +1379,13 @@ export default function DashboardPage() {
           <div hidden={tab !== 'matches'}>
             <div className="mb-3 flex flex-wrap items-center gap-2">
               <input type="search" value={matchSearch} onChange={event => setMatchSearch(event.target.value)}
-                aria-label="Rechercher un acheteur ou un confrère" placeholder="Rechercher un acheteur ou un confrère…"
+                aria-label="Rechercher un contact ou un confrère" placeholder="Rechercher un contact ou un confrère…"
                 className="min-w-0 w-full flex-auto rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm text-gray-900 focus:border-orange-500 sm:w-72" />
               {(['mine','partners'] as const).map(scope => (
                 <button key={scope} type="button" aria-pressed={buyerScope === scope}
                   onClick={() => { setMatchFilter('new'); setBuyerScope(buyerScope === scope ? 'all' : scope) }}
                   className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-sm font-medium text-blue-800 hover:bg-blue-50 aria-pressed:border-blue-700 aria-pressed:bg-blue-700 aria-pressed:text-white">
-                  {scope === 'mine' ? 'Mes acheteurs' : 'Acheteurs confrères'} ({scope === 'mine' ? results.buyerMine : results.buyerPartners})
+                  {scope === 'mine' ? 'Mes contacts' : 'Contacts des confrères'} ({scope === 'mine' ? results.buyerMine : results.buyerPartners})
                 </button>
               ))}
             </div>

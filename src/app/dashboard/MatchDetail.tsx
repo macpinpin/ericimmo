@@ -40,7 +40,7 @@ export function Cell({line, buyer}: {line: Line; buyer: boolean}) {
   const visible = buyer ? line.buyerVisible : line.propertyVisible
   const level = buyer ? line.buyerPriority : null
   return <td className="min-w-0 break-words p-2 align-top">
-    <span className="mb-1 block text-xs text-gray-500 sm:hidden">{buyer ? 'Acheteur' : 'Bien'}</span>
+    <span className="mb-1 block text-xs text-gray-500 sm:hidden">{buyer ? 'Contact' : 'Bien'}</span>
     {visible ? format(buyer ? line.wanted : line.actual,line) : <em className="text-gray-500">Confidentiel</em>}
     {level != null && <div className={'mt-1 w-fit rounded-md px-2 py-1 text-xs font-medium '+colors[level]}>
       {level} · {levels[level]}
@@ -96,13 +96,13 @@ export default function MatchDetail({match}: {match: Match}) {
             </div>
             <p className="mt-1 text-sm text-gray-700">Critères satisfaits · {satisfied}/{detail.rows.length}</p>
             {(Math.abs(listed-ratio)>1e-10 || (match.criteria_total != null && (match.criteria_total !== detail.rows.length || match.criteria_satisfied !== satisfied))) && <p className="mt-2 text-amber-900">La liste indique {percent.format(listed)}. Ce détail utilise les valeurs actuelles. Relancez le matching pour mettre la liste à jour.</p>}
-            <p className="mt-2 text-xs text-gray-600">Chaque critère de l’acheteur vaut 3 points si obligatoire, 2 si important et 1 si intéressant. Un critère non satisfait rapporte 0 point.</p>
+            <p className="mt-2 text-xs text-gray-600">Chaque critère du contact vaut 3 points si obligatoire, 2 si important et 1 si intéressant. Un critère non satisfait rapporte 0 point.</p>
           </div>
           {detail.rows.length>0 && <table className="block w-full table-fixed text-left sm:table">
             <thead className="hidden text-xs text-gray-600 sm:table-header-group">
               <tr>
                 <th className="p-2">Critère</th>
-                <th className="p-2">Acheteur</th>
+                <th className="p-2">Contact</th>
                 <th className="p-2">Bien</th>
                 <th scope="col" className="w-20 p-2 text-center">Satisfait</th>
                 <th className="w-20 p-2 text-right">Points</th>
@@ -126,7 +126,7 @@ export default function MatchDetail({match}: {match: Match}) {
             </tbody>
           </table>}
           {match.buyer_agent_id !== match.seller_agent_id &&
-            <p className="mt-2 text-xs text-gray-500">L’identité et les coordonnées de l’acheteur ne sont pas partagées.
+            <p className="mt-2 text-xs text-gray-500">L’identité et les coordonnées du contact ne sont pas partagées.
               {detail.rows.some(r=>!r.buyerVisible || !r.propertyVisible) && " Les champs de texte libre du confrère sont masqués."}</p>}
         </>}
       </div>

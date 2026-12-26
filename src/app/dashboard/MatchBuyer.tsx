@@ -26,7 +26,7 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
   const request = useRef(0)
   const [lines,setLines] = useState<Line[] | null>(null)
   const [failed,setFailed] = useState(false)
-  const heading = mine ? own?.name || 'Votre acheteur' : 'Acheteur confrère'
+  const heading = mine ? own?.name || 'Votre contact' : 'Contact d’un confrère'
   const types = own?.property_types ?? (own?.property_type ? [own.property_type] : [])
   const partner = agent && <div className="mt-2 border-t border-blue-100 pt-2">
     <p className="text-xs text-blue-700">Agent à contacter</p>
@@ -51,7 +51,7 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
   return <div className="relative min-w-0 break-words rounded-xl bg-blue-50 p-3">
     <button type="button" aria-haspopup="dialog" aria-label={'Voir la fiche · '+heading} onClick={open}
       className="absolute inset-0 cursor-pointer rounded-xl hover:bg-blue-600/5 hover:ring-1 hover:ring-blue-400 focus-visible:outline-2 focus-visible:outline-blue-700" />
-    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-blue-700">{mine ? '👤 Votre acheteur' : '👤 Acheteur confrère'}</p>
+    <p className="mb-1 text-xs font-bold uppercase tracking-wide text-blue-700">{mine ? '👤 Votre contact' : '👤 Contact d’un confrère'}</p>
     {own ? <>
       <p className="text-sm font-semibold text-gray-900">{own.name}</p>
       <p className="mt-0.5 text-xs text-gray-600">{[types.map(t => PROPERTY_TYPE_LABELS[t] ?? t).join(' / '),
@@ -72,7 +72,7 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
           <p>Prospect {({hot:'chaud',warm:'tiède',cold:'froid'})[own.status]}</p>
           {own.notes && <p className="whitespace-pre-line">{own.notes}</p>}
         </div> : !mine && <div className="rounded-xl bg-blue-50 p-4">
-          <p>Identité et coordonnées de l’acheteur confidentielles.</p>{partner}
+          <p>Identité et coordonnées du contact confidentielles.</p>{partner}
         </div>}
         <h3 className="mb-2 mt-5 font-semibold">Critères de matching et priorités</h3>
         {failed ? <button type="button" onClick={open} className="underline">Critères indisponibles. Réessayer</button>

@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { DirectorySearch, useDirectory } from '@/lib/use-directory'
 import { matchesContacts, nextOrder, roles, sortedPeople, type PersonRow, type SortColumn, type SortOrder } from '@/lib/person-directory'
 
-const labels = { identity_name: 'Personne', agent: 'Agent', vendeur: 'Vendeur', acheteur: 'Acheteur' }
+const labels = { identity_name: 'Personne', agent: 'Agent', vendeur: 'Vendeur', acheteur: 'Contact' }
 const columns: SortColumn[] = ['identity_name', ...roles]
 
 export default function PersonDirectory() {

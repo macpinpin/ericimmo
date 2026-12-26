@@ -132,12 +132,12 @@ function CriterionForm({ current, criteria, cancel, saved }: {
               setBuyer(event.target.checked)
               if (!event.target.checked) setMatch(false)
             }} />
-            Fiche acheteur
+            Fiche contact
           </label>
           <label className={`flex items-center gap-2 ${buyer ? '' : 'text-gray-400'}`}>
             <input type="checkbox" className="accent-orange-500" disabled={!buyer} checked={match}
               onChange={event => setMatch(event.target.checked)} />
-            Matching des acheteurs
+            Matching des contacts
           </label>
         </fieldset>
         {error && <p role="alert" className="break-words text-sm text-red-600">{error}</p>}
@@ -189,7 +189,7 @@ export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () =
                     <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold">{criterion.label}{criterion.unit && ` (${criterion.unit})`}</p>
                       <p className="text-xs text-gray-500">{criterion.category} · {kinds[criterion.kind]}</p>
-                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Priorité définie par l’acheteur' : 'Hors matching'}</p>
+                      <p className="text-xs text-gray-600">{criterion.on_match ? 'Priorité définie par le contact' : 'Hors matching'}</p>
                     </div>
                     <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}
                       className="text-sm font-semibold text-orange-600 hover:underline">Modifier</button>

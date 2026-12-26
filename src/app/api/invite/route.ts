@@ -41,7 +41,7 @@ export async function POST(req: Request) {
             ${dev ? `
               <p>Eric Perniaux vous invite à tester eNestWork avec votre compte DEV existant.</p>
             ` : `
-              <p>Eric Perniaux vous invite à rejoindre eNestWork pour gérer vos biens, vos acheteurs et recevoir des alertes de matching.</p>
+              <p>Eric Perniaux vous invite à rejoindre eNestWork pour gérer vos biens, vos contacts et recevoir des alertes de matching.</p>
               <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:20px;margin:24px 0;text-align:center">
                 <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#f97316">Votre code d’accès bêta</p>
                 <p style="margin:0;font-size:28px;font-weight:bold;color:#f97316;letter-spacing:4px">ENESTWORK2025</p>

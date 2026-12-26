@@ -105,7 +105,7 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
     const priceFormatted = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(property.price)
     const scoreBar = '█'.repeat(Math.round(score / 10)) + '░'.repeat(10 - Math.round(score / 10))
 
-    // Email à l'agent acheteur
+    // Email à l'agent du contact
     if (buyerAgentEmail) {
       const sellerContact = isInterAgent && sellerAgent ? `
         <div style="margin-top:24px;background:#f9fafb;border:1px solid #eee;border-radius:10px;padding:16px">
@@ -129,7 +129,7 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
             <div style="background:white;padding:24px;border:1px solid #eee;border-top:none;border-radius:0 0 12px 12px">
               <p style="font-size:32px;font-weight:bold;color:#f97316;margin:0 0 4px">${score}%</p>
               <p style="font-family:monospace;color:#999;font-size:13px;margin:0 0 24px">${scoreBar}</p>
-              <h2 style="margin:0 0 8px;font-size:18px">Votre acheteur : ${buyer.name}</h2>
+              <h2 style="margin:0 0 8px;font-size:18px">Votre contact : ${buyer.name}</h2>
               <table style="width:100%;border-collapse:collapse;margin-bottom:24px;font-size:14px">
                 <tr><td style="padding:6px 0;color:#666">Budget</td><td>${buyer.budget_max ? new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(buyer.budget_max)+' max' : '—'}</td></tr>
                 <tr><td style="padding:6px 0;color:#666">Type</td><td>${buyer.property_type || '—'}</td></tr>
@@ -161,11 +161,11 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
       await sendAgentMail('match', {
         from: 'eNestWork Matching <invitation@e-mo-tec.com>',
         to: sellerAgentEmail,
-        subject: `🔔 Match ${score}% — Acheteur potentiel pour "${property.title}"`,
+        subject: `🔔 Match ${score}% — Contact compatible avec "${property.title}"`,
         html: `
           <div style="font-family:sans-serif;max-width:600px;margin:0 auto">
             <div style="background:#f97316;padding:24px;border-radius:12px 12px 0 0">
-              <h1 style="color:white;margin:0;font-size:22px">🔔 Un confrère a un acheteur pour votre bien</h1>
+              <h1 style="color:white;margin:0;font-size:22px">🔔 Un confrère a un contact pour votre bien</h1>
             </div>
             <div style="background:white;padding:24px;border:1px solid #eee;border-top:none;border-radius:0 0 12px 12px">
               <p style="font-size:32px;font-weight:bold;color:#f97316;margin:0 0 4px">${score}%</p>
@@ -176,9 +176,9 @@ async function sendEmails(matches: Array<{ buyer: Buyer; property: Property; sco
                 <tr><td style="padding:6px 0;color:#666">Localisation</td><td>${[property.district, property.concelho].filter(Boolean).join(' › ') || property.location}</td></tr>
               </table>
               <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:10px;padding:16px;margin-bottom:16px">
-                <p style="margin:0;font-size:14px;color:#92400e">Un confrère a un acheteur dont les critères correspondent à <strong>${score}%</strong> à votre bien. Les coordonnées de l'acheteur restent confidentielles — contactez l'agent directement pour organiser une collaboration.</p>
+                <p style="margin:0;font-size:14px;color:#92400e">Un confrère a un contact dont les critères correspondent à <strong>${score}%</strong> à votre bien. Les coordonnées du contact restent confidentielles — contactez l'agent directement pour organiser une collaboration.</p>
               </div>
-              <h3 style="margin:0 0 4px;font-size:15px">Critères généraux de l'acheteur</h3>
+              <h3 style="margin:0 0 4px;font-size:15px">Critères généraux du contact</h3>
               <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px">
                 <tr><td style="padding:6px 0;color:#666">Budget max</td><td>${buyer.budget_max ? new Intl.NumberFormat('fr-FR',{style:'currency',currency:'EUR',maximumFractionDigits:0}).format(buyer.budget_max) : '—'}</td></tr>
                 <tr><td style="padding:6px 0;color:#666">Type souhaité</td><td>${buyer.property_type || '—'}</td></tr>

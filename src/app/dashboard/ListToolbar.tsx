@@ -1,7 +1,7 @@
 'use client'
 
 // Barre de tri / filtres commune aux listes du tableau de bord
-// (biens, acheteurs, collègues). Le tri et le filtrage se font côté
+// (biens, contacts, collègues). Le tri et le filtrage se font côté
 // navigateur sur les données déjà chargées.
 
 export type SortKey = 'recent' | 'oldest' | 'az' | 'za'

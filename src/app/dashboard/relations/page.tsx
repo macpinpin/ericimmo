@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { DirectorySearch, useDirectory } from '@/lib/use-directory'
 import { fields, relationRows, type Field, type Relations } from '@/lib/person-directory'
 
-const labels = { parent: 'Agence Mère', agency: 'Agence', agent: 'Agent', collegues: 'Collègues', acheteurs: 'Acheteurs', vendeurs: 'Vendeurs' }
+const labels = { parent: 'Agence Mère', agency: 'Agence', agent: 'Agent', collegues: 'Collègues', acheteurs: 'Contacts', vendeurs: 'Vendeurs' }
 
 export default function AgentRelations() {
   const { rows, failed } = useDirectory<Relations>('grouped_relations')
