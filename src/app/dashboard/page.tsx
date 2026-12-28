@@ -365,6 +365,7 @@ function ProfileTab({ userId }: { userId: string }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [publishedSlug, setPublishedSlug] = useState('')
 
   useEffect(() => {
     Promise.all([supabase.from('agent_forms').select('name,agency,phone,whatsapp,bio,powered_by,slug,photo_url,contact_email,email,superuser').eq('account_id', userId).single(),
@@ -376,6 +377,7 @@ function ProfileTab({ userId }: { userId: string }) {
           setRegister(details.data?.registre_national ?? '')
           setVat(String(details.data?.vat_rate ?? ''))
           setSuperuser(data.superuser)
+          setPublishedSlug(data.slug || '')
           setForm({
             name: data.name || '',
             agency: data.agency || '',
@@ -437,6 +439,7 @@ function ProfileTab({ userId }: { userId: string }) {
     } })
     setSaving(false)
     if (error) return alert(error.message)
+    setPublishedSlug(form.slug)
     setSaved(true)
     setTimeout(() => setSaved(false), 3000)
   }
@@ -448,7 +451,11 @@ function ProfileTab({ userId }: { userId: string }) {
 
   return (
     <div className="max-w-lg">
-      <h2 className="text-lg font-semibold text-gray-900 mb-6">Mon profil public</h2>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold text-gray-900">Mon profil public</h2>
+        {publishedSlug && <a href={`/agents/${publishedSlug}`} target="_blank" rel="noopener"
+          className="text-sm font-medium text-orange-700 hover:underline">Voir ma page →</a>}
+      </div>
       {isDev && superuser !== null && (
         <p className="mb-4 text-sm text-gray-600">
           SuperUser <strong>{superuser ? 'OUI' : 'NON'}</strong> · {superuser ? 'Vous pouvez recevoir les e-mails de DEV.' : 'Seuls les e-mails de réseau sont activés.'}
@@ -517,11 +524,6 @@ function ProfileTab({ userId }: { userId: string }) {
           </button>
         </form>
       </div>
-      {form.slug && (
-        <a href={`/agents/${form.slug}`} target="_blank" className="mt-4 text-sm text-orange-500 hover:underline font-medium flex items-center gap-1">
-          Voir mon minisite → /agents/{form.slug}
-        </a>
-      )}
     </div>
   )
 }
@@ -715,7 +717,6 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<'properties' | 'buyers' | 'partners' | 'colleagues' | 'matches' | 'sales' | 'invite' | 'profile'>('properties')
   const [mandates, setMandates] = useState<Mandate[]>([])
-  const [agentSlug, setAgentSlug] = useState<string | null>(null)
   const [isSuperuser, setIsSuperuser] = useState(false)
   const [profileComplete, setProfileComplete] = useState(true)
   const isAdmin = user?.email === 'macpinpin@me.com'
@@ -772,7 +773,6 @@ export default function DashboardPage() {
     setUser({ id: user.id, email: user.email! })
     supabase.from('agent_forms').select('name,slug,phone,bio,photo_url,contact_email,superuser').eq('account_id', user.id).single().then(async ({ data }) => {
       setIsSuperuser(data?.superuser === true)
-      if (data?.slug) setAgentSlug(data.slug)
       if (!data?.phone && !data?.bio && !data?.photo_url) setProfileComplete(false)
       // Inscription avec confirmation d'e-mail : le nom saisi est resté dans le
       // compte (pas de session à l'inscription) — on le recopie dans le profil.
@@ -781,7 +781,7 @@ export default function DashboardPage() {
         const base = metaName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'agent'
         for (const slug of data.slug ? [data.slug] : [base, `${base}-${user.id.slice(0, 4)}`]) {
           const { error } = await supabase.rpc('save_agent', { p_id: user.id, p_values: { name: metaName, slug, contact_email: data.contact_email || user.email } })
-          if (!error) { setAgentSlug(slug); break }
+          if (!error) break
         }
       }
     })
@@ -1075,16 +1075,12 @@ export default function DashboardPage() {
         <div className="flex min-w-0 flex-col items-end self-stretch text-right">
           <h1 className="sr-only">eNestWork</h1>
           <p className="mb-2 text-sm text-gray-200 [overflow-wrap:anywhere]">{user?.email}</p>
-          <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
-            <a href="/biens" className="text-sm text-white hover:text-orange-300">🌐 Site public</a>
-            {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-300 hover:underline font-medium">Voir ma page →</a>}
-            {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-300 hover:text-orange-200">Dashboard SuperUser</a>}
-            <button onClick={handleLogout} className="text-sm text-white hover:text-orange-300">Déconnexion</button>
-          </div>
-          <div className="mt-auto pt-3">
+          <div className="mt-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2 text-sm text-white">
+            {isSuperuser && <a href="/dashboard/superuser" className="hover:text-orange-300">Dashboard SuperUser</a>}
+            <button onClick={handleLogout} className="cursor-pointer hover:text-orange-300">Déconnexion</button>
             <button type="button" onClick={() => showSection('profile')} aria-pressed={tab === 'profile'}
-              className="rounded-lg border border-gray-400 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 aria-pressed:bg-white aria-pressed:text-gray-900">
-              👤 Mon Profil
+              className="cursor-pointer hover:text-orange-300 aria-pressed:underline aria-pressed:underline-offset-4">
+              Mon Profil
             </button>
           </div>
         </div>

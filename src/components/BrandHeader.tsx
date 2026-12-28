@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 
 export function BrandLogo({ compact = false }: { compact?: boolean }) {
   return (
-    <svg role="img" aria-label="eNestWork" className={compact ? 'h-16 w-auto shrink-0 sm:h-24' : 'w-[28vw] h-auto md:w-[400px]'}
+    <svg role="img" aria-label="eNestWork" className={compact ? 'h-20 w-auto sm:h-30' : 'w-[28vw] h-auto md:w-[400px]'}
       width={compact ? 144 : 400} height={compact ? 144 : 213}
       viewBox={compact ? '78 78 144 144' : '0 88 300 152'} fill="none" xmlns="http://www.w3.org/2000/svg">
       <path d="M 93.4 108.4 A 80 80 0 0 1 206.6 108.4" stroke="#777777" strokeWidth="2.5" strokeLinecap="round"/>
@@ -22,7 +22,9 @@ export default function BrandHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="no-print bg-gray-900 px-4 py-3 text-white sm:px-8 sm:py-4 print:hidden">
       <div className={`mx-auto flex max-w-5xl items-center gap-4 ${children ? 'justify-between' : 'justify-center'}`}>
-        <BrandLogo compact />
+        <a href="/biens" aria-label="eNestWork – Site public" className="shrink-0 rounded focus-visible:outline-2 focus-visible:outline-orange-300">
+          <BrandLogo compact />
+        </a>
         {children}
       </div>
     </header>
