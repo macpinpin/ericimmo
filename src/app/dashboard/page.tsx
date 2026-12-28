@@ -1190,8 +1190,8 @@ export default function DashboardPage() {
         {/* ── Onglet Mes contacts ── */}
         {tab === 'buyers' && (
           <>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex gap-2">
+            <div className="mb-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {(['all', 'hot', 'warm', 'cold'] as const).map(f => (
                   <button key={f} onClick={() => setBuyerFilter(f)}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${buyerFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
@@ -1221,18 +1221,18 @@ export default function DashboardPage() {
                 </button>
               </div>
             ) : (
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {filteredBuyers.map(b => {
                   const bMatches = getBuyerMatches(b.id)
                   const isExpanded = expandedBuyer === b.id
                   return (
                     <div key={b.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-                      <div className="p-5 flex items-center gap-5">
+                      <div className="flex flex-wrap items-start gap-3 p-3 md:flex-nowrap md:items-center md:gap-5 md:p-5">
                         <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold text-sm flex-shrink-0">
                           {b.name.charAt(0).toUpperCase()}
                         </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
+                        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                          <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-semibold text-gray-900">
                               {b.first_name || b.last_name ? <>{b.first_name} <span className="font-bold">{b.last_name}</span></> : b.name}
                             </h3>
@@ -1247,12 +1247,12 @@ export default function DashboardPage() {
                               </button>
                             )}
                           </div>
-                          <div className="flex gap-4 mt-1 text-xs text-gray-400">
+                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
                             {b.phone && <span>📞 {b.phone}</span>}
                             {b.email && <span>✉️ {b.email}</span>}
                             {b.nationality && <span>🌍 {b.nationality}</span>}
                           </div>
-                          <div className="flex gap-4 mt-1 text-xs text-gray-500">
+                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
                             {(b.property_types?.length || b.property_type) ? <span>🏠 {b.property_types?.join(' / ') || b.property_type}</span> : null}
                             {(b.budget_min || b.budget_max) && (
                               <span>💰 {b.budget_min ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_min) : '0'}€ — {b.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_max) : '∞'}€</span>
@@ -1261,7 +1261,7 @@ export default function DashboardPage() {
                             {b.last_contact && <span>🕐 {new Date(b.last_contact).toLocaleDateString('fr-FR')}</span>}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex w-full flex-wrap items-center justify-between gap-1 border-t border-gray-100 pt-2 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2 md:w-auto md:shrink-0 md:gap-2 md:border-0 md:pt-0">
                           <button
                             onClick={() => exportToVCard(b)}
                             title={b.contact_synced_at ? 'Cliquer pour resynchroniser' : 'Exporter vers Contacts iPhone/Mac'}
