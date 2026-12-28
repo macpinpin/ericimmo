@@ -136,6 +136,7 @@ export default function Partners({properties, onOpen}: Props) {
   const [failed,setFailed] = useState(false)
   const [refresh,setRefresh] = useState(0)
   const [busy,setBusy] = useState(false)
+  const [removing,setRemoving] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -157,10 +158,11 @@ export default function Partners({properties, onOpen}: Props) {
   }
 
   async function remove(row: Partner) {
-    if (!confirm('Retirer ' + row.name + ' de vos partenaires et délier vos biens ? Les autres agents et les autres rôles de cette personne seront conservés.')) return
+    if (busy || removing !== row.id) return
     setBusy(true)
     const {error} = await supabase.rpc('my_partners',{action:'delete',person:row.id})
     setBusy(false)
+    setRemoving(null)
     if (error) return setNotice(failureText(error))
     close('Partenaire retiré de votre liste.')
   }
@@ -175,11 +177,11 @@ export default function Partners({properties, onOpen}: Props) {
   return <section className="space-y-4 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="text-lg font-semibold">Mes partenaires ({rows.length})</h2>
-      <button className={primary} disabled={busy} onClick={() => {setNotice('');setEditing(null)}}>+ Ajouter un partenaire</button>
+      <button className={primary} disabled={busy} onClick={() => {setRemoving(null);setNotice('');setEditing(null)}}>+ Ajouter un partenaire</button>
     </div>
     {notice && <p role="status" className="rounded-xl bg-white p-3">{notice}</p>}
     {!!rows.length && <input type="search" aria-label="Rechercher dans mes partenaires" className={field}
-      placeholder="Nom, société, e-mail, téléphone ou bien lié…" value={query} onChange={e => setQuery(e.target.value)} />}
+      placeholder="Nom, société, e-mail, téléphone ou bien lié…" value={query} onChange={e => {setRemoving(null);setQuery(e.target.value)}} />}
     {!items.length && <p className={card}>{rows.length ? 'Aucun résultat pour cette recherche.' : 'Vous n’avez pas encore de partenaire.'}</p>}
     {items.map(({row,linked}) => <article key={row.id} className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -192,10 +194,17 @@ export default function Partners({properties, onOpen}: Props) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button disabled={busy} className={secondary} onClick={() => {setEditing(row);setNotice('')}}>Modifier / Lier des biens</button>
-          <button disabled={busy} className="rounded-xl px-3 py-2 text-red-600 hover:bg-red-50" onClick={() => remove(row)}>Supprimer</button>
+          <button disabled={busy} className={secondary} onClick={() => {setRemoving(null);setEditing(row);setNotice('')}}>Modifier / Lier des biens</button>
+          <button disabled={busy} className="rounded-xl px-3 py-2 text-red-600 hover:bg-red-50" onClick={() => setRemoving(row.id)}>Supprimer</button>
         </div>
       </div>
+      {removing === row.id && <div className="mt-3 rounded-xl bg-red-50 p-3 text-red-900">
+        <p>Retirer {row.name} de votre liste et délier vos biens ? Ses autres rôles et ses liens avec les autres agents seront conservés.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button disabled={busy} className={secondary} onClick={() => setRemoving(null)}>Annuler</button>
+          <button disabled={busy} className="rounded-xl bg-red-700 px-3 py-2 text-white" onClick={() => remove(row)}>Confirmer le retrait</button>
+        </div>
+      </div>}
       <div className="mt-4 border-t pt-3">
         <h4 className="font-medium text-gray-600">{linked.length ? 'Mes biens liés ('+linked.length+')' : 'Aucun bien lié'}</h4>
         {linked.map(p => <button key={p.id} className="block w-full py-2 text-left text-orange-700 hover:underline"
