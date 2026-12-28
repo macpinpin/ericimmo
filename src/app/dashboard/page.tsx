@@ -12,6 +12,7 @@ import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import MatchBuyer from './MatchBuyer'
 import { filterMatchBuyers, filterMatchProperties, matchResults, type BuyerScope } from '@/lib/match-buyers'
 import MatchProperty from './MatchProperty'
+import MatchAgent from './MatchAgent'
 import MatchDetail from './MatchDetail'
 import PropertyForm from './PropertyForm'
 import BuyerForm from './BuyerForm'
@@ -587,6 +588,7 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
           </div>
         </div>
         <div className="flex flex-wrap gap-2 sm:flex-col sm:shrink-0">
+          {!ownProperty && <MatchAgent agent={m.seller_agent} />}
           {isDev && <MatchDetail match={m}/>}
           {m.status === 'new' && (
             <button onClick={() => updateMatchStatus(m.id, 'seen')}
@@ -835,7 +837,7 @@ export default function DashboardPage() {
   async function loadMatches(agentId: string) {
     const query = supabase
       .from('matches')
-      .select('*, property:property_forms(*), buyer_agent:agent_forms!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agent_forms!seller_agent_id(id,name,phone,contact_email,email,whatsapp)')
+      .select('*, property:property_forms(*), buyer_agent:agent_forms!buyer_agent_id(id,name,phone,contact_email,email,whatsapp), seller_agent:agent_forms!seller_agent_id(id,name,phone,contact_email,email,whatsapp,agency)')
       .or(`buyer_agent_id.eq.${agentId},seller_agent_id.eq.${agentId}`)
     if (isDev) query.eq('dev_active', true).gt('priority_ratio',0.5)
       .order('priority_ratio',{ascending:false})

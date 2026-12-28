@@ -25,7 +25,7 @@ export type Match = {
   buyer?: Buyer
   property?: Property
   buyer_agent?: AgentPublic
-  seller_agent?: AgentPublic
+  seller_agent?: (AgentPublic & { agency: string | null }) | null
 }
 
 export type Buyer = {
