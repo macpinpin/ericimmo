@@ -1285,7 +1285,7 @@ export default function DashboardPage() {
                             if (!prop && !isDev) return null
                             return (
                               <div key={m.id} className="bg-white rounded-xl p-4 flex flex-wrap items-center gap-4 border border-gray-100">
-                                <div className="relative flex w-full min-w-0 items-center gap-3 md:flex-1">
+                                <div className="relative flex min-w-0 flex-[1_1_18rem] items-center gap-3">
                                   {prop && <PropertyPreviewButton property={prop} onOpen={setSelectedMatchProperty} />}
                                   {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
                                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -1298,6 +1298,7 @@ export default function DashboardPage() {
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
+                                  {user && m.seller_agent_id !== user.id && <MatchAgent agent={m.seller_agent} />}
                                   {isDev && <MatchDetail match={m}/>}
                                   {m.status === 'new' && <button onClick={() => updateMatchStatus(m.id, 'seen')} className="text-xs px-3 py-1.5 bg-green-50 text-green-600 rounded-lg font-medium hover:bg-green-100 transition-colors">✓ Vu</button>}
                                   <button onClick={() => updateMatchStatus(m.id, 'dismissed')} className="text-xs px-3 py-1.5 bg-gray-50 text-gray-400 rounded-lg font-medium hover:bg-gray-100 transition-colors">✕ Ignorer</button>
