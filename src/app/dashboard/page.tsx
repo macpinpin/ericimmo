@@ -1272,14 +1272,20 @@ export default function DashboardPage() {
                             if (!prop && !isDev) return null
                             return (
                               <div key={m.id} className="bg-white rounded-xl p-4 flex flex-wrap items-center gap-4 border border-gray-100">
-                                {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <p className="font-semibold text-sm text-gray-900 truncate">{prop?.title ?? 'Détails du bien confidentiels'}</p>
-                                    {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
+                                <div className="relative flex w-full min-w-0 items-center gap-3 md:flex-1">
+                                  {prop && <button type="button" aria-haspopup="dialog"
+                                    aria-label={'Voir le bien · ' + prop.title}
+                                    onClick={() => setSelectedMatchProperty(prop)}
+                                    className="absolute -inset-1 cursor-pointer rounded-lg hover:bg-orange-500/5 hover:ring-1 hover:ring-orange-300 focus-visible:outline-2 focus-visible:outline-orange-600" />}
+                                  {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
+                                  <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="font-semibold text-sm text-gray-900">{prop?.title ?? 'Détails du bien confidentiels'}</p>
+                                      {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
+                                    </div>
+                                    {prop && <p className="text-xs text-gray-400">{prop.location} · {euros.format(prop.price)}</p>}
+                                    <div className="mt-2 max-w-xs"><ScoreBar match={m} /></div>
                                   </div>
-                                  {prop && <p className="text-xs text-gray-400">{prop.location} · {euros.format(prop.price)}</p>}
-                                  <div className="mt-2 max-w-xs"><ScoreBar match={m} /></div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
                                   {isDev && <MatchDetail match={m}/>}
