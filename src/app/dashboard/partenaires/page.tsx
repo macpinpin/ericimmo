@@ -1,5 +1,6 @@
 'use client'
 
+import BrandHeader from '@/components/BrandHeader'
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { DirectorySearch, useDirectory } from '@/lib/use-directory'
@@ -193,9 +194,9 @@ export default function PartnersPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900 [overflow-wrap:anywhere]">
-      <header className="border-b border-gray-100 bg-white px-6 py-4">
-        <Link href="/dashboard/superuser" className="text-sm text-gray-600 hover:text-orange-700">← Dashboard SuperUser</Link>
-      </header>
+      <BrandHeader>
+        <Link href="/dashboard/superuser" className="rounded-lg border border-gray-500 px-3 py-2 text-center text-sm text-white hover:bg-gray-800">← Dashboard SuperUser</Link>
+      </BrandHeader>
       <div className="mx-auto max-w-4xl px-3 py-8 sm:px-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">Partenaires</h1>

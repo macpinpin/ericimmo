@@ -4,6 +4,7 @@
 // le texte directement sur la page ; la version corrigée est enregistrée
 // dans le dossier (data.contratEditado) et peut être abandonnée à tout moment.
 
+import BrandHeader from '@/components/BrandHeader'
 import { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -70,7 +71,9 @@ export default function CmiPrintPage() {
   const missing = state ? missingFields(state.d) : []
 
   return (
-    <main className="min-h-screen bg-gray-100 py-6">
+    <main className="min-h-screen bg-gray-100 pb-6">
+      <BrandHeader />
+      <div className="no-print h-6" />
       <style>{CMI_DOC_CSS}</style>
       <div className="no-print max-w-[210mm] mx-auto mb-4 px-2 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">

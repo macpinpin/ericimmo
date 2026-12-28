@@ -1,5 +1,6 @@
 'use client'
 
+import { BrandLogo } from '@/components/BrandHeader'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Property, Agent } from '@/lib/types'
@@ -57,20 +58,7 @@ export default function BiensPage() {
       {/* Header */}
       <header className="bg-gray-900 px-2 py-2 md:px-8 md:py-10 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto flex items-center justify-between">
-          <div className="flex flex-col items-start">
-            <svg aria-label="eNestWork" className="w-[28vw] h-auto md:w-[400px]" width="400" height="213" viewBox="0 88 300 152" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M 93.4 108.4 A 80 80 0 0 1 206.6 108.4" stroke="#777777" strokeWidth="2.5" strokeLinecap="round"/>
-              <path d="M 111.8 126.8 A 54 54 0 0 1 188.2 126.8" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round"/>
-              <path d="M 130.2 145.2 A 28 28 0 0 1 169.8 145.2" stroke="#F97316" strokeWidth="4" strokeLinecap="round"/>
-              <circle cx="150" cy="165" r="13" stroke="#FFFFFF" strokeWidth="2.5"/>
-              <circle cx="150" cy="165" r="5" fill="#F97316"/>
-              <text x="150" y="210" textAnchor="middle" fontFamily="system-ui, sans-serif" fontSize="26" letterSpacing="0.5">
-                <tspan fontWeight="700" fill="#F97316">e</tspan>
-                <tspan fontWeight="200" fill="#FFFFFF">NestWork</tspan>
-              </text>
-            </svg>
-
-          </div>
+          <BrandLogo />
           <div className="flex shrink-0 items-center gap-1 md:gap-4">
             <a href="/dashboard"
               className="text-[11px] tracking-normal sm:tracking-widest text-gray-200 hover:text-white transition-colors uppercase border border-gray-700 hover:border-gray-400 px-2 md:px-4 py-2">

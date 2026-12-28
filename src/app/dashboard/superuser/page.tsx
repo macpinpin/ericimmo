@@ -1,5 +1,6 @@
 'use client'
 
+import BrandHeader from '@/components/BrandHeader'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -37,9 +38,9 @@ export default function SuperUserDashboard() {
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
-      <header className="border-b border-gray-100 bg-white px-6 py-4">
-        <Link href="/dashboard" className="text-sm text-gray-600 hover:text-orange-700">← Tableau de bord</Link>
-      </header>
+      <BrandHeader>
+        <Link href="/dashboard" className="rounded-lg border border-gray-500 px-3 py-2 text-center text-sm text-white hover:bg-gray-800">← Tableau de bord</Link>
+      </BrandHeader>
       <div className="mx-auto max-w-4xl px-6 py-8">
         <h1 className="mb-6 text-2xl font-bold">Dashboard SuperUser</h1>
         <nav aria-label="Administration" className="grid gap-4 sm:grid-cols-2">

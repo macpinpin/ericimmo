@@ -1,5 +1,6 @@
 'use client'
 
+import BrandHeader from '@/components/BrandHeader'
 import { matchesContacts } from '@/lib/person-directory'
 import { DirectorySearch } from '@/lib/use-directory'
 import Link from 'next/link'
@@ -69,9 +70,9 @@ export default function AgencyDirectory() {
   if (!groups || failed) return <p className="p-8 text-gray-600">{failed ? 'Annuaire indisponible.' : 'Chargement…'}</p>
   return (
     <main className="min-h-screen bg-gray-50">
-      <header className="border-b border-gray-100 bg-white px-6 py-4">
-        <Link href="/dashboard/superuser" className="text-sm text-gray-600 hover:text-orange-700">← Dashboard SuperUser</Link>
-      </header>
+      <BrandHeader>
+        <Link href="/dashboard/superuser" className="rounded-lg border border-gray-500 px-3 py-2 text-center text-sm text-white hover:bg-gray-800">← Dashboard SuperUser</Link>
+      </BrandHeader>
       <div className="mx-auto max-w-4xl px-6 py-10">
         <h1 className="mb-6 text-2xl font-bold text-gray-900">Agences et agents</h1>
         <DirectorySearch hint="Agence Mère, agence, propriétaire ou agent" value={query} onChange={setQuery} />

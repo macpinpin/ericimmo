@@ -7,6 +7,7 @@
 //   4. Transactions – acheteur, rôles et commissions
 // L'id de l'URL est celui du mandat (« nouveau » pour un nouveau dossier).
 
+import BrandHeader from '@/components/BrandHeader'
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -346,13 +347,13 @@ export default function DossierPage() {
   return (
     <main className="min-h-screen bg-gray-50 pb-28">
       {dialog}
-      <header className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link href="/dashboard" className="text-sm text-gray-600 hover:text-gray-700 whitespace-nowrap">← Mes biens</Link>
-          <h1 className="font-bold text-gray-900 truncate">{title}</h1>
+      <BrandHeader>
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <Link href="/dashboard" className="text-sm text-gray-200 hover:text-white whitespace-nowrap">← Mes biens</Link>
+          <h1 className="font-bold text-white [overflow-wrap:anywhere] sm:truncate">{title}</h1>
+          <span className={`text-xs px-2 py-1 rounded-lg font-medium whitespace-nowrap ${CMI_STATUS[status].bg}`}>Mandat : {CMI_STATUS[status].label}</span>
         </div>
-        <span className={`text-xs px-2 py-1 rounded-lg font-medium whitespace-nowrap ${CMI_STATUS[status].bg}`}>Mandat : {CMI_STATUS[status].label}</span>
-      </header>
+      </BrandHeader>
 
       <div className="max-w-4xl mx-auto px-6 pt-6">
         <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">

@@ -1,5 +1,6 @@
 'use client'
 
+import BrandHeader from '@/components/BrandHeader'
 import { useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
@@ -86,18 +87,17 @@ export default function RegisterPage() {
   const inp = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+    <>
+    <BrandHeader />
+    <main className="flex-1 bg-gray-50 flex items-center justify-center p-4">
       {awaitingConfirmation && (
         <ConfirmEmailNotice email={form.email} variant="signup"
           onClose={() => router.push(`/login?email=${encodeURIComponent(form.email)}`)} />
       )}
       <div className="w-full max-w-md">
 
-        {/* Logo */}
         <div className="text-center mb-8">
-          <span className="text-4xl">🏠</span>
-          <h1 className="text-2xl font-bold text-gray-900 mt-2">eNestWork</h1>
-          <p className="text-gray-600 text-sm mt-1">Créez votre compte agent</p>
+          <h1 className="text-xl font-bold text-gray-900">Créez votre compte agent</h1>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
@@ -149,6 +149,7 @@ export default function RegisterPage() {
           En vous inscrivant, vous acceptez les conditions d&apos;utilisation d’eNestWork.
         </p>
       </div>
-    </div>
+    </main>
+    </>
   )
 }

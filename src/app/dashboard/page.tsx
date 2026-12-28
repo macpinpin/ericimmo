@@ -1,5 +1,6 @@
 'use client'
 
+import BrandHeader from '@/components/BrandHeader'
 import TabTiming from './TabTiming'
 import Partners from './Partners'
 import AccountSettings from './AccountSettings'
@@ -1074,21 +1075,18 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
-      <header className="bg-white border-b border-gray-100 px-6 py-4 flex flex-wrap gap-4 items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="text-2xl">🏠</span>
-          <div>
-            <h1 className="font-bold text-gray-900">eNestWork</h1>
-            <p className="text-xs text-gray-600 [overflow-wrap:anywhere]">{user?.email}</p>
+      <BrandHeader>
+        <div className="min-w-0 text-right">
+          <h1 className="sr-only">eNestWork</h1>
+          <p className="mb-2 text-sm text-gray-200 [overflow-wrap:anywhere]">{user?.email}</p>
+          <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
+            <a href="/biens" className="text-sm text-white hover:text-orange-300">🌐 Site public</a>
+            {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-300 hover:underline font-medium">Voir ma page →</a>}
+            {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-300 hover:text-orange-200">Dashboard SuperUser</a>}
+            <button onClick={handleLogout} className="text-sm text-white hover:text-orange-300">Déconnexion</button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <a href="/biens" className="text-sm text-gray-600 hover:text-gray-900">🌐 Site public</a>
-          {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-500 hover:underline font-medium">Voir ma page →</a>}
-          {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-700 hover:text-orange-900">Dashboard SuperUser</a>}
-          <button onClick={handleLogout} className="text-sm text-gray-600 hover:text-gray-900">Déconnexion</button>
-        </div>
-      </header>
+      </BrandHeader>
 
       {/* Bandeau onboarding si profil incomplet */}
       {!profileComplete && (

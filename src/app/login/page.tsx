@@ -1,5 +1,6 @@
 'use client'
 
+import BrandHeader from '@/components/BrandHeader'
 import { Suspense, useState, useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -88,16 +89,16 @@ function LoginForm() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-4 sm:p-8">
+    <>
+    <BrandHeader />
+    <main className="flex-1 bg-gray-50 flex items-center justify-center p-4 sm:p-8">
       {sent && mode === 'signup' && <ConfirmEmailNotice email={email} variant="signup" onClose={() => changeMode('login')} />}
       {notConfirmed && <ConfirmEmailNotice email={email} variant="login" onClose={() => setNotConfirmed(false)} />}
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 max-w-md w-full">
         <div className="text-center mb-8">
-          <div className="text-4xl mb-3">🏠</div>
-          <h1 className="text-2xl font-bold text-gray-900">eNestWork</h1>
-          <p className="text-gray-600 text-sm mt-1">
+          <h1 className="text-xl font-bold text-gray-900">
             {titles[mode]}
-          </p>
+          </h1>
         </div>
 
         {mode === 'login' && linkError && (
@@ -179,5 +180,6 @@ function LoginForm() {
         </p>
       </div>
     </main>
+    </>
   )
 }
