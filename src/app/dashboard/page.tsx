@@ -625,9 +625,11 @@ function PropertyPreviewButton({ property, onOpen }: { property: Property; onOpe
 }
 
 const PropertiesPanel = memo(function PropertiesPanel({
-  properties, mandates, onOpen, setEditProp, setShowPropertyForm, deleteProperty, deleteMandate
+  properties, mandates, propertyFilters, setPropertyFilters, onOpen, setEditProp, setShowPropertyForm, deleteProperty, deleteMandate
 }: {
   properties: Property[]
+  propertyFilters: ListFilters
+  setPropertyFilters: (value: ListFilters) => void
   mandates: Mandate[]
   onOpen: (property: Property) => void
   setEditProp: (p: Property) => void
@@ -635,7 +637,6 @@ const PropertiesPanel = memo(function PropertiesPanel({
   deleteProperty: (id: string) => void
   deleteMandate: (id: string) => void
 }) {
-  const [propertyFilters, setPropertyFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const drafts = useMemo(() => mandates.filter(m => !m.property_id), [mandates])
   const mandateByProperty = useMemo(() => Object.fromEntries(mandates.filter(m => m.property_id).map(m => [m.property_id!, m])), [mandates])
   const filteredProperties = useMemo(() => applyListFilters(properties, propertyFilters, PROPERTY_LIST), [properties, propertyFilters])
@@ -757,6 +758,7 @@ export default function DashboardPage() {
   const [editColleague, setEditColleague] = useState<Colleague | null>(null)
   const [expandedBuyer, setExpandedBuyer] = useState<string | null>(null)
 
+  const [propertyFilters, setPropertyFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const [buyerListFilters, setBuyerListFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const [colleagueFilters, setColleagueFilters] = useState<ListFilters>(DEFAULT_FILTERS)
 
@@ -1061,6 +1063,21 @@ export default function DashboardPage() {
     setMatchSearch('')
     setMatchFilter('new')
   }
+  const sections = useRef<HTMLElement>(null)
+  function showSection(next: typeof tab) {
+    setTab(next)
+    if (window.matchMedia('(max-width: 767px)').matches) {
+      requestAnimationFrame(() => sections.current?.scrollIntoView({block: 'start'}))
+    }
+  }
+
+  function showProspects(status: 'hot' | 'warm') {
+    setBuyerListFilters(DEFAULT_FILTERS)
+    setBuyerFilter(status)
+    setExpandedBuyer(null)
+    showSection('buyers')
+  }
+
   const newMatchCount = useMemo(() => matches.filter(m => m.status === 'new').length, [matches])
 
   function getBuyerMatches(buyerId: string) {
@@ -1076,7 +1093,7 @@ export default function DashboardPage() {
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
       <BrandHeader>
-        <div className="min-w-0 text-right">
+        <div className="flex min-w-0 flex-col items-end self-stretch text-right">
           <h1 className="sr-only">eNestWork</h1>
           <p className="mb-2 text-sm text-gray-200 [overflow-wrap:anywhere]">{user?.email}</p>
           <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
@@ -1084,6 +1101,12 @@ export default function DashboardPage() {
             {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-300 hover:underline font-medium">Voir ma page →</a>}
             {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-300 hover:text-orange-200">Dashboard SuperUser</a>}
             <button onClick={handleLogout} className="text-sm text-white hover:text-orange-300">Déconnexion</button>
+          </div>
+          <div className="mt-auto pt-3">
+            <button type="button" onClick={() => showSection('profile')} aria-pressed={tab === 'profile'}
+              className="rounded-lg border border-gray-400 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 aria-pressed:bg-white aria-pressed:text-gray-900">
+              👤 Mon Profil
+            </button>
           </div>
         </div>
       </BrandHeader>
@@ -1110,36 +1133,36 @@ export default function DashboardPage() {
       <div className="max-w-5xl mx-auto px-6 py-8">
 
         {/* Stats */}
-        <div className="grid grid-cols-2 gap-3 mb-8 sm:grid-cols-4 sm:gap-4">
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
-            <p className="text-3xl font-bold text-gray-900">{properties.length}</p>
-            <p className="text-sm text-gray-600 mt-1">Biens</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
-            <p className="text-3xl font-bold text-red-500">{buyers.filter(b => b.status === 'hot').length}</p>
-            <p className="text-sm text-gray-600 mt-1">🔴 Prospects chauds</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-100 p-5">
-            <p className="text-3xl font-bold text-yellow-500">{buyers.filter(b => b.status === 'warm').length}</p>
-            <p className="text-sm text-gray-600 mt-1">🟡 Prospects tièdes</p>
-          </div>
-          <div className="bg-white rounded-xl border border-gray-100 p-5 relative">
-            <p className="text-3xl font-bold text-orange-500">{newMatchCount}</p>
-            <p className="text-sm text-gray-600 mt-1">🔔 Nouveaux matchs</p>
-            {newMatchCount > 0 && <span className="absolute top-4 right-4 w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse" />}
-          </div>
+        <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          {[
+            { label: 'Biens', count: properties.length, color: 'text-gray-900',
+              open: () => { setPropertyFilters(DEFAULT_FILTERS); showSection('properties') } },
+            { label: '🔴 Prospects chauds', count: buyers.filter(b => b.status === 'hot').length, color: 'text-red-700',
+              open: () => showProspects('hot') },
+            { label: '🟡 Prospects tièdes', count: buyers.filter(b => b.status === 'warm').length, color: 'text-amber-700',
+              open: () => showProspects('warm') },
+            { label: '🔔 Nouveaux matchs', count: newMatchCount, color: 'text-orange-700', notify: newMatchCount > 0,
+              open: () => { resetMatchFilters(); showSection('matches') } },
+          ].map(({ label, count, color, open, notify }) => (
+            <button key={label} type="button" onClick={open}
+              className="relative flex cursor-pointer flex-col items-start rounded-xl border border-gray-200 bg-white p-3 text-left hover:border-orange-400 hover:shadow-sm focus-visible:outline-2 focus-visible:outline-orange-700 sm:p-5">
+              <span className={`text-3xl font-bold ${color}`}>{count}</span>
+              <span className="mt-1 text-sm text-gray-700">{label}</span>
+              {notify && <span className="absolute right-4 top-4 size-2.5 rounded-full bg-orange-500 motion-safe:animate-pulse" />}
+            </button>
+          ))}
         </div>
 
         {/* Onglets */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <nav aria-label="Sections du tableau de bord" className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 sm:grid-cols-3 md:grid-cols-4 lg:flex lg:flex-nowrap lg:gap-0.5">
+        <nav ref={sections} aria-label="Sections du tableau de bord" className="scroll-mt-3 grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 sm:grid-cols-3 lg:flex lg:flex-nowrap lg:gap-0.5">
           <button data-properties-tab onClick={() => setTab('properties')}
             className={`${tabStyle} ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            🏡 Mes biens ({properties.length})
+            🏡 Mes biens
           </button>
           <button onClick={() => setTab('buyers')}
             className={`${tabStyle} ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            👤 Mes contacts ({buyers.length})
+            👤 Mes contacts
           </button>
           {isDev && <button onClick={() => setTab('partners')} aria-pressed={tab === 'partners'}
             className={`${tabStyle} ${tab === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
@@ -1147,7 +1170,7 @@ export default function DashboardPage() {
           </button>}
           <button onClick={() => setTab('colleagues')}
             className={`${tabStyle} ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            🤝 Mes collègues{!isDev && ' ('+colleagues.length+')'}
+            🤝 Mes collègues
           </button>
           <button onClick={() => setTab('sales')}
             className={`${tabStyle} ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
@@ -1155,7 +1178,7 @@ export default function DashboardPage() {
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
             className={`${tabStyle} ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            <span>🔔 Mes matchs ({matches.length})</span>
+            <span>🔔 Mes matchs</span>
             {newMatchCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold leading-5 text-white">{newMatchCount}</span>}
           </button>
           {isAdmin && (
@@ -1164,10 +1187,6 @@ export default function DashboardPage() {
               ✉️ Invitations
             </button>
           )}
-          <button onClick={() => setTab('profile')}
-            className={`${tabStyle} ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            👤 Mon Profil
-          </button>
         </nav>
         <button onClick={triggerMatching} disabled={running}
           className="text-sm bg-orange-50 text-orange-500 border border-orange-200 hover:bg-orange-100 disabled:opacity-50 font-semibold px-4 py-2 rounded-xl transition-colors">
@@ -1189,7 +1208,8 @@ export default function DashboardPage() {
 
         {/* ── Onglet Biens ── */}
         <div hidden={tab !== 'properties'}>
-          <PropertiesPanel properties={properties} mandates={mandates} onOpen={setSelectedMatchProperty}
+          <PropertiesPanel propertyFilters={propertyFilters} setPropertyFilters={setPropertyFilters}
+            properties={properties} mandates={mandates} onOpen={setSelectedMatchProperty}
             setEditProp={setEditProp} setShowPropertyForm={setShowPropertyForm}
             deleteProperty={deleteProperty} deleteMandate={deleteMandate} />
         </div>
@@ -1200,7 +1220,7 @@ export default function DashboardPage() {
             <div className="mb-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {(['all', 'hot', 'warm', 'cold'] as const).map(f => (
-                  <button key={f} onClick={() => setBuyerFilter(f)}
+                  <button key={f} aria-pressed={buyerFilter === f} onClick={() => setBuyerFilter(f)}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${buyerFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
                     {f === 'all' ? `Tous (${buyers.length})` : f === 'hot' ? `🔴 Chauds (${buyers.filter(b => b.status === 'hot').length})` : f === 'warm' ? `🟡 Tièdes (${buyers.filter(b => b.status === 'warm').length})` : `🔵 Froids (${buyers.filter(b => b.status === 'cold').length})`}
                   </button>
