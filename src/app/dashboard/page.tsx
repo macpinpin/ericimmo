@@ -1,6 +1,7 @@
 'use client'
 
 import TabTiming from './TabTiming'
+import Partners from './Partners'
 import AccountSettings from './AccountSettings'
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -731,7 +732,7 @@ export default function DashboardPage() {
   const router = useRouter()
   const [user, setUser] = useState<{ id: string; email: string } | null>(null)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'properties' | 'buyers' | 'colleagues' | 'matches' | 'sales' | 'invite' | 'profile'>('properties')
+  const [tab, setTab] = useState<'properties' | 'buyers' | 'partners' | 'colleagues' | 'matches' | 'sales' | 'invite' | 'profile'>('properties')
   const [mandates, setMandates] = useState<Mandate[]>([])
   const [agentSlug, setAgentSlug] = useState<string | null>(null)
   const [isSuperuser, setIsSuperuser] = useState(false)
@@ -1139,6 +1140,10 @@ export default function DashboardPage() {
             className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             👤 Mes contacts ({buyers.length})
           </button>
+          {isDev && <button onClick={() => setTab('partners')} aria-pressed={tab === 'partners'}
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            👥 Mes partenaires
+          </button>}
           <button onClick={() => setTab('colleagues')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
             🤝 Collègues{!isDev && ' ('+colleagues.length+')'}
@@ -1179,6 +1184,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'sales' && <SalesList mandates={mandates} properties={properties} buyers={buyers} />}
+        {isDev && tab === 'partners' && <Partners properties={properties} onOpen={setSelectedMatchProperty} />}
 
         {/* ── Onglet Biens ── */}
         <div hidden={tab !== 'properties'}>
