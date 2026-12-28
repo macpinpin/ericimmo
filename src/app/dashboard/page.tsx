@@ -1155,7 +1155,7 @@ export default function DashboardPage() {
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
             className={`relative px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            🔔 Matchs ({matches.length})
+            🔔 Mes matchs ({matches.length})
             {newMatchCount > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-orange-500 text-white rounded-full flex items-center justify-center">{newMatchCount}</span>}
           </button>
           {isAdmin && (
@@ -1327,7 +1327,7 @@ export default function DashboardPage() {
         {tab === 'colleagues' && (
           <>
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900">Collègues & Agents</h2>
+              <h2 className="text-lg font-semibold text-gray-900">Mes collègues</h2>
               <button onClick={() => { setEditColleague(null); setShowColleagueForm(true) }}
                 className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                 + Ajouter un collègue
