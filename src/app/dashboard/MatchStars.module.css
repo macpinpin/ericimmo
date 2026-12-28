@@ -1,0 +1,38 @@
+.perfect {
+  position: relative;
+  padding: 4px 9px;
+  background: #17243b;
+  border-radius: 999px;
+}
+
+.perfect svg {
+  filter: drop-shadow(0 0 2px #ffc64299);
+}
+
+.perfect::before, .perfect::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background: white;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+}
+
+.perfect::before { left: 3px; bottom: 3px; }
+.perfect::after { right: 3px; top: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .perfect svg { animation: sparkle 3.2s ease-in-out infinite; }
+  .perfect::before, .perfect::after { animation: glint 2s ease-in-out infinite alternate; }
+  .perfect::after { animation-delay: -2s; }
+}
+
+@keyframes sparkle {
+  0%, 28%, 100% { transform: scale(1); }
+  14% { transform: scale(1.13); filter: brightness(1.35) drop-shadow(0 0 4px #ffcf44); }
+}
+
+@keyframes glint {
+  from { transform: scale(.55); opacity: .5; }
+  to { transform: scale(1.1); opacity: 1; }
+}

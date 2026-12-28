@@ -6,6 +6,7 @@ import Partners from './Partners'
 import AccountSettings from './AccountSettings'
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import MatchStars from './MatchStars'
 import { supabase } from '@/lib/supabase'
 import { hdImage } from '@/lib/hd-image'
 import { useRouter } from 'next/navigation'
@@ -525,29 +526,7 @@ function ProfileTab({ userId }: { userId: string }) {
   )
 }
 
-function ScoreBar({ match }: { match: Match }) {
-  const score = match.priority_ratio != null ? match.priority_ratio * 100 : match.score
-  const label = percentLabel.format(score)
-  const { criteria_satisfied: satisfied, criteria_total: total } = match
-  const counted = isDev && satisfied != null && total != null && total > 0
-  const color = score >= 80 ? 'bg-green-400' : score >= 60 ? 'bg-orange-400' : 'bg-gray-300'
-  return (
-    <div className="flex items-center gap-2">
-      <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-        <div className={`h-full rounded-full ${color}`} style={{ width: `${score}%` }} />
-      </div>
-      <span className={`whitespace-nowrap text-sm font-bold tabular-nums ${score >= 80 ? 'text-green-600' : score >= 60 ? 'text-orange-500' : 'text-gray-600'}`}>
-        {label} %
-        {counted && <span className="font-medium text-gray-700" title="Critères satisfaits sur les critères demandés">
-          {' – '}{satisfied}/{total}<span className="sr-only"> critères satisfaits</span>
-        </span>}
-      </span>
-    </div>
-  )
-}
-
 const euros = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
-const percentLabel = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 })
 
 const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, updateMatchStatus, setSelectedMatchProperty}: {
   m: Match
@@ -564,7 +543,7 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 mb-3">
             {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
-            <ScoreBar match={m} />
+            <MatchStars ratio={m.priority_ratio ?? m.score / 100} />
             {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
             <span className="text-xs text-gray-600">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
           </div>
@@ -1321,7 +1300,7 @@ export default function DashboardPage() {
                                       {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                     </div>
                                     {prop && <p className="text-xs text-gray-600">{prop.location} · {euros.format(prop.price)}</p>}
-                                    <div className="mt-2 max-w-xs"><ScoreBar match={m} /></div>
+                                    <div className="mt-2 max-w-xs"><MatchStars ratio={m.priority_ratio ?? m.score / 100} /></div>
                                   </div>
                                 </div>
                                 <div className="flex flex-wrap gap-2">

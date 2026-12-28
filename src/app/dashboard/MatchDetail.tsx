@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState } from 'react'
+import MatchStars from './MatchStars'
 import { supabase } from '@/lib/supabase'
 import { PROPERTY_TYPE_LABELS, type CriteriaValues } from '@/lib/criteria-core'
 import type { Match } from '@/lib/types'
@@ -21,7 +22,6 @@ export type Line = {
 type Detail = { rows: Line[]; earned: number; possible: number }
 
 const number = new Intl.NumberFormat('fr-FR',{maximumFractionDigits: 5})
-const percent = new Intl.NumberFormat('fr-FR',{style:'percent',maximumFractionDigits:2})
 const levels = ['','Obligatoire','Important','Intéressant']
 const colors = ['','bg-green-100 text-green-900','bg-orange-100 text-orange-900','bg-red-100 text-red-900']
 
@@ -92,10 +92,9 @@ export default function MatchDetail({match}: {match: Match}) {
           <div className="mb-3 rounded-xl bg-slate-50 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <strong>{detail.earned} points obtenus sur {detail.possible}</strong>
-              <strong className="text-2xl">{detail.possible ? percent.format(ratio) : 'Aucun critère'}</strong>
+              {detail.possible ? <MatchStars ratio={ratio} /> : 'Aucun critère'}
             </div>
-            <p className="mt-1 text-sm text-gray-700">Critères satisfaits · {satisfied}/{detail.rows.length}</p>
-            {(Math.abs(listed-ratio)>1e-10 || (match.criteria_total != null && (match.criteria_total !== detail.rows.length || match.criteria_satisfied !== satisfied))) && <p className="mt-2 text-amber-900">La liste indique {percent.format(listed)}. Ce détail utilise les valeurs actuelles. Relancez le matching pour mettre la liste à jour.</p>}
+            {(Math.abs(listed-ratio)>1e-10 || (match.criteria_total != null && (match.criteria_total !== detail.rows.length || match.criteria_satisfied !== satisfied))) && <p className="mt-2 text-amber-900">Les critères ou le score ont changé depuis le dernier matching. Ce détail utilise les valeurs actuelles. Relancez le matching pour mettre la liste à jour.</p>}
             <p className="mt-2 text-xs text-gray-600">Chaque critère du contact vaut 3 points si obligatoire, 2 si important et 1 si intéressant. Un critère non satisfait rapporte 0 point.</p>
           </div>
           {detail.rows.length>0 && <table className="block w-full table-fixed text-left sm:table">

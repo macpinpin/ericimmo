@@ -14,6 +14,12 @@ function load(name) {
   return exports
 }
 const core = load('criteria-core')
+const { matchRating } = load('match-stars')
+for (const [ratio, stars] of [[0,0],[.5,1],[.59999,1],[.6,2],[.69999,2],[.7,3],
+  [.79999,3],[.8,4],[.9,4],[.90001,5],[.99999,5],[1,5]]) {
+  assert.deepEqual(matchRating(ratio), {stars, perfect:ratio === 1})
+}
+console.log('Match star thresholds and perfect matches OK')
 const { computeScore, propertyArea, matchesCriteria } = core
 const { filterProperties, EMPTY_FILTERS, visibleFilters } = load('property-search')
 const hidden = visibleFilters({...EMPTY_FILTERS,type:'villa',district:'Faro',bedrooms:'3',
