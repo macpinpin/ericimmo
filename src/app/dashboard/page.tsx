@@ -1147,11 +1147,11 @@ export default function DashboardPage() {
           </button>}
           <button onClick={() => setTab('colleagues')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            🤝 Collègues{!isDev && ' ('+colleagues.length+')'}
+            🤝 Mes collègues{!isDev && ' ('+colleagues.length+')'}
           </button>
           <button onClick={() => setTab('sales')}
             className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            Transactions
+            Mes transactions
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
             className={`relative px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
