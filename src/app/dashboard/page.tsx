@@ -613,11 +613,19 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
 })
 
 // Keep the list, decoded thumbnails and Next links mounted when switching tabs.
+function PropertyPreviewButton({ property, onOpen }: { property: Property; onOpen: (property: Property) => void }) {
+  return <button type="button" aria-haspopup="dialog"
+    aria-label={'Voir le bien · ' + property.title}
+    onClick={() => onOpen(property)}
+    className="absolute -inset-1 cursor-pointer rounded-lg hover:bg-orange-500/5 hover:ring-1 hover:ring-orange-300 focus-visible:outline-2 focus-visible:outline-orange-600" />
+}
+
 const PropertiesPanel = memo(function PropertiesPanel({
-  properties, mandates, setEditProp, setShowPropertyForm, deleteProperty, deleteMandate
+  properties, mandates, onOpen, setEditProp, setShowPropertyForm, deleteProperty, deleteMandate
 }: {
   properties: Property[]
   mandates: Mandate[]
+  onOpen: (property: Property) => void
   setEditProp: (p: Property) => void
   setShowPropertyForm: (show: boolean) => void
   deleteProperty: (id: string) => void
@@ -680,16 +688,19 @@ const PropertiesPanel = memo(function PropertiesPanel({
         <div className="grid grid-cols-1 gap-4">
           {filteredProperties.map(p => (
             <div key={p.id} className="bg-white rounded-xl border border-gray-100 p-3 sm:p-5 flex flex-wrap items-start gap-3 md:flex-nowrap md:items-center md:gap-5">
-              {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-16 sm:w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
-              <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
-                <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
-                  <h3 className="font-semibold text-gray-900 leading-snug md:truncate">{p.title}</h3>
-                  {p.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium flex-shrink-0">🔒 Off-market</span>}
+              <div className="relative flex w-full min-w-0 items-start gap-3 md:flex-1 md:items-center md:gap-5">
+                <PropertyPreviewButton property={p} onOpen={onOpen} />
+                {p.images?.[0] && <img src={p.images[0]} alt={p.title} width={80} height={64} decoding="async" loading="lazy" className="w-16 sm:w-20 h-16 object-cover rounded-lg flex-shrink-0" />}
+                <div className="flex-1 min-w-0 [overflow-wrap:anywhere]">
+                  <div className="flex flex-wrap items-center gap-2 md:flex-nowrap">
+                    <h3 className="font-semibold text-gray-900 leading-snug md:truncate">{p.title}</h3>
+                    {p.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium flex-shrink-0">🔒 Off-market</span>}
+                  </div>
+                  <p className="text-sm text-gray-400">{p.location}</p>
+                  <p className="text-sm font-bold text-orange-500 mt-1">
+                    {euros.format(p.price)}
+                  </p>
                 </div>
-                <p className="text-sm text-gray-400">{p.location}</p>
-                <p className="text-sm font-bold text-orange-500 mt-1">
-                  {euros.format(p.price)}
-                </p>
               </div>
               <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
                 {p.matterport_url && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded-lg font-medium">360°</span>}
@@ -1169,7 +1180,7 @@ export default function DashboardPage() {
 
         {/* ── Onglet Biens ── */}
         <div hidden={tab !== 'properties'}>
-          <PropertiesPanel properties={properties} mandates={mandates}
+          <PropertiesPanel properties={properties} mandates={mandates} onOpen={setSelectedMatchProperty}
             setEditProp={setEditProp} setShowPropertyForm={setShowPropertyForm}
             deleteProperty={deleteProperty} deleteMandate={deleteMandate} />
         </div>
@@ -1273,10 +1284,7 @@ export default function DashboardPage() {
                             return (
                               <div key={m.id} className="bg-white rounded-xl p-4 flex flex-wrap items-center gap-4 border border-gray-100">
                                 <div className="relative flex w-full min-w-0 items-center gap-3 md:flex-1">
-                                  {prop && <button type="button" aria-haspopup="dialog"
-                                    aria-label={'Voir le bien · ' + prop.title}
-                                    onClick={() => setSelectedMatchProperty(prop)}
-                                    className="absolute -inset-1 cursor-pointer rounded-lg hover:bg-orange-500/5 hover:ring-1 hover:ring-orange-300 focus-visible:outline-2 focus-visible:outline-orange-600" />}
+                                  {prop && <PropertyPreviewButton property={prop} onOpen={setSelectedMatchProperty} />}
                                   {prop?.images?.[0] && <img src={prop.images[0]} alt="" className="w-14 h-12 object-cover rounded-lg flex-shrink-0" />}
                                   <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                                     <div className="flex flex-wrap items-center gap-2">
