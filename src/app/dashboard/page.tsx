@@ -758,6 +758,7 @@ export default function DashboardPage() {
   const [colleagueFilters, setColleagueFilters] = useState<ListFilters>(DEFAULT_FILTERS)
 
   const [selectedMatchProperty, setSelectedMatchProperty] = useState<Property | null>(null)
+  const [partnerRevision, setPartnerRevision] = useState(0)
   const [matches, setMatches] = useState<Match[]>([])
   const [matchesVisited, setMatchesVisited] = useState(false)
   const [buyerScope, setBuyerScope] = useState<BuyerScope>('all')
@@ -1070,7 +1071,7 @@ export default function DashboardPage() {
   )
 
   return (
-    <main className="min-h-screen bg-gray-50">
+    <main className="min-h-screen bg-gray-50 text-gray-900">
       <header className="bg-white border-b border-gray-100 px-6 py-4 flex flex-wrap gap-4 items-center justify-between">
         <div className="flex items-center gap-3">
           <span className="text-2xl">🏠</span>
@@ -1184,7 +1185,7 @@ export default function DashboardPage() {
         )}
 
         {tab === 'sales' && <SalesList mandates={mandates} properties={properties} buyers={buyers} />}
-        {isDev && tab === 'partners' && <Partners properties={properties} onOpen={setSelectedMatchProperty} />}
+        {isDev && tab === 'partners' && <Partners properties={properties} onOpen={setSelectedMatchProperty} revision={partnerRevision} />}
 
         {/* ── Onglet Biens ── */}
         <div hidden={tab !== 'properties'}>
@@ -1446,7 +1447,9 @@ export default function DashboardPage() {
         )}
       </div>
 
-      {selectedMatchProperty && <MatchProperty property={selectedMatchProperty} onClose={() => setSelectedMatchProperty(null)} />}
+      {selectedMatchProperty && <MatchProperty property={selectedMatchProperty} onClose={() => setSelectedMatchProperty(null)}
+        onPartnersChanged={isDev && user && selectedMatchProperty.agent_id === user.id
+          ? () => setPartnerRevision(n => n+1) : undefined} />}
 
       {isDev && <TabTiming />}
       {/* ── Onglet Invitations (admin only) ── */}

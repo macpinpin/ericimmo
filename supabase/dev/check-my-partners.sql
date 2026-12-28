@@ -23,13 +23,31 @@ begin
    perform public.my_partners('add',null,d,ids);
    raise exception using errcode='23514', message='foreign property';
  exception when raise_exception then assert sqlerrm like 'Sélectionnez%'; end;
+ assert not exists(select from jsonb_array_elements(public.property_partners(other_id)) x where x->>'id'=pid::text);
+ begin
+   perform public.property_partners(other_id,pid,true);
+   raise exception using errcode='23514', message='foreign partner';
+ exception when insufficient_privilege then null; end;
+ begin
+   perform public.property_partners(ids[1]);
+   raise exception using errcode='23514', message='foreign list';
+ exception when insufficient_privilege then null; end;
  perform public.my_partners('add',null,d-'phone',array[other_id]);
  select x into strict obj from jsonb_array_elements(public.my_partners('list')) x where x->>'id'=pid::text;
  assert obj->'property_ids'=to_jsonb(array[other_id]) and obj->>'phone' is null;
+ begin
+   perform public.property_partners(ids[1],pid,false);
+   raise exception using errcode='23514', message='foreign property unlink';
+ exception when insufficient_privilege then null; end;
  perform public.my_partners('edit',pid,d||'{"phone":"222"}',array[other_id]);
  perform set_config('request.jwt.claim.sub',a::text,true);
  select x into strict obj from jsonb_array_elements(public.my_partners('list')) x where x->>'id'=pid::text;
  assert obj->>'phone'='111';
+ assert public.property_partners(ids[1]) @> jsonb_build_array(jsonb_build_object('id',pid,'linked',true));
+ assert public.property_partners(ids[1],pid,false) @> jsonb_build_array(jsonb_build_object('id',pid,'linked',false));
+ assert public.property_partners(ids[2]) @> jsonb_build_array(jsonb_build_object('id',pid,'linked',true));
+ assert public.property_partners(ids[1],pid,true) @> jsonb_build_array(jsonb_build_object('id',pid,'linked',true));
+ perform public.property_partners(ids[1],pid,true);
  perform public.my_partners('delete',pid);
  perform set_config('request.jwt.claim.sub',b::text,true);
  select x into strict obj from jsonb_array_elements(public.my_partners('list')) x where x->>'id'=pid::text;

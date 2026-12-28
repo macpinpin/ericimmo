@@ -6,6 +6,7 @@ import { hdImage } from '@/lib/hd-image'
 import type { Property } from '@/lib/types'
 import { PROPERTY_TYPES, PROPERTY_TYPE_LABELS, useCriteria, propertyCriteriaForSave, type CriteriaValues } from '@/lib/property-criteria'
 import CriteriaFields from '@/components/CriteriaFields'
+import PropertyPartners from './PropertyPartners'
 import { PriorityRow, LocationRows } from '@/components/PriorityRow'
 import { importListing, listingToPrefill, missingAfterImport, type ImportedListing, type PropertyPrefill } from '@/lib/import-listing'
 
@@ -272,6 +273,9 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           {!inline && <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>}
         </div>
 
+        {devImport && property && property.agent_id === agentId && <div className="px-6">
+          <PropertyPartners key={property.id} propertyId={property.id} />
+        </div>}
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-5">
           {/* Import depuis un lien */}
           {(!property || devImport) && (

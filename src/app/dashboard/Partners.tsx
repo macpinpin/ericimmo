@@ -16,11 +16,11 @@ type Partner = {
   phone: string | null
   property_ids: string[]
 }
-type Props = { properties: Property[]; onOpen: (property: Property) => void }
-const field = 'block w-full min-w-0 mt-1 rounded-xl border border-gray-200 px-3 py-2.5 bg-white focus:outline-orange-500'
-const primary = 'rounded-xl bg-orange-600 px-4 py-2.5 font-semibold text-white hover:bg-orange-700 disabled:opacity-50'
-const secondary = 'rounded-xl border border-gray-200 bg-white px-3 py-2 font-medium hover:border-orange-400'
-const card = 'min-w-0 rounded-2xl border border-gray-200 bg-white p-4 sm:p-5 [overflow-wrap:anywhere]'
+type Props = { properties: Property[]; onOpen: (property: Property) => void; revision: number }
+const field = 'block w-full min-w-0 mt-1 rounded-xl border border-gray-200 px-3 py-2.5 bg-white text-gray-900 focus:outline-orange-500'
+const primary = 'rounded-xl bg-orange-700 px-4 py-2.5 font-semibold text-white hover:bg-orange-800 disabled:bg-gray-200 disabled:text-gray-700'
+const secondary = 'rounded-xl border border-gray-200 bg-white text-gray-900 px-3 py-2 font-medium hover:border-orange-400'
+const card = 'min-w-0 rounded-2xl border border-gray-200 bg-white text-gray-900 p-4 sm:p-5 [overflow-wrap:anywhere]'
 const propertyName = (p: Property) => [p.ref, p.title || 'Bien sans titre', p.location].filter(Boolean).join(' · ')
 const matches = (text: string, search: string) => matchesContacts([{ identity_name: text, email: null }], search)
 const failureText = (error: {code: string; message: string}) => error.code === 'P0001'
@@ -40,7 +40,7 @@ function Picker({onChange}: {onChange: (id: string) => void}) {
         {!results.length && <p>Aucune fiche à afficher.</p>}
         {results.map(p => <label key={p.id} className="flex items-center gap-3 p-2 hover:bg-orange-50">
           <input type="radio" name="person" key={query} onChange={() => onChange(p.id)} />
-          <span>{p.name} <span className="text-gray-500">{p.email}</span></span>
+          <span>{p.name} <span className="text-gray-700">{p.email}</span></span>
         </label>)}
       </div>}
   </div>
@@ -116,7 +116,7 @@ function Editor({ partner, properties, close }: {
               onChange={e => setIds(e.target.checked ? [...ids,p.id] : ids.filter(id => id !== p.id))} />
             {propertyName(p)}
           </label>)}
-          {!visible.length && <p className="text-gray-500">Aucun bien disponible pour cette sélection.</p>}
+          {!visible.length && <p className="text-gray-700">Aucun bien disponible pour cette sélection.</p>}
         </div>
       </div>
       {error && <p role="alert" className="text-red-700">{error}</p>}
@@ -128,7 +128,7 @@ function Editor({ partner, properties, close }: {
   </form>
 }
 
-export default function Partners({properties, onOpen}: Props) {
+export default function Partners({properties, onOpen, revision}: Props) {
   const [rows,setRows] = useState<Partner[] | null>(null)
   const [editing,setEditing] = useState<Partner | null>()
   const [query,setQuery] = useState('')
@@ -146,7 +146,7 @@ export default function Partners({properties, onOpen}: Props) {
       setRows(error ? null : data)
     })
     return () => {active = false}
-  },[refresh])
+  },[refresh,revision])
 
   function close(message?: string) {
     setEditing(undefined)
@@ -195,7 +195,7 @@ export default function Partners({properties, onOpen}: Props) {
         </div>
         <div className="flex flex-wrap gap-2">
           <button disabled={busy} className={secondary} onClick={() => {setRemoving(null);setEditing(row);setNotice('')}}>Modifier / Lier des biens</button>
-          <button disabled={busy} className="rounded-xl px-3 py-2 text-red-600 hover:bg-red-50" onClick={() => setRemoving(row.id)}>Supprimer</button>
+          <button disabled={busy} className="rounded-xl px-3 py-2 text-red-700 hover:bg-red-50" onClick={() => setRemoving(row.id)}>Supprimer</button>
         </div>
       </div>
       {removing === row.id && <div className="mt-3 rounded-xl bg-red-50 p-3 text-red-900">

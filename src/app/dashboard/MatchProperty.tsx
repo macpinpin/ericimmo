@@ -4,8 +4,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { PropertyFacts, TYPE_LABELS } from '@/components/PropertyFacts'
 import { useCriteria } from '@/lib/property-criteria'
 import type { Property } from '@/lib/types'
+import PropertyPartners from './PropertyPartners'
 
-export default function MatchProperty({ property: p, onClose }: { property: Property; onClose: () => void }) {
+export default function MatchProperty({ property: p, onClose, onPartnersChanged }: {
+  property: Property
+  onClose: () => void
+  onPartnersChanged?: () => void
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const [index, setIndex] = useState(0)
@@ -28,7 +33,7 @@ export default function MatchProperty({ property: p, onClose }: { property: Prop
     <dialog ref={dialog} aria-labelledby={title} onClose={onClose}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}
       onKeyDown={event => {
-        if (images.length < 2) return
+        if (images.length < 2 || event.target instanceof HTMLSelectElement) return
         if (event.key === 'ArrowLeft') move(-1)
         if (event.key === 'ArrowRight') move(1)
       }}
@@ -53,6 +58,7 @@ export default function MatchProperty({ property: p, onClose }: { property: Prop
         <div className="p-5">
           <p className="text-2xl font-bold">{price}</p>
           <p className="mb-5 text-sm text-gray-600">{[TYPE_LABELS[p.type]?.fr, p.location, p.ref && 'Réf. '+p.ref, p.is_offmarket && 'Off-market'].filter(Boolean).join(' · ')}</p>
+          {onPartnersChanged && <PropertyPartners key={p.id} propertyId={p.id} onChange={onPartnersChanged} />}
           <PropertyFacts p={p} lang="fr" criteria={criteria.filter(c => !c.builtin)} />
           {error && <button type="button" onClick={reload} className="underline">Recharger les caractéristiques</button>}
           {p.description && <p className="whitespace-pre-line break-words text-sm leading-relaxed text-gray-700">{p.description}</p>}
