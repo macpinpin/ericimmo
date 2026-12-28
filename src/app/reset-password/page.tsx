@@ -10,7 +10,7 @@ const retry = <Link href="/login?reset=1" className="font-medium text-orange-700
 export default function ResetPasswordPage() {
   // Le serveur ne reçoit pas le fragment. Attendre l'hydratation avant de le lire.
   const ready = useSyncExternalStore(() => () => {}, () => true, () => false)
-  return ready ? <ResetForm /> : <p role="status" className="text-center text-gray-500 text-sm">Chargement…</p>
+  return ready ? <ResetForm /> : <p role="status" className="text-center text-gray-600 text-sm">Chargement…</p>
 }
 
 function readToken() {
@@ -74,7 +74,7 @@ function ResetForm() {
         <div className="text-center mb-8">
           <div className="text-4xl mb-3" aria-hidden="true">🏠</div>
           <h1 className="text-2xl font-bold text-gray-900">eNestWork</h1>
-          <p className="text-gray-500 text-sm mt-1">Réinitialiser le mot de passe</p>
+          <p className="text-gray-600 text-sm mt-1">Réinitialiser le mot de passe</p>
         </div>
         {done ? (
           <div className="space-y-4">

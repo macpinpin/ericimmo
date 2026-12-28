@@ -46,12 +46,12 @@ export default function ConfirmEmailNotice({ email, variant, onClose }: {
 
         <ol className="text-left text-sm text-gray-700 bg-orange-50 border border-orange-100 rounded-xl p-4 mt-5 space-y-2 list-decimal pl-9">
           <li>Ouvrez votre boîte de réception.</li>
-          <li>Ouvrez l’e-mail de confirmation <span className="text-gray-500">(regardez aussi dans les courriers indésirables / spam)</span>.</li>
-          <li>Cliquez sur le lien de confirmation <span className="text-gray-500">(« Confirm your mail »)</span>.</li>
+          <li>Ouvrez l’e-mail de confirmation <span className="text-gray-600">(regardez aussi dans les courriers indésirables / spam)</span>.</li>
+          <li>Cliquez sur le lien de confirmation <span className="text-gray-600">(« Confirm your mail »)</span>.</li>
           <li>Revenez ici et connectez-vous avec votre mot de passe.</li>
         </ol>
 
-        <p className="text-xs text-gray-400 mt-4">Tant que l’adresse n’est pas confirmée, la connexion est refusée.</p>
+        <p className="text-xs text-gray-600 mt-4">Tant que l’adresse n’est pas confirmée, la connexion est refusée.</p>
 
         {error && <p className="text-sm text-red-500 bg-red-50 rounded-lg px-3 py-2 mt-4">{error}</p>}
         {resent && <p className="text-sm text-green-700 bg-green-50 rounded-lg px-3 py-2 mt-4">✅ Nouvel e-mail envoyé à {email}.</p>}

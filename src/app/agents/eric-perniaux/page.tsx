@@ -193,7 +193,7 @@ export default function AgentPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
+          <div className="text-center py-16 text-gray-600">
             <p className="text-4xl mb-3">🔍</p>
             <p>{hasFilters ? filterLabel('noResult', lang) : t('noBiens', lang)}</p>
             {hasFilters && (

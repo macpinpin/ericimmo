@@ -81,7 +81,7 @@ export default function BiensPage() {
                 className="flex items-center gap-2 text-sm text-gray-300 hover:text-white transition-colors border border-gray-700 hover:border-gray-400 px-1 sm:px-3 py-2">
                 <span className="hidden sm:inline">{currentLang.flag}</span><span className="text-xs sm:hidden">Langue</span>
                 <span className="text-[11px] tracking-widest uppercase hidden sm:inline">{currentLang.label}</span>
-                <span className="text-[10px] text-gray-500">▾</span>
+                <span className="text-[10px] text-gray-200">▾</span>
               </button>
               {langOpen && (
                 <div className="absolute right-0 top-full mt-1 bg-white border border-gray-100 shadow-xl z-50 grid grid-cols-2 w-44">
@@ -104,14 +104,14 @@ export default function BiensPage() {
       <div className="bg-white px-6 py-12">
         <div className="max-w-7xl mx-auto">
           {loading ? (
-            <div className="text-center py-24 text-gray-300">
+            <div className="text-center py-24 text-gray-600">
               <div className="w-8 h-8 border border-orange-300 border-t-orange-500 rounded-full animate-spin mx-auto mb-4" />
-              <p className="text-xs tracking-widest uppercase text-gray-300">Chargement</p>
+              <p className="text-xs tracking-widest uppercase text-gray-600">Chargement</p>
             </div>
           ) : filtered.length === 0 ? (
             <div className="text-center py-20">
-              <p className="text-xs tracking-widest uppercase text-gray-300 mb-3">Aucun résultat</p>
-              <p className="text-sm text-gray-400">{filterLabel('noResult', lang)}</p>
+              <p className="text-xs tracking-widest uppercase text-gray-600 mb-3">Aucun résultat</p>
+              <p className="text-sm text-gray-600">{filterLabel('noResult', lang)}</p>
               {hasFilters && (
                 <button onClick={resetFilters} className="mt-6 text-[11px] tracking-widest uppercase text-orange-500 hover:underline">
                   {filterLabel('reset', lang)}
@@ -119,7 +119,7 @@ export default function BiensPage() {
               )}
             </div>
           ) : (
-            <><p className="text-[11px] tracking-widest uppercase text-gray-400 mb-6">
+            <><p className="text-[11px] tracking-widest uppercase text-gray-600 mb-6">
               <span className="text-orange-400 font-medium">{filtered.length}</span> {filterLabel(filtered.length === 1 ? 'property' : 'properties', lang)}
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -133,7 +133,7 @@ export default function BiensPage() {
 
       {/* Footer */}
       <footer className="border-t border-gray-100 py-8 px-6 text-center">
-        <div className="text-[10px] tracking-[0.2em] text-gray-300 uppercase">
+        <div className="text-[10px] tracking-[0.2em] text-gray-600 uppercase">
           eNestWork · Algarve Portugal · e-mo-tec.com
         </div>
       </footer>

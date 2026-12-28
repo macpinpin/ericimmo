@@ -478,7 +478,7 @@ export const CMI_DOC_CSS = `
 .cmi-cover { display: grid; grid-template-columns: 1fr 72mm; margin: calc(-1 * var(--pt)) calc(-1 * var(--px)) 4mm; height: 72mm; }
 .cmi-cover-left { background: var(--beige); padding: 8mm 10mm 0 11mm; }
 .cmi-cover-left h1 { font-family: 'Arial Black', Arial, sans-serif; font-weight: 900; color: var(--brick); font-size: 21pt; line-height: 1.22; letter-spacing: .5px; margin: 5mm 0 1.5mm; }
-.cmi-cover-sub { font-weight: 700; color: #c9bfb8; font-size: 7pt; letter-spacing: .3px; }
+.cmi-cover-sub { font-weight: 700; color: #564a44; font-size: 7pt; letter-spacing: .3px; }
 .cmi-cover-right { display: grid; grid-template-rows: 1fr 1fr; }
 .cmi-slogan { background: var(--o); color: #fff; font-weight: 800; font-size: 10.5pt; line-height: 1.45; text-align: center; padding: 8mm 7mm 0; }
 .cmi-diamonds { background: var(--brick); position: relative; }

@@ -95,7 +95,7 @@ function LoginForm() {
         <div className="text-center mb-8">
           <div className="text-4xl mb-3">🏠</div>
           <h1 className="text-2xl font-bold text-gray-900">eNestWork</h1>
-          <p className="text-gray-500 text-sm mt-1">
+          <p className="text-gray-600 text-sm mt-1">
             {titles[mode]}
           </p>
         </div>
@@ -166,7 +166,7 @@ function LoginForm() {
             Réinitialiser le mot de passe
           </button>
         )}
-        <p className="text-center text-sm text-gray-500 mt-6">
+        <p className="text-center text-sm text-gray-600 mt-6">
           {mode === 'login' ? 'Pas encore de compte ? ' : mode === 'signup' ? 'Déjà un compte ? ' : ''}
           <button
             type="button"

@@ -25,6 +25,29 @@ body {
   font-family: Arial, Helvetica, sans-serif;
 }
 
+/* Text follows the panel background, independently of the OS theme.
+   Explicit text utilities (badges, links, etc.) still take precedence. */
+@layer base {
+  :where(.bg-white, .bg-gray-50, .bg-gray-100, .bg-gray-200, dialog) {
+    color: var(--color-gray-900);
+    color-scheme: light;
+  }
+
+  :where(.bg-black, .bg-gray-900, .bg-gray-950, .bg-slate-900) {
+    color: var(--color-gray-100);
+  }
+}
+
+/* Preserve the label contrast on inactive controls, including Safari. */
+button:disabled[class*="disabled:opacity-"],
+:is(input, select, textarea):disabled:not([type="checkbox"], [type="radio"]) {
+  color: #374151;
+  -webkit-text-fill-color: currentColor;
+  background-color: #e5e7eb;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
 /* Keep light form controls legible even when the OS prefers a dark theme. */
 :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"],
   [type="file"], [type="submit"], [type="button"], [type="reset"], [type="hidden"]),

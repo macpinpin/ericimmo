@@ -109,7 +109,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
         )}
         <fieldset>
           <legend className={label}>Types de biens concernés</legend>
-          <p className="mb-2 text-xs text-gray-500">Sans sélection, le critère concerne tous les biens.</p>
+          <p className="mb-2 text-xs text-gray-600">Sans sélection, le critère concerne tous les biens.</p>
           <div className="grid gap-1.5 text-sm text-gray-700 sm:grid-cols-2">
             {PROPERTY_TYPES.map(type => (
               <label key={type} className="flex items-center gap-2">
@@ -122,7 +122,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
         </fieldset>
         <fieldset className="space-y-2 text-sm text-gray-700">
           <legend className={label}>Utilisation</legend>
-          <p className="text-xs text-gray-500">La saisie sur le bien se règle dans le tableau des écrans.</p>
+          <p className="text-xs text-gray-600">La saisie sur le bien se règle dans le tableau des écrans.</p>
           <label className="flex items-center gap-2">
             <input type="checkbox" className="accent-orange-500" name="on_search" defaultChecked={current?.on_search} />
             Publier sur les fiches publiques et proposer comme filtre
@@ -134,7 +134,7 @@ function CriterionForm({ current, criteria, cancel, saved }: {
             }} />
             Fiche contact
           </label>
-          <label className={`flex items-center gap-2 ${buyer ? '' : 'text-gray-400'}`}>
+          <label className={`flex items-center gap-2 ${buyer ? '' : 'text-gray-600'}`}>
             <input type="checkbox" className="accent-orange-500" disabled={!buyer} checked={match}
               onChange={event => setMatch(event.target.checked)} />
             Matching des contacts
@@ -164,7 +164,7 @@ export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () =
   return (
     <section className="rounded-2xl border border-gray-100 bg-white p-6 text-gray-900">
       <h2 className="mb-1 text-lg font-bold">Critères personnalisés</h2>
-      <p className="mb-5 text-sm text-gray-500">Tous les SuperUsers peuvent modifier les critères personnalisés du catalogue.</p>
+      <p className="mb-5 text-sm text-gray-600">Tous les SuperUsers peuvent modifier les critères personnalisés du catalogue.</p>
       {edit !== undefined ? (
         <CriterionForm current={edit} criteria={criteria} cancel={() => {setEdit(undefined); onEditing?.(false)}} saved={name => {
           setNotice(`Critère « ${name} » enregistré.`)
@@ -176,7 +176,7 @@ export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () =
       ) : (
         <>
           {notice && <p role="status" className="mb-3 break-words text-sm text-green-700">{notice}</p>}
-          {loading && <p role="status" className="text-sm text-gray-500">Chargement…</p>}
+          {loading && <p role="status" className="text-sm text-gray-600">Chargement…</p>}
           {error && <p role="alert" className="text-sm text-red-600">
             Chargement impossible. <button type="button" className="underline" onClick={reload}>Réessayer</button>
           </p>}
@@ -188,7 +188,7 @@ export default function CriteriaManager({ onSaved, onEditing }: { onSaved?: () =
                   <li key={criterion.code} className="flex items-center justify-between gap-2 py-3">
                     <div className="min-w-0 break-words">
                       <p className="text-sm font-semibold">{criterion.label}{criterion.unit && ` (${criterion.unit})`}</p>
-                      <p className="text-xs text-gray-500">{criterion.category} · {kinds[criterion.kind]}</p>
+                      <p className="text-xs text-gray-600">{criterion.category} · {kinds[criterion.kind]}</p>
                       <p className="text-xs text-gray-600">{criterion.on_match ? 'Priorité définie par le contact' : 'Hors matching'}</p>
                     </div>
                     <button type="button" aria-label={`Modifier ${criterion.label}`} onClick={() => open(criterion)}

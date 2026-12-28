@@ -26,15 +26,15 @@ export default function MatchAgent({ agent }: { agent: Match['seller_agent'] }) 
             className="rounded-lg bg-gray-100 px-3 py-2 hover:bg-gray-200">Fermer</button>
         </div>
         {agent ? <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-4">
-          <dt className="text-gray-500">Nom</dt>
+          <dt className="text-gray-600">Nom</dt>
           <dd className="font-semibold">{agent.name?.trim() || 'Non renseigné'}</dd>
-          <dt className="text-gray-500">Agence</dt>
+          <dt className="text-gray-600">Agence</dt>
           <dd>{agent.agency?.trim() || 'Non renseignée'}</dd>
-          <dt className="text-gray-500">Téléphone</dt>
+          <dt className="text-gray-600">Téléphone</dt>
           <dd>{phone ? <a className={link} href={'tel:' + phone.replace(/[^+\d]/g, '')}>{phone}</a> : 'Non renseigné'}</dd>
-          <dt className="text-gray-500">WhatsApp</dt>
+          <dt className="text-gray-600">WhatsApp</dt>
           <dd>{whatsapp ? <a className={link} href={'https://wa.me/' + whatsapp} target="_blank" rel="noopener noreferrer">+{whatsapp}</a> : 'Non renseigné'}</dd>
-          <dt className="text-gray-500">E-mail</dt>
+          <dt className="text-gray-600">E-mail</dt>
           <dd>{email ? <a className={link} href={'mailto:' + email}>{email}</a> : 'Non renseigné'}</dd>
         </dl> : <p>Les coordonnées de ce confrère sont indisponibles.</p>}
       </div>

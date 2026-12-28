@@ -112,15 +112,15 @@ export function PropertyFilters({ search, lang, agentSite = false }: SearchProps
   const freguesias = useMemo(() => allDistricts
     ? [...new Set(districts.flatMap(d => getFreguesias(d, filters.concelho)))].sort()
     : getFreguesias(filters.district, filters.concelho), [allDistricts, districts, filters.district, filters.concelho])
-  if (!visible) return <p role="status" className="p-4 text-sm text-gray-500">
+  if (!visible) return <p role="status" className="p-4 text-sm text-gray-600">
     {failed ? 'Filtres indisponibles. Rechargez la page.' : 'Chargement des filtres…'}
   </p>
   const inputStyle = agentSite
     ? 'w-full border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-orange-400 transition-colors bg-white'
     : 'w-full bg-white border border-gray-200 px-3 py-2.5 text-sm text-gray-800 focus:outline-none focus:border-orange-400 transition-colors'
   const labelStyle = agentSite
-    ? 'block text-xs font-medium text-gray-500 mb-1'
-    : 'block text-[10px] tracking-widest text-gray-400 uppercase mb-1.5'
+    ? 'block text-xs font-medium text-gray-600 mb-1'
+    : 'block text-[10px] tracking-widest text-gray-600 uppercase mb-1.5'
   const locationOptions = { district: districts, concelho: concelhos, freguesia: freguesias }
   const placeholders = { minArea: '100', maxArea: '500', minPrice: '100 000', maxPrice: '500 000' }
 

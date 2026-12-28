@@ -40,7 +40,7 @@ export function PropertyFacts({ p, lang, criteria }: Props) {
     <dl className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 border-t border-l border-gray-100 mb-6">
       {facts.map(({ label, value }, i) => (
         <div key={i} className="flex flex-col-reverse justify-center text-center px-2 py-4 border-r border-b border-gray-100 break-words min-w-0">
-          <dt className="text-[11px] tracking-wide text-gray-500 mt-0.5">{label}</dt>
+          <dt className="text-[11px] tracking-wide text-gray-600 mt-0.5">{label}</dt>
           <dd className="font-semibold text-gray-900">{value}</dd>
         </div>
       ))}

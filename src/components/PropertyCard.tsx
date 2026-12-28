@@ -49,7 +49,7 @@ export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onO
           <img src={p.images[imgIdx]} alt={p.title}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-200 text-4xl bg-gray-50">○</div>
+          <div className="w-full h-full flex items-center justify-center text-gray-600 text-4xl bg-gray-50">○</div>
         )}
 
         {/* Overlay gradient */}
@@ -98,8 +98,8 @@ export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onO
         <h3 className="font-medium text-gray-900 text-sm leading-tight mb-1 line-clamp-1">
           {p.translations?.title?.[lang] || p.title}
         </h3>
-        <p className="text-xs text-gray-400 mb-3">{p.location}</p>
-        <div className="flex gap-4 text-xs text-gray-400 border-t border-gray-50 pt-3">
+        <p className="text-xs text-gray-600 mb-3">{p.location}</p>
+        <div className="flex gap-4 text-xs text-gray-600 border-t border-gray-50 pt-3">
           {p.bedrooms != null && (
             <span className="flex flex-col items-center">
               <span className="text-gray-800 font-medium">{p.bedrooms}</span>
@@ -184,7 +184,7 @@ function FullscreenGallery({ images, startIdx, onClose }: { images: string[]; st
                 className={`w-1.5 h-1.5 rounded-full transition-colors ${i === idx ? 'bg-white' : 'bg-white/30'}`} />
             ))}
           </div>
-          <div className="absolute bottom-5 right-5 text-white/40 text-sm">{idx + 1} / {images.length}</div>
+          <div className="absolute bottom-5 right-5 rounded bg-black/70 px-2 py-1 text-white text-sm">{idx + 1} / {images.length}</div>
         </>
       )}
     </div>
@@ -313,13 +313,13 @@ export function PropertyModal({
           <div className="relative flex-1">
             <button
               onClick={() => setShowShare(v => !v)}
-              className="w-full h-full flex items-center justify-center gap-1.5 py-2.5 text-xs tracking-widest uppercase font-medium rounded-xl border border-gray-200 text-gray-500 hover:border-gray-800 hover:text-gray-800 transition-colors">
+              className="w-full h-full flex items-center justify-center gap-1.5 py-2.5 text-xs tracking-widest uppercase font-medium rounded-xl border border-gray-200 text-gray-600 hover:border-gray-800 hover:text-gray-800 transition-colors">
               <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" /></svg>
               <span>Partager</span>
             </button>
             {showShare && (
               <div className="absolute bottom-full mb-2 left-0 right-0 bg-white shadow-2xl border border-gray-100 rounded-xl overflow-hidden z-20">
-                <p className="text-[10px] text-gray-400 tracking-widest uppercase px-4 pt-3 pb-2">Partager ce bien</p>
+                <p className="text-[10px] text-gray-600 tracking-widest uppercase px-4 pt-3 pb-2">Partager ce bien</p>
                 <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noopener"
                   className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-sm text-gray-700">
                   <span className="text-lg">📱</span> WhatsApp
@@ -362,7 +362,7 @@ export function PropertyModal({
               <div className="text-center py-4">
                 <p className="text-2xl mb-2">✅</p>
                 <p className="font-medium text-gray-900 text-sm">Message envoyé !</p>
-                <p className="text-xs text-gray-500 mt-1">L&apos;agent vous contactera rapidement.</p>
+                <p className="text-xs text-gray-600 mt-1">L&apos;agent vous contactera rapidement.</p>
               </div>
             ) : (
               <form onSubmit={async e => {
@@ -384,7 +384,7 @@ export function PropertyModal({
                   setContactSending(false)
                 }
               }} className="flex flex-col gap-3">
-                <p className="text-xs tracking-widest uppercase text-gray-500 mb-1">Contacter l&apos;agent</p>
+                <p className="text-xs tracking-widest uppercase text-gray-600 mb-1">Contacter l&apos;agent</p>
                 <div className="grid grid-cols-2 gap-3">
                   <input required className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-orange-400 bg-white" placeholder="Votre nom *" value={contactForm.name} onChange={e => setContactForm(f => ({ ...f, name: e.target.value }))} />
                   <input required type="email" className="border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:border-orange-400 bg-white" placeholder="Votre email *" value={contactForm.email} onChange={e => setContactForm(f => ({ ...f, email: e.target.value }))} />
@@ -404,11 +404,11 @@ export function PropertyModal({
         {/* Contenu */}
         <div className="p-6">
           {p.ref && (
-            <p className="text-[10px] text-gray-300 tracking-widest uppercase mb-2">Réf. {p.ref}</p>
+            <p className="text-[10px] text-gray-600 tracking-widest uppercase mb-2">Réf. {p.ref}</p>
           )}
           <p className="text-3xl font-semibold text-gray-900 mb-2">{fmtPrice(p.price)}</p>
           <h2 className="text-lg font-medium text-gray-900 mb-1">{p.translations?.title?.[lang] || p.title}</h2>
-          <p className="text-sm text-gray-400 mb-6">{p.location}</p>
+          <p className="text-sm text-gray-600 mb-6">{p.location}</p>
 
           {/* Stats */}
           <PropertyFacts p={p} lang={lang} criteria={criteria} />
@@ -417,7 +417,7 @@ export function PropertyModal({
           {(p.translations?.description?.[lang] || p.description) && (
             <div className="mb-6">
               {(p.translations?.description?.[lang] || p.description)!.split('\n\n').map((para, i) => (
-                <p key={i} className="text-gray-500 text-sm leading-relaxed mb-3">{para}</p>
+                <p key={i} className="text-gray-600 text-sm leading-relaxed mb-3">{para}</p>
               ))}
             </div>
           )}
@@ -429,7 +429,7 @@ export function PropertyModal({
                 <img src={agent.photo} alt={agent.name} className="w-10 h-10 object-cover flex-shrink-0" />
               )}
               <div>
-                <p className="text-[10px] tracking-widest text-gray-300 uppercase mb-0.5">Votre consultant</p>
+                <p className="text-[10px] tracking-widest text-gray-600 uppercase mb-0.5">Votre consultant</p>
                 <p className="font-medium text-gray-900 text-sm">{agent.name}</p>
               </div>
             </div>

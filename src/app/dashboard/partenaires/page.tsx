@@ -217,7 +217,7 @@ export default function PartnersPage() {
                   </div>
                   <div>
                     <h3 className="mb-1 font-medium">Agents associés ({links.length})</h3>
-                    {!links.length && <p className="text-gray-500">Aucun agent associé</p>}
+                    {!links.length && <p className="text-gray-600">Aucun agent associé</p>}
                     <ul>{links.map(row => <li key={row.agent_id}>{row.agent.identity_name}
                       {row.agency_name && <span className="text-gray-600"> · {row.agency_name}</span>}
                     </li>)}</ul>

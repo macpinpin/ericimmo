@@ -6,7 +6,7 @@ export default function Activation(){
   const [message,setMessage]=useState('')
   const [busy,setBusy]=useState(false)
   const [done,setDone]=useState(false)
-  return <main className="max-w-md mx-auto p-8 mt-16">
+  return <main className="bg-white max-w-md mx-auto p-8 mt-16">
     <h1 className="text-2xl font-bold mb-4">Activation du compte agent</h1>
     {done ? <a className="text-orange-700 underline" href="/login?agence=1">Compte activé. Se connecter pour choisir mon agence</a> :
     <form className="grid gap-4" onSubmit={async e=>{

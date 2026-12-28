@@ -95,10 +95,10 @@ export default function AgencyDirectory() {
                   {id !== 'none' && <p className="mt-2 text-sm text-gray-700">
                     Propriétaire · <strong>{group.owner || 'Non renseigné'}</strong>
                   </p>}
-                  {!group.members.length && <p className="mt-4 text-sm text-gray-500">Aucun agent visible</p>}
+                  {!group.members.length && <p className="mt-4 text-sm text-gray-600">Aucun agent visible</p>}
                   <ul className="mt-3 divide-y divide-gray-100">
                     {group.members.map((row, i) => <li key={i} className="py-2 text-sm text-gray-700">
-                      {row.agent_name}{row.private_contact && <span className="ml-2 text-xs text-gray-500">Contact privé</span>}
+                      {row.agent_name}{row.private_contact && <span className="ml-2 text-xs text-gray-600">Contact privé</span>}
                     </li>)}
                   </ul>
                   {id !== 'none' && (

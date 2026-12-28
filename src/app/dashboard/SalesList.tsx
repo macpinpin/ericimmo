@@ -43,7 +43,7 @@ export default function SalesList({ mandates, properties, buyers }: {
       </div>
       {error ? <p role="alert" className="text-sm text-red-600">Impossible de charger les transactions. Rechargez la page.</p>
         : !sales ? <p role="status">Chargement…</p>
-        : !sales.length && <p className="text-gray-500 text-sm">Vous n’avez aucune transaction pour le moment.</p>}
+        : !sales.length && <p className="text-gray-600 text-sm">Vous n’avez aucune transaction pour le moment.</p>}
       {sales?.map(s => {
         const mandate = mandates.find(m => m.id === s.mandate_id)
         const buyer = buyers.find(b => b.id === s.buyer_id)

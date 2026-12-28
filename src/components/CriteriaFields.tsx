@@ -150,7 +150,7 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
       Impossible de charger les critères. <button type="button" className="underline" onClick={reload}>Réessayer</button>
     </p>
   )
-  if (loading) return <p role="status" className="col-span-full text-sm text-gray-500">Chargement des critères…</p>
+  if (loading) return <p role="status" className="col-span-full text-sm text-gray-600">Chargement des critères…</p>
 
   const groups = new Map<string, Criterion[]>()
   for (const criterion of criteria) {
@@ -165,7 +165,7 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
     <div className="col-span-full w-full space-y-4">
       {Array.from(groups, ([category, items]) => (
         <fieldset key={category} className="min-w-0">
-          <legend className="mb-2 break-words text-xs font-bold uppercase tracking-widest text-gray-500">{category}</legend>
+          <legend className="mb-2 break-words text-xs font-bold uppercase tracking-widest text-gray-600">{category}</legend>
           <div className={mode !== 'search' ? '@container' : 'grid grid-cols-1 gap-4 sm:grid-cols-2'}>
             {items.map(criterion => {
               const {code,kind,label,unit} = criterion
@@ -180,7 +180,7 @@ function Fields({ catalogue, priorities, mode, propertyType, values, onChange, i
                 return <label key={code} className="flex min-h-12 cursor-pointer items-center gap-2 border-b border-gray-100 py-2 text-sm font-medium text-gray-800">
                   <input type="checkbox" className="size-4 shrink-0 accent-orange-600"
                     checked={value === true} onChange={event => update(event.target.checked || (mode === 'property' ? false : undefined))} />
-                  <span>{label}{mode === 'property' && !criterion.on_match && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
+                  <span>{label}{mode === 'property' && !criterion.on_match && <small className="block font-normal text-gray-600">Hors matching</small>}</span>
                 </label>
               }
               if (mode === 'buyer' && kind === 'boolean') {

@@ -97,7 +97,7 @@ export default function RegisterPage() {
         <div className="text-center mb-8">
           <span className="text-4xl">🏠</span>
           <h1 className="text-2xl font-bold text-gray-900 mt-2">eNestWork</h1>
-          <p className="text-gray-400 text-sm mt-1">Créez votre compte agent</p>
+          <p className="text-gray-600 text-sm mt-1">Créez votre compte agent</p>
         </div>
 
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
@@ -139,13 +139,13 @@ export default function RegisterPage() {
 
           </form>
 
-          <p className="text-center text-sm text-gray-400 mt-6">
+          <p className="text-center text-sm text-gray-600 mt-6">
             Déjà un compte ?{' '}
             <Link href="/login" className="text-orange-500 hover:underline font-medium">Se connecter</Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-gray-300 mt-6">
+        <p className="text-center text-xs text-gray-600 mt-6">
           En vous inscrivant, vous acceptez les conditions d&apos;utilisation d’eNestWork.
         </p>
       </div>

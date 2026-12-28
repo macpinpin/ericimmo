@@ -270,7 +270,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <h2 className="text-lg font-bold text-gray-900">
             {property ? 'Modifier le bien' : 'Ajouter un bien'}
           </h2>
-          {!inline && <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>}
+          {!inline && <button onClick={onClose} className="text-gray-600 hover:text-gray-900 text-xl">✕</button>}
         </div>
 
         {devImport && property && property.agent_id === agentId && <div className="px-6">
@@ -352,7 +352,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
           <button
             type="button"
             onClick={() => setIsOffmarket(v => !v)}
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all text-sm font-semibold ${isOffmarket ? 'border-amber-400 bg-amber-50 text-amber-700' : 'border-gray-200 text-gray-400 hover:border-gray-300'}`}
+            className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all text-sm font-semibold ${isOffmarket ? 'border-amber-400 bg-amber-50 text-amber-700' : 'border-gray-200 text-gray-600 hover:border-gray-300'}`}
           >
             <span className={`w-10 h-6 rounded-full flex items-center transition-all ${isOffmarket ? 'bg-amber-400' : 'bg-gray-200'}`}>
               <span className={`w-5 h-5 rounded-full bg-white shadow transition-all mx-0.5 ${isOffmarket ? 'translate-x-4' : ''}`} />
@@ -379,7 +379,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
 
           <LocationRows form={form} set={set} input={inputClass}/>
           <div className="@container">
-            <p className="mb-2 text-xs text-gray-500">La surface brute privative ou, à défaut, la surface utile détermine la superficie.</p>
+            <p className="mb-2 text-xs text-gray-600">La surface brute privative ou, à défaut, la surface utile détermine la superficie.</p>
             {([
               ['area_bruta_privativa','Surface brute privative (m²)'],
               ['area_bruta_dependente','Surface brute dépendante (m²)'],
@@ -421,14 +421,14 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
               ) : (
                 <>
                   <p className="text-3xl mb-2">📸</p>
-                  <p className="text-gray-500 text-sm font-medium">Glissez vos photos ici</p>
-                  <p className="text-gray-500 text-xs mt-1">ou cliquez pour les sélectionner · Réduction HD automatique</p>
+                  <p className="text-gray-600 text-sm font-medium">Glissez vos photos ici</p>
+                  <p className="text-gray-600 text-xs mt-1">ou cliquez pour les sélectionner · Réduction HD automatique</p>
                 </>
               )}
             </div>
             {uploadedImages.length > 0 && (
               <div className="mt-3">
-                <p className="text-xs text-gray-400 mb-2">📌 Glissez pour changer l’ordre · {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} · La 1ère sera la photo principale</p>
+                <p className="text-xs text-gray-600 mb-2">📌 Glissez pour changer l’ordre · {uploadedImages.length} photo{uploadedImages.length > 1 ? 's' : ''} · La 1ère sera la photo principale</p>
                 <div className="grid grid-cols-4 gap-2">
                   {uploadedImages.map((url, i) => (
                     <div
@@ -475,7 +475,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
               onChange={e => set('video_url', e.target.value)}
               placeholder="https://www.youtube.com/watch?v=XXXXX"
             />
-            <p className="text-xs text-gray-400 mt-1">Copiez le lien YouTube de la vidéo du bien</p>
+            <p className="text-xs text-gray-600 mt-1">Copiez le lien YouTube de la vidéo du bien</p>
           </div>
 
           {/* Description */}
@@ -508,7 +508,7 @@ export default function PropertyForm({ agentId, property, onSaved, onClose, inli
                 {Object.entries(translations.description).map(([code, text]) => (
                   <div key={code} className="bg-white rounded-lg p-2 text-xs">
                     <p className="font-bold text-purple-600 uppercase mb-1">{code} — {translations.title?.[code] || ''}</p>
-                    <p className="text-gray-500 line-clamp-2">{text}</p>
+                    <p className="text-gray-600 line-clamp-2">{text}</p>
                   </div>
                 ))}
               </div>

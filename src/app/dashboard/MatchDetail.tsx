@@ -40,8 +40,8 @@ export function Cell({line, buyer}: {line: Line; buyer: boolean}) {
   const visible = buyer ? line.buyerVisible : line.propertyVisible
   const level = buyer ? line.buyerPriority : null
   return <td className="min-w-0 break-words p-2 align-top">
-    <span className="mb-1 block text-xs text-gray-500 sm:hidden">{buyer ? 'Contact' : 'Bien'}</span>
-    {visible ? format(buyer ? line.wanted : line.actual,line) : <em className="text-gray-500">Confidentiel</em>}
+    <span className="mb-1 block text-xs text-gray-600 sm:hidden">{buyer ? 'Contact' : 'Bien'}</span>
+    {visible ? format(buyer ? line.wanted : line.actual,line) : <em className="text-gray-600">Confidentiel</em>}
     {level != null && <div className={'mt-1 w-fit rounded-md px-2 py-1 text-xs font-medium '+colors[level]}>
       {level} · {levels[level]}
     </div>}
@@ -126,7 +126,7 @@ export default function MatchDetail({match}: {match: Match}) {
             </tbody>
           </table>}
           {match.buyer_agent_id !== match.seller_agent_id &&
-            <p className="mt-2 text-xs text-gray-500">L’identité et les coordonnées du contact ne sont pas partagées.
+            <p className="mt-2 text-xs text-gray-600">L’identité et les coordonnées du contact ne sont pas partagées.
               {detail.rows.some(r=>!r.buyerVisible || !r.propertyVisible) && " Les champs de texte libre du confrère sont masqués."}</p>}
         </>}
       </div>

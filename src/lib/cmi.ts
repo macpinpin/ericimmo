@@ -15,7 +15,7 @@ export const CMI_TYPES: Record<CmiType, { fr: string; pt: string; regime: string
 export const CMI_STATUS: Record<CmiStatus, { label: string; bg: string }> = {
   draft: { label: 'Brouillon', bg: 'bg-yellow-50 text-yellow-600' },
   signed: { label: 'Signé', bg: 'bg-green-50 text-green-600' },
-  terminated: { label: 'Résilié', bg: 'bg-gray-100 text-gray-500' },
+  terminated: { label: 'Résilié', bg: 'bg-gray-100 text-gray-600' },
 }
 
 export const CMI_VERSION = 'V11 – 25/11/2026'

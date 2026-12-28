@@ -72,7 +72,7 @@ export default function TransactionComboBox({ kind, items, value, fallback, onCh
               field.current?.blur()
             }
           }} />
-        <span aria-hidden="true" className="pointer-events-none absolute right-3 top-2 text-gray-500">▾</span>
+        <span aria-hidden="true" className="pointer-events-none absolute right-3 top-2 text-gray-600">▾</span>
       </div>
       {open && <div className={'absolute left-0 top-full z-30 mt-1 w-full overflow-hidden rounded-xl border border-gray-200 bg-white shadow-lg' + (agent ? ' sm:w-[min(190%,32rem)]' : '')}>
         <ul ref={list} id={id + '-list'} role="listbox" aria-label={agent ? 'Agents' : 'Acheteurs'}

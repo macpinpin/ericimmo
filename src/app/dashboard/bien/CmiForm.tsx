@@ -18,7 +18,7 @@ function Section({ n, title, children, hint }: { n: number; title: string; child
   return (
     <section id={`cmi-section-${n}`} className="bg-white rounded-2xl border border-gray-100 p-6 scroll-mt-6">
       <h2 className="font-semibold text-gray-900">{title}</h2>
-      {hint && <p className="text-xs text-gray-400 mt-0.5">{hint}</p>}
+      {hint && <p className="text-xs text-gray-600 mt-0.5">{hint}</p>}
       <div className="mt-4 flex flex-col gap-4">{children}</div>
     </section>
   )
@@ -29,7 +29,7 @@ function F({ label, value, onChange, type = 'text', placeholder, className = '' 
 }) {
   return (
     <label className={`block ${className}`}>
-      <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
+      <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
       <input className={inp} type={type} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />
     </label>
   )
@@ -40,7 +40,7 @@ function Sel<T extends string>({ label, value, onChange, options, className = ''
 }) {
   return (
     <label className={`block ${className}`}>
-      <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
+      <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
       <select className={inp} value={value} onChange={e => onChange(e.target.value as T)}>
         {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </select>
@@ -56,7 +56,7 @@ function AgentSelect({ label, agents, value, onChange }: {
 }) {
   return (
     <label className="block min-w-0">
-      <span className="block text-xs font-medium text-gray-500 mb-1">{label}</span>
+      <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
       <select className={inp} value={value ?? ''} onChange={event => {
         const id = event.target.value
         if (!id) return onChange(null)
@@ -86,7 +86,7 @@ function Check({ label, checked, onChange }: { label: string; checked: boolean; 
 
 function Words({ text, suffix }: { text: string; suffix: string }) {
   if (!text) return null
-  return <p className="text-xs text-gray-400 mt-1 italic">Por extenso : {text} {suffix}</p>
+  return <p className="text-xs text-gray-600 mt-1 italic">Por extenso : {text} {suffix}</p>
 }
 
 function PersonFields({ p, onChange }: { p: Person; onChange: (p: Person) => void }) {
@@ -236,21 +236,21 @@ export default function CmiForm({
               <button key={t} type="button" onClick={() => setType(t)}
                 className={`rounded-xl border-2 px-4 py-3 text-left transition-colors ${type === t ? 'border-orange-500 bg-orange-50' : 'border-gray-100 hover:border-orange-200'}`}>
                 <p className="font-semibold text-gray-900 text-sm">{CMI_TYPES[t].fr}</p>
-                <p className="text-xs text-gray-400">Contrato {CMI_TYPES[t].pt}</p>
+                <p className="text-xs text-gray-600">Contrato {CMI_TYPES[t].pt}</p>
               </button>
             ))}
           </div>
-          {type === 'semi_exclusivo' && <p className="text-xs text-gray-400">Si le propriétaire vend lui-même, il doit 50 % de la commission (clause 8).</p>}
+          {type === 'semi_exclusivo' && <p className="text-xs text-gray-600">Si le propriétaire vend lui-même, il doit 50 % de la commission (clause 8).</p>}
           <div className="grid gap-3 md:grid-cols-3">
             <F label="N.º de registo SAFTI" value={d.registo} onChange={v => up(x => { x.registo = v })} />
             <AgentSelect label="Consultant lié" agents={agents} value={consultantId} onChange={chooseConsultant} />
             <F label="Consultor (représente la Mediadora)" value={d.consultor} onChange={v => up(x => { x.consultor = v })} />
           </div>
-          <p className="text-xs text-gray-500 -mt-2">{status === 'draft'
+          <p className="text-xs text-gray-600 -mt-2">{status === 'draft'
             ? 'Les champs saisis sont ceux du contrat. Choisir « Saisie libre » retire le lien sans effacer ces champs.'
             : 'Les liens avec les agents peuvent être renseignés sans modifier le texte du contrat.'}</p>
           <div>
-            <span className="block text-xs font-medium text-gray-500 mb-2">Objet</span>
+            <span className="block text-xs font-medium text-gray-600 mb-2">Objet</span>
             <div className="flex gap-6">
               <Check label="Compra (vente)" checked={d.negocio.compra} onChange={v => up(x => { x.negocio.compra = v })} />
               <Check label="Trespasse" checked={d.negocio.trespasse} onChange={v => up(x => { x.negocio.trespasse = v })} />
@@ -298,7 +298,7 @@ export default function CmiForm({
               ))}
               <button type="button" onClick={() => up(x => { x.owners.push(emptyOwner()) })}
                 className="self-start text-sm text-orange-500 hover:underline font-medium">+ Ajouter un propriétaire</button>
-              {d.owners.length > 2 && <p className="text-xs text-gray-400">À partir du 3ᵉ propriétaire, une page « Aditamento » est ajoutée au contrat.</p>}
+              {d.owners.length > 2 && <p className="text-xs text-gray-600">À partir du 3ᵉ propriétaire, une page « Aditamento » est ajoutée au contrat.</p>}
             </>
           ) : (
             <>
@@ -340,14 +340,14 @@ export default function CmiForm({
             <F label="Freguesia" value={im.freguesia} onChange={v => setIm('freguesia', v)} />
             <F label="Concelho" value={im.concelho} onChange={v => setIm('concelho', v)} />
           </div>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mt-2">Registo predial</p>
+          <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mt-2">Registo predial</p>
           <div className="grid grid-cols-3 gap-3">
             <F label="Conservatória de" value={im.conservatoria} onChange={v => setIm('conservatoria', v)} />
             <F label="Sob o n.º" value={im.registoNumero} onChange={v => setIm('registoNumero', v)} />
             <F label="Da freguesia" value={im.registoFreguesia} onChange={v => setIm('registoFreguesia', v)} />
           </div>
           <div className="flex items-center justify-between mt-2">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Licence de construction / utilisation</p>
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Licence de construction / utilisation</p>
             <Check label="Isento (inscrit à la matrice avant 1951)" checked={d.licencaIsenta} onChange={v => up(x => { x.licencaIsenta = v })} />
           </div>
           {!d.licencaIsenta && <div className="grid grid-cols-3 gap-3">
@@ -355,14 +355,14 @@ export default function CmiForm({
             <F label="Câmara Municipal de" value={im.licencaCamara} onChange={v => setIm('licencaCamara', v)} />
             <F label="Émise le" type="date" value={im.licencaData} onChange={v => setIm('licencaData', v)} />
           </div>}
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mt-2">Matriz predial (caderneta)</p>
+          <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mt-2">Matriz predial (caderneta)</p>
           <div className="grid grid-cols-4 gap-3">
             <Sel label="Matriz" value={im.matriz} onChange={v => setIm('matriz', v)} options={[['', '—'], ['urbana', 'Urbana'], ['rustica', 'Rústica']]} />
             <F label="Artigo n.º" value={im.artigo} onChange={v => setIm('artigo', v)} />
             <F label="Freguesia" value={im.matrizFreguesia} onChange={v => setIm('matrizFreguesia', v)} />
             <F label="Concelho" value={im.matrizConcelho} onChange={v => setIm('matrizConcelho', v)} />
           </div>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mt-2">Certificat énergétique</p>
+          <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mt-2">Certificat énergétique</p>
           <div className="grid grid-cols-2 gap-3">
             <F label="N.º" value={im.certificadoNumero} onChange={v => setIm('certificadoNumero', v)} />
             <F label="Valable jusqu'au" type="date" value={im.certificadoValidade} onChange={v => setIm('certificadoValidade', v)} />
@@ -385,7 +385,7 @@ export default function CmiForm({
           </div>
 
           <div className="border-t border-gray-50 pt-4 flex flex-col gap-3">
-            <span className="text-xs font-medium text-gray-500">Charges (ónus ou encargos)</span>
+            <span className="text-xs font-medium text-gray-600">Charges (ónus ou encargos)</span>
             <div className="flex gap-6">
               <Check label="Libre de toute charge" checked={d.onusLivre} onChange={v => up(x => { x.onusLivre = v })} />
             </div>
@@ -399,7 +399,7 @@ export default function CmiForm({
           </div>
 
           <div className="border-t border-gray-50 pt-4 flex flex-col gap-3">
-            <span className="text-xs font-medium text-gray-500">Commission (+ IVA)</span>
+            <span className="text-xs font-medium text-gray-600">Commission (+ IVA)</span>
             <div className="flex gap-2">
               {(['percent', 'fixo'] as const).map(m => (
                 <button key={m} type="button" onClick={() => up(x => { x.remuneracaoModo = m })}
@@ -433,7 +433,7 @@ export default function CmiForm({
 
         <Section n={5} title="5. Autres clauses" hint="Pour une clause qui ne s'applique pas, cochez « sans objet » : le contrat affichera « — » au lieu de pointillés.">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">Angariador imobiliário (clause 4)</p>
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide">Angariador imobiliário (clause 4)</p>
             <Check label="Sans angariador" checked={d.angariadorNA} onChange={v => {
               if (v) onAngariadorChange(null)
               up(x => { x.angariadorNA = v })
@@ -459,21 +459,21 @@ export default function CmiForm({
             <F label="Durée du contrat en mois (clause 9)" value={d.duracaoMeses} onChange={v => up(x => { x.duracaoMeses = v.replace(/[^0-9]/g, '') })} placeholder="6" />
             <div className="col-span-2">
               {d.foroNA
-                ? <p className="text-xs text-gray-400 mt-6">Foro competente : sans objet (clause facultative)</p>
+                ? <p className="text-xs text-gray-600 mt-6">Foro competente : sans objet (clause facultative)</p>
                 : <F label="Foro da Comarca de (clause 5, facultative)" value={d.foro} onChange={v => up(x => { x.foro = v })} placeholder="Portimão" />}
               <div className="mt-1"><Check label="Sans foro" checked={d.foroNA} onChange={v => up(x => { x.foroNA = v })} /></div>
             </div>
           </div>
-          <p className="text-xs text-gray-400 -mt-2">Clause 9 : renouvelable automatiquement par périodes égales, sauf dénonciation 10 jours avant le terme.</p>
+          <p className="text-xs text-gray-600 -mt-2">Clause 9 : renouvelable automatiquement par périodes égales, sauf dénonciation 10 jours avant le terme.</p>
           <label className="block">
-            <span className="block text-xs font-medium text-gray-500 mb-1">Conditions particulières (clause 12)</span>
+            <span className="block text-xs font-medium text-gray-600 mb-1">Conditions particulières (clause 12)</span>
             <textarea className={inp} rows={4} placeholder="Ex. : Visitas apenas com aviso prévio de 24 horas. / A exclusividade vigora por um período inicial de 3 meses…" value={d.condicoes} onChange={e => up(x => { x.condicoes = e.target.value })} />
           </label>
         </Section>
 
         <Section n={6} title="6. Documents" hint="Cochez les documents présentés et reçus (page 1 du contrat).">
           <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-[70px_70px_1fr] text-xs font-semibold text-gray-400">
+            <div className="grid grid-cols-[70px_70px_1fr] text-xs font-semibold text-gray-600">
               <span>Présenté</span><span>Reçu</span><span />
             </div>
             {DOC_CHECKLIST.map(doc => (
@@ -496,7 +496,7 @@ export default function CmiForm({
             <Sel label="Statut" value={status} onChange={setStatus}
               options={(Object.keys(CMI_STATUS) as CmiStatus[]).map(s => [s, CMI_STATUS[s].label])} />
           </div>
-          <p className="text-xs text-gray-400">Signature papier : imprimez le contrat (ou enregistrez-le en PDF), faites-le signer et parapher chaque page. La signature électronique viendra plus tard.</p>
+          <p className="text-xs text-gray-600">Signature papier : imprimez le contrat (ou enregistrez-le en PDF), faites-le signer et parapher chaque page. La signature électronique viendra plus tard.</p>
         </Section>
     </div>
   )

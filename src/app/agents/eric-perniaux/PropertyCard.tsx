@@ -29,7 +29,7 @@ export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onO
         {p.images?.[imgIdx] ? (
           <img src={p.images[imgIdx]} alt={p.title} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-gray-300 text-4xl">🏠</div>
+          <div className="w-full h-full flex items-center justify-center text-gray-600 text-4xl">🏠</div>
         )}
 
         {p.images.length > 1 && (
@@ -63,8 +63,8 @@ export function PropertyCard({ p, lang, onOpen }: { p: Property; lang: Lang; onO
         <h3 className="font-semibold text-gray-900 text-sm leading-tight mb-1 line-clamp-2">
           {p.translations?.title?.[lang] || p.title}
         </h3>
-        <p className="text-xs text-gray-400 mb-3">📍 {p.location}</p>
-        <div className="flex gap-3 text-xs text-gray-500">
+        <p className="text-xs text-gray-600 mb-3">📍 {p.location}</p>
+        <div className="flex gap-3 text-xs text-gray-600">
           {p.bedrooms != null && <span>🛏 {p.bedrooms} {t('rooms', lang)}</span>}
           {p.bathrooms != null && <span>🚿 {p.bathrooms} {t('baths', lang)}</span>}
           {area != null && <span>📐 {area.toLocaleString(lang, { maximumFractionDigits: 20 })} m²</span>}
@@ -170,7 +170,7 @@ export function PropertyModal({ p, lang, onClose, fromDirectLink }: { p: Propert
             </button>
             {showShare && (
               <div className="absolute bottom-full mb-2 left-0 right-0 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden z-20">
-                <p className="text-xs text-gray-400 font-medium px-4 pt-3 pb-2 uppercase tracking-wide">Partager ce bien</p>
+                <p className="text-xs text-gray-600 font-medium px-4 pt-3 pb-2 uppercase tracking-wide">Partager ce bien</p>
                 <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noopener"
                   className="flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-sm font-medium text-gray-700">
                   <span className="text-xl">📱</span> WhatsApp
@@ -207,10 +207,10 @@ export function PropertyModal({ p, lang, onClose, fromDirectLink }: { p: Propert
 
         {/* Infos */}
         <div className="p-6">
-          {p.ref && <p className="text-xs text-gray-400 font-medium uppercase tracking-wide mb-1">Réf. {p.ref}</p>}
+          {p.ref && <p className="text-xs text-gray-600 font-medium uppercase tracking-wide mb-1">Réf. {p.ref}</p>}
           <p className="text-3xl font-bold text-orange-500 mb-2">{fmtPrice(p.price)}</p>
           <h2 className="text-xl font-bold text-gray-900 mb-1">{p.translations?.title?.[lang] || p.title}</h2>
-          <p className="text-gray-400 mb-5">📍 {p.location}</p>
+          <p className="text-gray-600 mb-5">📍 {p.location}</p>
 
           <PropertyFacts p={p} lang={lang} criteria={criteria} />
 

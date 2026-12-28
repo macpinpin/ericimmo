@@ -96,7 +96,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
 
   const inp = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
   const lbl = "block text-sm font-medium text-gray-700 mb-1"
-  const section = "text-xs font-bold text-gray-400 uppercase tracking-widest mt-5 mb-3"
+  const section = "text-xs font-bold text-gray-600 uppercase tracking-widest mt-5 mb-3"
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-4 overflow-y-auto">
@@ -106,7 +106,7 @@ export default function ColleagueForm({ agentId, colleague, properties, onSaved,
           <h2 className="text-lg font-bold text-gray-900">
             {colleague ? 'Modifier le collègue' : 'Ajouter un collègue / agent'}
           </h2>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600 text-xl">✕</button>
+          <button onClick={onClose} className="text-gray-600 hover:text-gray-900 text-xl">✕</button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 flex flex-col gap-4">

@@ -261,7 +261,7 @@ function SaleEditor({ defaultVat, sale, buyers, completed, dossier, close }: {
                   </>}
                 </div>
                 <div className="col-span-full flex items-center justify-between gap-2 text-xs">
-                  <span className="break-words text-gray-500">{(agent ? agent.agency : snapshot?.agency_name) || 'Agence non renseignée'}</span>
+                  <span className="break-words text-gray-600">{(agent ? agent.agency : snapshot?.agency_name) || 'Agence non renseignée'}</span>
                   <button type="button" className="text-red-600 hover:underline" aria-label={`Retirer l’intervenant ${index + 1}`}
                     onClick={() => removePart(index)}>Retirer</button>
                 </div>
@@ -335,7 +335,7 @@ export default function TransactionsPanel(props: Props) {
           {error} <button type="button" className="underline" onClick={() => { setError(''); setRevision(n => n + 1) }}>Réessayer</button>
         </p>
       ) : !records ? (
-        <p role="status" className="text-sm text-gray-500">Chargement des transactions…</p>
+        <p role="status" className="text-sm text-gray-600">Chargement des transactions…</p>
       ) : !records.sales.length ? (
         <p className={card + ' text-sm text-gray-600'}>Aucune transaction enregistrée pour ce mandat.</p>
       ) : records.sales.map(sale => {
@@ -364,14 +364,14 @@ export default function TransactionsPanel(props: Props) {
                 <li key={p.agent_id + p.role} className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 py-2">
                   <div className="min-w-0 break-words">
                     <p className="font-medium">{p.agent_name}</p>
-                    <p className="text-xs text-gray-500">{ROLE_LABELS[p.role]} · {p.agency_name || 'Agence non renseignée'}</p>
+                    <p className="text-xs text-gray-600">{ROLE_LABELS[p.role]} · {p.agency_name || 'Agence non renseignée'}</p>
                   </div>
                   <span className="tabular-nums">{percent.format(p.commission_percentage)} % · {euros.format(p.commission_amount)}</span>
                 </li>
               ))}
             </ul>
             {sale.status === 'completed' && (
-              <p className="mt-3 text-xs text-gray-500">Le statut du bien se gère séparément dans l’onglet Annonce.</p>
+              <p className="mt-3 text-xs text-gray-600">Le statut du bien se gère séparément dans l’onglet Annonce.</p>
             )}
             {sale.status === 'draft' && (
               <button type="button" className={secondary + ' mt-3'} onClick={() => setEdit(sale)}>Modifier le brouillon</button>

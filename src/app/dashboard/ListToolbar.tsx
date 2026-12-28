@@ -119,11 +119,11 @@ export default function ListToolbar({
         <button
           type="button"
           onClick={() => onChange(DEFAULT_FILTERS)}
-          className="text-sm text-gray-400 hover:text-gray-700 px-3 py-2 rounded-xl hover:bg-gray-50 transition-colors">
+          className="text-sm text-gray-600 hover:text-gray-700 px-3 py-2 rounded-xl hover:bg-gray-50 transition-colors">
           ✕ Réinitialiser
         </button>
       )}
-      {active && <span className="text-xs text-gray-400 w-full sm:w-auto">{shown} / {total} affiché{shown > 1 ? 's' : ''}</span>}
+      {active && <span className="text-xs text-gray-600 w-full sm:w-auto">{shown} / {total} affiché{shown > 1 ? 's' : ''}</span>}
     </div>
   )
 }

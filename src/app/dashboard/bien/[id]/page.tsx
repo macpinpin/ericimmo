@@ -331,7 +331,7 @@ export default function DossierPage() {
     setSavedAt(new Date())
   }
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center"><p className="text-gray-400">Chargement…</p></div>
+  if (loading) return <div className="min-h-screen flex items-center justify-center"><p>Chargement…</p></div>
 
   const summary = summaryColumns(d)
   const report: MergeReport | null = d.lecture ? { filled: d.lecture.filled, conflicts: d.lecture.conflicts } : null
@@ -348,7 +348,7 @@ export default function DossierPage() {
       {dialog}
       <header className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
-          <Link href="/dashboard" className="text-sm text-gray-400 hover:text-gray-700 whitespace-nowrap">← Mes biens</Link>
+          <Link href="/dashboard" className="text-sm text-gray-600 hover:text-gray-700 whitespace-nowrap">← Mes biens</Link>
           <h1 className="font-bold text-gray-900 truncate">{title}</h1>
         </div>
         <span className={`text-xs px-2 py-1 rounded-lg font-medium whitespace-nowrap ${CMI_STATUS[status].bg}`}>Mandat : {CMI_STATUS[status].label}</span>
@@ -358,7 +358,7 @@ export default function DossierPage() {
         <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           {TABS.map(([t, label]) => (
             <button key={t} type="button" onClick={() => setTab(t)}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${tab === t ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
               {label}
             </button>
           ))}
@@ -375,7 +375,7 @@ export default function DossierPage() {
           ) : (
             <div className="bg-purple-50 border border-purple-100 rounded-2xl p-5">
               <p className="font-semibold text-gray-900 text-sm">🔗 Importer depuis une annonce</p>
-              <p className="text-xs text-gray-500 mt-0.5">Collez le lien d&apos;une annonce (idealista, Imovirtual, Casa Sapo, SAFTI…) : l&apos;IA remplit la fiche du bien et récupère les photos. Vous vérifiez avant d&apos;enregistrer.</p>
+              <p className="text-xs text-gray-600 mt-0.5">Collez le lien d&apos;une annonce (idealista, Imovirtual, Casa Sapo, SAFTI…) : l&apos;IA remplit la fiche du bien et récupère les photos. Vous vérifiez avant d&apos;enregistrer.</p>
               <div className="flex gap-2 mt-3">
                 <input className="flex-1 border border-gray-200 rounded-xl px-4 py-2.5 text-sm bg-white focus:outline-none focus:border-purple-400"
                   value={importUrl} onChange={e => setImportUrl(e.target.value)} placeholder="https://www.idealista.pt/imovel/…"
@@ -426,7 +426,7 @@ export default function DossierPage() {
         )}
         {tab === 'annonce' && userId && (
           <>
-            {!property && <p className="text-xs text-gray-400 mb-3">{imported ? 'Champs repris de l\'annonce importée' : 'Prix, lieu, surface et type sont repris du mandat'}. Vérifiez, puis cliquez sur « Ajouter le bien » avant de changer d&apos;onglet.</p>}
+            {!property && <p className="text-xs text-gray-600 mb-3">{imported ? 'Champs repris de l\'annonce importée' : 'Prix, lieu, surface et type sont repris du mandat'}. Vérifiez, puis cliquez sur « Ajouter le bien » avant de changer d&apos;onglet.</p>}
             <PropertyForm
               key={property?.id || (imported ? `imp-${imported.source}-${imported.images.length}` : 'new')}
               agentId={userId}
@@ -445,7 +445,7 @@ export default function DossierPage() {
         <div className="fixed bottom-0 inset-x-0 bg-white border-t border-gray-100 px-6 py-3">
           <div className="max-w-4xl mx-auto flex items-center justify-end gap-3">
             {error && <p className="text-sm text-red-500 mr-auto">{error}</p>}
-            {!error && savedAt && <p className="text-xs text-gray-400 mr-auto">Enregistré à {savedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}
+            {!error && savedAt && <p className="text-xs text-gray-600 mr-auto">Enregistré à {savedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</p>}
             <button type="button" onClick={() => save()} disabled={saving}
               className="text-sm font-semibold px-5 py-2.5 rounded-xl border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-50 transition-colors">
               {saving ? 'Enregistrement…' : 'Enregistrer'}

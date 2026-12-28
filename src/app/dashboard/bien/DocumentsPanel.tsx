@@ -56,7 +56,7 @@ export default function DocumentsPanel({
     <div className="flex flex-col gap-6">
       <section className="bg-white rounded-2xl border border-gray-100 p-6">
         <h2 className="font-semibold text-gray-900">Documents du dossier</h2>
-        <p className="text-xs text-gray-400 mt-0.5">Glissez ici les documents du vendeur et du bien (PDF ou photos). Ils restent privés : vous seul y avez accès.</p>
+        <p className="text-xs text-gray-600 mt-0.5">Glissez ici les documents du vendeur et du bien (PDF ou photos). Ils restent privés : vous seul y avez accès.</p>
 
         <div
           onDragOver={e => { e.preventDefault(); setOver(true) }}
@@ -71,13 +71,13 @@ export default function DocumentsPanel({
             : <>
                 <p className="text-3xl mb-2">📎</p>
                 <p className="text-gray-600 text-sm font-medium">Glissez les documents ici</p>
-                <p className="text-gray-400 text-xs mt-1">ou cliquez pour les choisir · PDF, JPG, PNG</p>
+                <p className="text-gray-600 text-xs mt-1">ou cliquez pour les choisir · PDF, JPG, PNG</p>
               </>}
         </div>
 
         {docs.length === 0 && (
-          <div className="mt-4 text-xs text-gray-400">
-            <p className="font-semibold text-gray-500 mb-1">Documents attendus :</p>
+          <div className="mt-4 text-xs text-gray-600">
+            <p className="font-semibold text-gray-600 mb-1">Documents attendus :</p>
             <ul className="list-disc pl-5 space-y-0.5">{CHECKLIST_HINT.map(h => <li key={h}>{h}</li>)}</ul>
           </div>
         )}
@@ -89,7 +89,7 @@ export default function DocumentsPanel({
                 <span className="text-xl">{doc.mime_type === 'application/pdf' ? '📄' : '🖼️'}</span>
                 <div className="flex-1 min-w-0">
                   <button type="button" onClick={() => onOpen(doc)} className="text-sm font-medium text-gray-800 hover:text-orange-600 truncate block max-w-full text-left">{doc.file_name}</button>
-                  <p className="text-xs text-gray-400 truncate">
+                  <p className="text-xs text-gray-600 truncate">
                     {doc.doc_type !== 'a_classer' && <span className="text-orange-600 font-medium">{DOC_TYPES[doc.doc_type]} · </span>}
                     {doc.extracted?.resumo || fmtSize(doc.size_bytes)}
                   </p>
@@ -106,7 +106,7 @@ export default function DocumentsPanel({
               className="bg-purple-600 hover:bg-purple-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
               {analysing ? '⏳ Lecture des documents… (jusqu\'à 1–2 min)' : '✨ Lire les documents et remplir le mandat'}
             </button>
-            {!analysing && <p className="text-xs text-gray-400">Les champs déjà remplis à la main ne sont jamais écrasés.</p>}
+            {!analysing && <p className="text-xs text-gray-600">Les champs déjà remplis à la main ne sont jamais écrasés.</p>}
           </div>
         )}
         {error && <p className="mt-3 text-sm text-red-500 bg-red-50 px-4 py-2 rounded-lg">{error}</p>}
@@ -124,8 +124,8 @@ export default function DocumentsPanel({
               ✅ {report.filled.length} champ{report.filled.length > 1 ? 's' : ''} rempli{report.filled.length > 1 ? 's' : ''} automatiquement {report.filled.length > 0 && (showFilled ? '▾' : '▸')}
             </button>
             {showFilled && (
-              <ul className="mt-2 text-xs text-gray-500 grid grid-cols-2 gap-x-6 gap-y-1">
-                {report.filled.map((f, i) => <li key={i}>{f.field} <span className="text-gray-300">← {f.source}</span></li>)}
+              <ul className="mt-2 text-xs text-gray-600 grid grid-cols-2 gap-x-6 gap-y-1">
+                {report.filled.map((f, i) => <li key={i}>{f.field} <span className="text-gray-600">← {f.source}</span></li>)}
               </ul>
             )}
           </div>
@@ -141,7 +141,7 @@ export default function DocumentsPanel({
               </ul>
             </div>
           )}
-          <p className="text-xs text-gray-400">La lecture automatique peut se tromper : relisez chaque champ du mandat avant de le faire signer.</p>
+          <p className="text-xs text-gray-600">La lecture automatique peut se tromper : relisez chaque champ du mandat avant de le faire signer.</p>
         </section>
       )}
     </div>

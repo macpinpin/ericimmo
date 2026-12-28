@@ -69,7 +69,7 @@ export default function AgentSlugPage() {
         <div className="text-center">
           <p className="text-6xl mb-4">🔍</p>
           <h1 className="text-2xl font-bold text-gray-900 mb-2">Agent introuvable</h1>
-          <p className="text-gray-500">Aucun agent ne correspond à cette adresse.</p>
+          <p className="text-gray-600">Aucun agent ne correspond à cette adresse.</p>
         </div>
       </main>
     )
@@ -78,7 +78,7 @@ export default function AgentSlugPage() {
   if (!agent) {
     return (
       <main className="min-h-screen flex items-center justify-center bg-white">
-        <div className="text-center text-gray-400">
+        <div className="text-center text-gray-600">
           <div className="w-8 h-8 border-2 border-orange-400 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
           <p className="text-sm">Chargement...</p>
         </div>
@@ -195,7 +195,7 @@ export default function AgentSlugPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="text-center py-16 text-gray-400">
+          <div className="text-center py-16 text-gray-600">
             <p className="text-4xl mb-3">🔍</p>
             <p>{hasFilters ? filterLabel('noResult', lang) : t('noBiens', lang)}</p>
             {hasFilters && (

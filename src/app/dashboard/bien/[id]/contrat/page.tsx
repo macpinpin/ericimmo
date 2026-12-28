@@ -74,11 +74,11 @@ export default function CmiPrintPage() {
       <style>{CMI_DOC_CSS}</style>
       <div className="no-print max-w-[210mm] mx-auto mb-4 px-2 flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3">
-          <Link href={`/dashboard/bien/${id}`} className="text-sm text-gray-500 hover:text-gray-800">← Retour au dossier</Link>
+          <Link href={`/dashboard/bien/${id}`} className="text-sm text-gray-600 hover:text-gray-800">← Retour au dossier</Link>
           <div className="flex items-center gap-2">
             {editing ? (
               <>
-                <button onClick={() => setEditing(false)} className="text-sm text-gray-500 hover:text-gray-800 px-3 py-2">Annuler</button>
+                <button onClick={() => setEditing(false)} className="text-sm text-gray-600 hover:text-gray-800 px-3 py-2">Annuler</button>
                 <button onClick={saveEdits} disabled={saving}
                   className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                   {saving ? 'Enregistrement…' : '✅ Enregistrer les corrections'}
@@ -122,11 +122,11 @@ export default function CmiPrintPage() {
             {' '}— ou laissez les pointillés pour remplir à la main.
           </div>
         )}
-        <p className="text-xs text-gray-400">Pour un PDF : « Imprimer », puis « Enregistrer au format PDF ». Dans la fenêtre d&apos;impression, gardez les marges sur « Aucune » / « Par défaut » et l&apos;échelle à 100 %.</p>
+        <p className="text-xs text-gray-600">Pour un PDF : « Imprimer », puis « Enregistrer au format PDF ». Dans la fenêtre d&apos;impression, gardez les marges sur « Aucune » / « Par défaut » et l&apos;échelle à 100 %.</p>
       </div>
 
       {error && <p className="text-center text-red-500">{error}</p>}
-      {!state && !error && <p className="text-center text-gray-400">Chargement…</p>}
+      {!state && !error && <p className="text-center text-gray-600">Chargement…</p>}
       {state && (
         <div ref={docRef} key={`${editing}-${edited?.at || 'gen'}`}
           contentEditable={editing} suppressContentEditableWarning

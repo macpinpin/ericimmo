@@ -11,7 +11,7 @@ type Action = { type: 'create'; parent: null } | { type: 'rename' | 'delete'; pa
 
 const primary = 'rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50'
 const secondary = 'rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium hover:border-orange-500 disabled:opacity-50'
-const danger = 'rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 enabled:hover:bg-red-50 disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-400'
+const danger = 'rounded-xl border border-red-200 px-4 py-2.5 text-sm font-medium text-red-700 enabled:hover:bg-red-50 disabled:cursor-not-allowed disabled:border-gray-200 disabled:text-gray-600'
 const french = new Intl.Collator('fr', { sensitivity: 'base', numeric: true })
 
 type Agency = { agency_id: string; agency_name: string; parent_id: string | null; parent_name: string | null }
@@ -59,7 +59,7 @@ function AgencyPicker({ parent, close, saving, setSaving }: {
           const unavailable = row.parent_id !== null && !linked
           const toggled = changes.includes(row.agency_id)
           return (
-            <label key={row.agency_id} className={`flex min-h-11 items-center gap-3 border-b border-gray-100 px-3 py-2 last:border-0 ${unavailable ? 'text-gray-500' : 'cursor-pointer hover:bg-orange-50'}`}>
+            <label key={row.agency_id} className={`flex min-h-11 items-center gap-3 border-b border-gray-100 px-3 py-2 last:border-0 ${unavailable ? 'text-gray-600' : 'cursor-pointer hover:bg-orange-50'}`}>
               <input type="checkbox" className="size-4 shrink-0 accent-orange-600" disabled={unavailable}
                 checked={linked !== toggled} onChange={() => setChanges(ids => ids.includes(row.agency_id)
                   ? ids.filter(id => id !== row.agency_id) : [...ids, row.agency_id])} />

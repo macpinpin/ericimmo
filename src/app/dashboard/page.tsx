@@ -58,7 +58,7 @@ const COLLEAGUE_LIST = {
 function NoResults({ onReset }: { onReset: () => void }) {
   return (
     <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-10 text-center">
-      <p className="text-gray-500 mb-3">Aucun résultat pour ces filtres</p>
+      <p className="text-gray-600 mb-3">Aucun résultat pour ces filtres</p>
       <button onClick={onReset} className="text-sm text-orange-500 hover:underline font-medium">Réinitialiser les filtres</button>
     </div>
   )
@@ -125,7 +125,7 @@ function InviteTab() {
           {isDev ? (
             <p className="text-sm text-gray-600">En DEV, seuls les SuperUsers peuvent recevoir une invitation. Le lien ouvre la page de connexion.</p>
           ) : <>
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Code beta envoyé</p>
+            <p className="text-xs font-semibold text-gray-600 uppercase tracking-wide mb-1">Code beta envoyé</p>
             <p className="text-lg font-bold text-orange-500 tracking-widest">ENESTWORK2025</p>
           </>}
         </div>
@@ -291,7 +291,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
                 <input type="range" min={0.1} max={3} step={0.05} value={zoom}
                   onChange={e => setZoom(parseFloat(e.target.value))}
                   className="w-full accent-orange-500" />
-                <p className="text-xs text-gray-400 text-center mt-1">🔍 Zoom · glisse pour cadrer</p>
+                <p className="text-xs text-gray-600 text-center mt-1">🔍 Zoom · glisse pour cadrer</p>
               </div>
             </div>
           ) : (
@@ -329,8 +329,8 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
             className={`border-2 border-dashed rounded-xl p-5 text-center transition-colors ${dropOver ? 'border-orange-400 bg-orange-50' : 'border-gray-200 bg-gray-50'}`}
           >
             <p className="text-2xl mb-1">🖼️</p>
-            <p className="text-sm text-gray-500 font-medium">Glisse ta photo ici</p>
-            <p className="text-xs text-gray-400 mt-1">ou</p>
+            <p className="text-sm text-gray-600 font-medium">Glisse ta photo ici</p>
+            <p className="text-xs text-gray-600 mt-1">ou</p>
             <label className="mt-2 inline-block cursor-pointer bg-white border border-gray-200 hover:bg-gray-100 text-gray-700 font-medium text-sm px-4 py-2 rounded-xl transition-colors">
               📁 Choisir un fichier
               <input type="file" accept="image/*" className="hidden" onChange={onFileChange} />
@@ -343,7 +343,7 @@ function PhotoCropper({ currentUrl, onUploaded, userId }: { currentUrl: string; 
               {uploading ? 'Envoi…' : '✅ Valider la photo'}
             </button>
           )}
-          <p className="text-xs text-gray-400">JPG, PNG — max 5 Mo</p>
+          <p className="text-xs text-gray-600">JPG, PNG — max 5 Mo</p>
         </div>
       </div>
     </div>
@@ -442,7 +442,7 @@ function ProfileTab({ userId }: { userId: string }) {
   const inp = "w-full border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-orange-400 transition-colors"
 
   if (failed) return <p role="alert">Profil indisponible.</p>
-  if (loading) return <p className="text-gray-400 text-sm">Chargement...</p>
+  if (loading) return <p className="text-gray-600 text-sm">Chargement...</p>
 
   return (
     <div className="max-w-lg">
@@ -469,10 +469,10 @@ function ProfileTab({ userId }: { userId: string }) {
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Slug (URL de votre minisite)</label>
             <div className="flex items-center gap-2">
-              <span className="text-sm text-gray-400">/agents/</span>
+              <span className="text-sm text-gray-600">/agents/</span>
               <input className={inp + " min-w-0"} value={form.slug} onChange={e => setForm(f => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') }))} placeholder="prenom-nom" />
             </div>
-            {form.slug && <p className="text-xs text-gray-400 mt-1">→ /agents/{form.slug}</p>}
+            {form.slug && <p className="text-xs text-gray-600 mt-1">→ /agents/{form.slug}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Téléphone</label>
@@ -535,7 +535,7 @@ function ScoreBar({ match }: { match: Match }) {
       <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
         <div className={`h-full rounded-full ${color}`} style={{ width: `${score}%` }} />
       </div>
-      <span className={`whitespace-nowrap text-sm font-bold tabular-nums ${score >= 80 ? 'text-green-600' : score >= 60 ? 'text-orange-500' : 'text-gray-400'}`}>
+      <span className={`whitespace-nowrap text-sm font-bold tabular-nums ${score >= 80 ? 'text-green-600' : score >= 60 ? 'text-orange-500' : 'text-gray-600'}`}>
         {label} %
         {counted && <span className="font-medium text-gray-700" title="Critères satisfaits sur les critères demandés">
           {' – '}{satisfied}/{total}<span className="sr-only"> critères satisfaits</span>
@@ -565,7 +565,7 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
             {m.status === 'new' && <span className="w-2 h-2 rounded-full bg-orange-500 flex-shrink-0" />}
             <ScoreBar match={m} />
             {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
-            <span className="text-xs text-gray-400">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
+            <span className="text-xs text-gray-600">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <MatchBuyer match={m} mine={isMine} buyer={buyer} />
@@ -580,11 +580,11 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
               {prop ? (
                 <>
                   <p className="font-semibold text-sm text-gray-900">{prop.title}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">
+                  <p className="text-xs text-gray-600 mt-0.5">
                     {prop.location} · {euros.format(prop.price)}
                   </p>
                 </>
-              ) : <p className="text-xs text-gray-400 italic">{isDev ? 'Détails du bien confidentiels' : '—'}</p>}
+              ) : <p className="text-xs text-gray-600 italic">{isDev ? 'Détails du bien confidentiels' : '—'}</p>}
             </div>
           </div>
         </div>
@@ -599,13 +599,13 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
           )}
           {m.status !== 'dismissed' && (
             <button onClick={() => updateMatchStatus(m.id, 'dismissed')}
-              className="text-xs px-4 py-2 bg-gray-50 text-gray-400 rounded-lg font-medium hover:bg-gray-100 transition-colors">
+              className="text-xs px-4 py-2 bg-gray-50 text-gray-600 rounded-lg font-medium hover:bg-gray-100 transition-colors">
               ✕ Ignorer
             </button>
           )}
           {m.status === 'dismissed' && (
             <button onClick={() => updateMatchStatus(m.id, 'seen')}
-              className="text-xs px-4 py-2 bg-gray-50 text-gray-500 rounded-lg font-medium hover:bg-gray-100 transition-colors">
+              className="text-xs px-4 py-2 bg-gray-50 text-gray-600 rounded-lg font-medium hover:bg-gray-100 transition-colors">
               ↩ Restaurer
             </button>
           )}
@@ -649,7 +649,7 @@ const PropertiesPanel = memo(function PropertiesPanel({
       </div>
       {drafts.length > 0 && (
         <div className="mb-6">
-          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">Dossiers en cours (pas encore publiés)</p>
+          <p className="text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Dossiers en cours (pas encore publiés)</p>
           <div className="grid grid-cols-1 gap-2">
             {drafts.map(m => {
               const d = withDefaults(m.data)
@@ -659,7 +659,7 @@ const PropertiesPanel = memo(function PropertiesPanel({
                   <span className="text-xl">📂</span>
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold text-gray-900 text-sm truncate">{ownersLabel(d) || place || 'Nouveau dossier'}</p>
-                    <p className="text-xs text-gray-400 truncate">
+                    <p className="text-xs text-gray-600 truncate">
                       Mandat {CMI_TYPES[m.contract_type]?.fr.toLowerCase()}{place && ownersLabel(d) ? ` · ${place}` : ''} · créé le {new Date(m.created_at).toLocaleDateString('fr-FR')}
                     </p>
                   </div>
@@ -676,7 +676,7 @@ const PropertiesPanel = memo(function PropertiesPanel({
       {properties.length === 0 && drafts.length > 0 ? null : properties.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-gray-200 px-3 py-8 sm:p-12 text-center">
           <p className="text-4xl mb-3">🏡</p>
-          <p className="text-gray-500 mb-4">Aucun bien pour l’instant</p>
+          <p className="text-gray-600 mb-4">Aucun bien pour l’instant</p>
           <Link href="/dashboard/bien/nouveau" className="inline-block bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
             Ajouter mon premier bien
           </Link>
@@ -699,7 +699,7 @@ const PropertiesPanel = memo(function PropertiesPanel({
                     <h3 className="font-semibold text-gray-900 leading-snug md:truncate">{p.title}</h3>
                     {p.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium flex-shrink-0">🔒 Off-market</span>}
                   </div>
-                  <p className="text-sm text-gray-400">{p.location}</p>
+                  <p className="text-sm text-gray-600">{p.location}</p>
                   <p className="text-sm font-bold text-orange-500 mt-1">
                     {euros.format(p.price)}
                   </p>
@@ -707,14 +707,14 @@ const PropertiesPanel = memo(function PropertiesPanel({
               </div>
               <div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
                 {p.matterport_url && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-1 rounded-lg font-medium">360°</span>}
-                <span className={`text-xs px-2 py-1 rounded-lg font-medium ${p.status === 'active' ? 'bg-green-50 text-green-600' : p.status === 'sold' ? 'bg-gray-100 text-gray-500' : 'bg-yellow-50 text-yellow-600'}`}>
+                <span className={`text-xs px-2 py-1 rounded-lg font-medium ${p.status === 'active' ? 'bg-green-50 text-green-600' : p.status === 'sold' ? 'bg-gray-100 text-gray-600' : 'bg-yellow-50 text-yellow-600'}`}>
                   {p.status === 'active' ? 'Actif' : p.status === 'sold' ? 'Vendu' : 'Brouillon'}
                 </span>
                 <div className="flex w-full flex-wrap items-center justify-between border-t border-gray-100 pt-1 md:contents">
                   {mandateByProperty[p.id] && (
-                    <Link href={`/dashboard/bien/${mandateByProperty[p.id].id}`} className="text-sm text-gray-400 hover:text-gray-700 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-50 transition-colors">📂 Dossier</Link>
+                    <Link href={`/dashboard/bien/${mandateByProperty[p.id].id}`} className="text-sm text-gray-600 hover:text-gray-700 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-50 transition-colors">📂 Dossier</Link>
                   )}
-                  <button onClick={() => { setEditProp(p); setShowPropertyForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
+                  <button onClick={() => { setEditProp(p); setShowPropertyForm(true) }} className="text-sm text-gray-600 hover:text-gray-700 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
                   <button onClick={() => deleteProperty(p.id)} className="text-sm text-red-400 hover:text-red-600 px-1 py-3 sm:px-3 sm:py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
                 </div>
               </div>
@@ -1066,7 +1066,7 @@ export default function DashboardPage() {
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center">
-      <p className="text-gray-400">Chargement…</p>
+      <p>Chargement…</p>
     </div>
   )
 
@@ -1077,14 +1077,14 @@ export default function DashboardPage() {
           <span className="text-2xl">🏠</span>
           <div>
             <h1 className="font-bold text-gray-900">eNestWork</h1>
-            <p className="text-xs text-gray-400 [overflow-wrap:anywhere]">{user?.email}</p>
+            <p className="text-xs text-gray-600 [overflow-wrap:anywhere]">{user?.email}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <a href="/biens" className="text-sm text-gray-400 hover:text-gray-600">🌐 Site public</a>
+          <a href="/biens" className="text-sm text-gray-600 hover:text-gray-900">🌐 Site public</a>
           {agentSlug && <a href={`/agents/${agentSlug}`} target="_blank" className="text-sm text-orange-500 hover:underline font-medium">Voir ma page →</a>}
           {isSuperuser && <a href="/dashboard/superuser" className="text-sm font-medium text-orange-700 hover:text-orange-900">Dashboard SuperUser</a>}
-          <button onClick={handleLogout} className="text-sm text-gray-400 hover:text-gray-600">Déconnexion</button>
+          <button onClick={handleLogout} className="text-sm text-gray-600 hover:text-gray-900">Déconnexion</button>
         </div>
       </header>
 
@@ -1113,19 +1113,19 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 gap-3 mb-8 sm:grid-cols-4 sm:gap-4">
           <div className="bg-white rounded-xl border border-gray-100 p-5">
             <p className="text-3xl font-bold text-gray-900">{properties.length}</p>
-            <p className="text-sm text-gray-400 mt-1">Biens</p>
+            <p className="text-sm text-gray-600 mt-1">Biens</p>
           </div>
           <div className="bg-white rounded-xl border border-gray-100 p-5">
             <p className="text-3xl font-bold text-red-500">{buyers.filter(b => b.status === 'hot').length}</p>
-            <p className="text-sm text-gray-400 mt-1">🔴 Prospects chauds</p>
+            <p className="text-sm text-gray-600 mt-1">🔴 Prospects chauds</p>
           </div>
           <div className="bg-white rounded-xl border border-gray-100 p-5">
             <p className="text-3xl font-bold text-yellow-500">{buyers.filter(b => b.status === 'warm').length}</p>
-            <p className="text-sm text-gray-400 mt-1">🟡 Prospects tièdes</p>
+            <p className="text-sm text-gray-600 mt-1">🟡 Prospects tièdes</p>
           </div>
           <div className="bg-white rounded-xl border border-gray-100 p-5 relative">
             <p className="text-3xl font-bold text-orange-500">{newMatchCount}</p>
-            <p className="text-sm text-gray-400 mt-1">🔔 Nouveaux matchs</p>
+            <p className="text-sm text-gray-600 mt-1">🔔 Nouveaux matchs</p>
             {newMatchCount > 0 && <span className="absolute top-4 right-4 w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse" />}
           </div>
         </div>
@@ -1134,38 +1134,38 @@ export default function DashboardPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
           <button data-properties-tab onClick={() => setTab('properties')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
           </button>
           <button onClick={() => setTab('buyers')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             👤 Mes contacts ({buyers.length})
           </button>
           {isDev && <button onClick={() => setTab('partners')} aria-pressed={tab === 'partners'}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             👥 Mes partenaires
           </button>}
           <button onClick={() => setTab('colleagues')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             🤝 Collègues{!isDev && ' ('+colleagues.length+')'}
           </button>
           <button onClick={() => setTab('sales')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             Transactions
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
-            className={`relative px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`relative px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             🔔 Matchs ({matches.length})
             {newMatchCount > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-orange-500 text-white rounded-full flex items-center justify-center">{newMatchCount}</span>}
           </button>
           {isAdmin && (
             <button onClick={() => setTab('invite')}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+              className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
               ✉️ Invitations
             </button>
           )}
           <button onClick={() => setTab('profile')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             👤 Mon Profil
           </button>
         </div>
@@ -1222,7 +1222,7 @@ export default function DashboardPage() {
             ) : filteredBuyers.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">👤</p>
-                <p className="text-gray-500 mb-4">Aucun contact pour l’instant</p>
+                <p className="text-gray-600 mb-4">Aucun contact pour l’instant</p>
                 <button onClick={() => setShowBuyerForm(true)} className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
                   Ajouter mon premier contact
                 </button>
@@ -1243,7 +1243,7 @@ export default function DashboardPage() {
                             <h3 className="font-semibold text-gray-900">
                               {b.first_name || b.last_name ? <>{b.first_name} <span className="font-bold">{b.last_name}</span></> : b.name}
                             </h3>
-                            {b.company && <span className="text-xs text-gray-400 italic">{b.company}</span>}
+                            {b.company && <span className="text-xs text-gray-600 italic">{b.company}</span>}
                             <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[b.status].bg}`}>
                               {STATUS_CONFIG[b.status].label}
                             </span>
@@ -1254,12 +1254,12 @@ export default function DashboardPage() {
                               </button>
                             )}
                           </div>
-                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
+                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
                             {b.phone && <span>📞 {b.phone}</span>}
                             {b.email && <span>✉️ {b.email}</span>}
                             {b.nationality && <span>🌍 {b.nationality}</span>}
                           </div>
-                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500">
+                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
                             {(b.property_types?.length || b.property_type) ? <span>🏠 {b.property_types?.join(' / ') || b.property_type}</span> : null}
                             {(b.budget_min || b.budget_max) && (
                               <span>💰 {b.budget_min ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_min) : '0'}€ — {b.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_max) : '∞'}€</span>
@@ -1275,18 +1275,18 @@ export default function DashboardPage() {
                             className="text-sm px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors flex flex-col items-center">
                             <span className="flex items-center gap-1">
                               <span>{b.contact_synced_at ? '✅' : '📇'}</span>
-                              <span className="text-gray-400 hidden sm:inline">{b.contact_synced_at ? 'Synced' : 'Contacts'}</span>
+                              <span className="text-gray-600 hidden sm:inline">{b.contact_synced_at ? 'Synced' : 'Contacts'}</span>
                             </span>
-                            {b.contact_synced_at && <span className="text-[10px] text-gray-300">{new Date(b.contact_synced_at).toLocaleDateString('fr-FR')}</span>}
+                            {b.contact_synced_at && <span className="text-[10px] text-gray-600">{new Date(b.contact_synced_at).toLocaleDateString('fr-FR')}</span>}
                           </button>
-                          <button onClick={() => { setEditBuyer(b); setShowBuyerForm(true) }} className="text-sm text-gray-400 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
+                          <button onClick={() => { setEditBuyer(b); setShowBuyerForm(true) }} className="text-sm text-gray-600 hover:text-gray-700 px-3 py-1.5 rounded-lg hover:bg-gray-50 transition-colors">Modifier</button>
                           <button onClick={() => deleteBuyer(b.id)} className="text-sm text-red-400 hover:text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-50 transition-colors">Supprimer</button>
                         </div>
                       </div>
                       {/* Matchs de ce contact */}
                       {isExpanded && bMatches.length > 0 && (
                         <div className="border-t border-gray-50 bg-orange-50/30 px-5 py-4 flex flex-col gap-3">
-                          <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">Biens correspondants</p>
+                          <p className="text-xs font-bold text-gray-600 uppercase tracking-wider">Biens correspondants</p>
                           {bMatches.map(m => {
                             const prop = m.property as Property | undefined
                             if (!prop && !isDev) return null
@@ -1300,7 +1300,7 @@ export default function DashboardPage() {
                                       <p className="font-semibold text-sm text-gray-900">{prop?.title ?? 'Détails du bien confidentiels'}</p>
                                       {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 px-1.5 py-0.5 rounded font-medium">🔒 Off-market</span>}
                                     </div>
-                                    {prop && <p className="text-xs text-gray-400">{prop.location} · {euros.format(prop.price)}</p>}
+                                    {prop && <p className="text-xs text-gray-600">{prop.location} · {euros.format(prop.price)}</p>}
                                     <div className="mt-2 max-w-xs"><ScoreBar match={m} /></div>
                                   </div>
                                 </div>
@@ -1308,7 +1308,7 @@ export default function DashboardPage() {
                                   {user && m.seller_agent_id !== user.id && <MatchAgent agent={m.seller_agent} />}
                                   {isDev && <MatchDetail match={m}/>}
                                   {m.status === 'new' && <button onClick={() => updateMatchStatus(m.id, 'seen')} className="text-xs px-3 py-1.5 bg-green-50 text-green-600 rounded-lg font-medium hover:bg-green-100 transition-colors">✓ Vu</button>}
-                                  <button onClick={() => updateMatchStatus(m.id, 'dismissed')} className="text-xs px-3 py-1.5 bg-gray-50 text-gray-400 rounded-lg font-medium hover:bg-gray-100 transition-colors">✕ Ignorer</button>
+                                  <button onClick={() => updateMatchStatus(m.id, 'dismissed')} className="text-xs px-3 py-1.5 bg-gray-50 text-gray-600 rounded-lg font-medium hover:bg-gray-100 transition-colors">✕ Ignorer</button>
                                 </div>
                               </div>
                             )
@@ -1337,7 +1337,7 @@ export default function DashboardPage() {
             {colleagues.length === 0 ? isDev ? null : (
               <div className="text-center py-20">
                 <p className="text-4xl mb-3">🤝</p>
-                <p className="text-gray-400 text-sm">Aucun collègue pour l’instant</p>
+                <p className="text-gray-600 text-sm">Aucun collègue pour l’instant</p>
               </div>
             ) : (
               <>
@@ -1439,8 +1439,8 @@ export default function DashboardPage() {
             {filteredMatches.length === 0 ? (
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">🔔</p>
-                <p className="text-gray-500">{matchSearch.trim() || propertySearch.trim() ? 'Aucun match pour cette recherche' : matchFilter === 'new' ? 'Aucun nouveau match' : isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
-                {!isDev && <p className="text-xs text-gray-400 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
+                <p className="text-gray-600">{matchSearch.trim() || propertySearch.trim() ? 'Aucun match pour cette recherche' : matchFilter === 'new' ? 'Aucun nouveau match' : isDev && matches.length ? 'Aucun match pour ce filtre' : 'Aucun match pour l’instant'}</p>
+                {!isDev && <p className="text-xs text-gray-600 mt-2">Le matching s’exécute automatiquement chaque matin à 8h</p>}
               </div>
             ) : matchCards}
           </div>

@@ -49,7 +49,7 @@ export default function SearchVisibility({rows, reload, locked}: {
       <h2 className="text-lg font-bold">Utilisation des critères</h2>
       <p className="my-2 text-sm text-gray-600">Chaque case est enregistrée immédiatement. « Bien » commande la création et la modification sans effacer les valeurs. La recherche concerne le catalogue et les sites des agents.</p>
       <p className="text-sm text-gray-600">Le prochain calcul prend en compte les critères activés et renseignés sur la fiche contact. Un critère obligatoire non satisfait ne rapporte aucun point.</p>
-      <p className="mt-2 text-xs text-gray-500">Un tiret indique un champ fixe ou indisponible. Pour proposer un filtre privé, vérifiez sa publication dans « Critères personnalisés ». Le matching nécessite la fiche contact.</p>
+      <p className="mt-2 text-xs text-gray-600">Un tiret indique un champ fixe ou indisponible. Pour proposer un filtre privé, vérifiez sa publication dans « Critères personnalisés ». Le matching nécessite la fiche contact.</p>
       <div role="status" className="my-2 min-h-5 text-sm text-green-800">{locked ? 'Terminez la modification en cours avant de changer les écrans.' : saving ? 'Enregistrement…' : notice}</div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <div className="max-h-[60vh] overflow-auto">

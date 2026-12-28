@@ -39,7 +39,7 @@ const palette = [
   {backgroundColor:'#fee2e2', color:'#991b1b'},
 ]
 const colors = [
-  'border-gray-200 bg-gray-50 text-gray-500',
+  'border-gray-200 bg-gray-50 text-gray-600',
   'border-green-300 bg-green-50 text-green-900',
   'border-orange-300 bg-orange-50 text-orange-900',
   'border-red-300 bg-red-50 text-red-900',
@@ -69,7 +69,7 @@ export function PriorityRow({code, title, priorities, filled, clear, choose, fix
           if (active) choose?.()
           else clear()
         }}/>
-      <span className="min-w-0 break-words">{title}{paused && <small className="block font-normal text-gray-500">Hors matching</small>}</span>
+      <span className="min-w-0 break-words">{title}{paused && <small className="block font-normal text-gray-600">Hors matching</small>}</span>
     </label>
     <div className={'row-start-2 min-w-0 empty:hidden @lg:col-span-1 @lg:col-start-2 @lg:row-start-1 '+(priorities ? 'col-span-2' : '')}>{checked && children}</div>
     {priorities && <select style={palette[level]} aria-label={'Priorité · '+title} disabled={!checked} value={level}
