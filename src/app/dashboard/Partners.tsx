@@ -1,5 +1,6 @@
 'use client'
 
+import ListHeading from './ListHeading'
 import { useEffect, useState, type FormEvent } from 'react'
 import { usePersonnes } from '@/components/PersonneSelect'
 import { supabase } from '@/lib/supabase'
@@ -175,10 +176,8 @@ export default function Partners({properties, onOpen, revision}: Props) {
     row, linked: row.property_ids.map(id => byId.get(id)).filter((p): p is Property => !!p)
   })).filter(({row,linked}) => matches([row.name,row.company,row.email,row.phone,...linked.map(propertyName)].join(' '),query))
   return <section className="space-y-4 text-sm">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold">Mes partenaires ({rows.length})</h2>
-      <button className={primary} disabled={busy} onClick={() => {setRemoving(null);setNotice('');setEditing(null)}}>+ Ajouter un partenaire</button>
-    </div>
+    <ListHeading title="Mes partenaires" item="un partenaire" disabled={busy}
+      onAdd={() => {setRemoving(null);setNotice('');setEditing(null)}} />
     {notice && <p role="status" className="rounded-xl bg-white p-3">{notice}</p>}
     {!!rows.length && <input type="search" aria-label="Rechercher dans mes partenaires" className={field}
       placeholder="Nom, société, e-mail, téléphone ou bien lié…" value={query} onChange={e => {setRemoving(null);setQuery(e.target.value)}} />}

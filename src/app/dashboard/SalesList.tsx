@@ -27,7 +27,7 @@ export default function SalesList({ mandates, properties, buyers }: {
     m.data?.imovel?.morada || 'Mandat du ' + fmtDate(m.created_at.slice(0, 10))
   return (
     <section className="space-y-4">
-      <h2 className="text-xl font-bold text-gray-900">Mes transactions</h2>
+      <h2 className="text-base font-semibold text-gray-900 sm:text-lg">Mes transactions</h2>
       <div className="rounded-2xl bg-white border border-gray-100 p-5 flex flex-wrap items-end gap-3">
         {mandates.length ? <>
           <label className="flex-1 min-w-0 text-sm font-medium text-gray-700">Dossier de vente

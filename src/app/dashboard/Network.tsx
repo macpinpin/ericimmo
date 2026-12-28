@@ -8,7 +8,7 @@ type Link={id:string;name:string;status:'pending'|'accepted'|'invited'|'declined
 type State={current:string|null;suggested?:string|null; agencies:Agency[];requests:{id:string;name:string;agent:string;person:string;email:string}[];links:Link[]}
 const button="rounded-lg px-3 py-2 bg-orange-600 hover:bg-orange-700 text-sm font-medium text-white disabled:opacity-50"
 const secondary="rounded-lg px-3 py-2 bg-gray-100 text-sm font-medium text-gray-800 disabled:opacity-50"
-const input="rounded-lg p-2 border border-gray-300 bg-white text-sm min-w-0"
+const input="rounded-lg p-2 border border-gray-300 bg-white text-sm min-w-0 max-w-full"
 const statuses={pending:'Réponse attendue',accepted:'Collègue confirmé',invited:'Activation attendue',declined:'Invitation refusée'}
 
 export default function Network({profile=false,notice='',onboarding=false}:{profile?:boolean;notice?:string;onboarding?:boolean}){
@@ -39,7 +39,7 @@ export default function Network({profile=false,notice='',onboarding=false}:{prof
   if(!data) return <p role="status" className="text-black">{message||'Chargement du réseau…'}</p>
   const current=data.agencies.find(a=>a.id===data.current)
   const selected=data.agencies.find(a=>a.id===choice)
-  return <section className="mb-5 rounded-2xl bg-white text-black border border-gray-200 p-5 space-y-4">
+  return <section className="mb-5 min-w-0 rounded-2xl bg-white text-black border border-gray-200 p-3 sm:p-5 space-y-4 [overflow-wrap:anywhere]">
     <h3 className="font-semibold">Mon agence · {current?.name||'Pas d’agence'}</h3>
     <div className="flex flex-wrap gap-2">
       <select disabled={busy} aria-label="Mon agence" className={input+' w-full sm:flex-1'} value={choice} onChange={e=>{choose(e.target.value);setMessage('')}}>
@@ -64,7 +64,7 @@ export default function Network({profile=false,notice='',onboarding=false}:{prof
     </div>)}
     {!profile && <><p className="text-sm">Les invitations proposent votre agence actuelle. Chaque adhésion doit être validée par son propriétaire, qui recevra un e-mail.</p>
     {data.links.map(l=><div key={l.id} className="border-t border-gray-200 pt-3 flex flex-wrap gap-2 items-center">
-      <div className="flex-1 min-w-48 text-sm break-words"><strong>{l.name}</strong> · {l.agency||'Pas d’agence'}
+      <div className="min-w-0 basis-full text-sm sm:flex-1 sm:min-w-48"><strong>{l.name}</strong> · {l.agency||'Pas d’agence'}
         <p>{l.email}</p>
         <p className="text-orange-800">{l.incoming && l.status==='pending'?'Vous invite à devenir collègue':statuses[l.status]}</p>
         {l.details && <p>{[l.details.title,l.details.phone,l.details.specialty,l.details.district,l.details.concelho,l.details.notes].filter(Boolean).join(' · ')}</p>}

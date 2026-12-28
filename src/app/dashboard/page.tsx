@@ -1,5 +1,6 @@
 'use client'
 
+import ListHeading from './ListHeading'
 import BrandHeader from '@/components/BrandHeader'
 import TabTiming from './TabTiming'
 import Partners from './Partners'
@@ -623,13 +624,7 @@ const PropertiesPanel = memo(function PropertiesPanel({
   const filteredProperties = useMemo(() => applyListFilters(properties, propertyFilters, PROPERTY_LIST), [properties, propertyFilters])
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <h2 className="text-lg font-semibold text-gray-900">Mes biens</h2>
-        <Link href="/dashboard/bien/nouveau"
-          className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-3 sm:px-5 py-2.5 rounded-xl transition-colors">
-          + Ajouter un bien
-        </Link>
-      </div>
+      <ListHeading title="Mes biens" item="un bien" href="/dashboard/bien/nouveau" />
       {drafts.length > 0 && (
         <div className="mb-6">
           <p className="text-xs font-bold text-gray-600 uppercase tracking-wider mb-2">Dossiers en cours (pas encore publiés)</p>
@@ -660,9 +655,6 @@ const PropertiesPanel = memo(function PropertiesPanel({
         <div className="bg-white rounded-2xl border border-dashed border-gray-200 px-3 py-8 sm:p-12 text-center">
           <p className="text-4xl mb-3">🏡</p>
           <p className="text-gray-600 mb-4">Aucun bien pour l’instant</p>
-          <Link href="/dashboard/bien/nouveau" className="inline-block bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-            Ajouter mon premier bien
-          </Link>
         </div>
       ) : (
         <>
@@ -1192,19 +1184,15 @@ export default function DashboardPage() {
         {/* ── Onglet Mes contacts ── */}
         {tab === 'buyers' && (
           <>
-            <div className="mb-4 flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <ListHeading title="Mes contacts" item="un contact"
+              onAdd={() => { setEditBuyer(null); setShowBuyerForm(true) }} />
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {(['all', 'hot', 'warm', 'cold'] as const).map(f => (
                   <button key={f} aria-pressed={buyerFilter === f} onClick={() => setBuyerFilter(f)}
                     className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${buyerFilter === f ? 'bg-orange-500 text-white' : 'bg-white border border-gray-200 text-gray-600 hover:border-orange-300'}`}>
                     {f === 'all' ? `Tous (${buyers.length})` : f === 'hot' ? `🔴 Chauds (${buyers.filter(b => b.status === 'hot').length})` : f === 'warm' ? `🟡 Tièdes (${buyers.filter(b => b.status === 'warm').length})` : `🔵 Froids (${buyers.filter(b => b.status === 'cold').length})`}
                   </button>
                 ))}
-              </div>
-              <button onClick={() => { setEditBuyer(null); setShowBuyerForm(true) }}
-                className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                + Ajouter un contact
-              </button>
             </div>
             {buyers.length > 0 && (
               <ListToolbar id="buyers" filters={buyerListFilters} onChange={setBuyerListFilters}
@@ -1218,9 +1206,6 @@ export default function DashboardPage() {
               <div className="bg-white rounded-2xl border border-dashed border-gray-200 p-12 text-center">
                 <p className="text-4xl mb-3">👤</p>
                 <p className="text-gray-600 mb-4">Aucun contact pour l’instant</p>
-                <button onClick={() => setShowBuyerForm(true)} className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                  Ajouter mon premier contact
-                </button>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3">
@@ -1321,13 +1306,8 @@ export default function DashboardPage() {
         {/* ── Onglet Collègues ── */}
         {tab === 'colleagues' && (
           <>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-gray-900">Mes collègues</h2>
-              <button onClick={() => { setEditColleague(null); setShowColleagueForm(true) }}
-                className="bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition-colors">
-                + Ajouter un collègue
-              </button>
-            </div>
+            <ListHeading title="Mes collègues" item="un collègue"
+              onAdd={() => { setEditColleague(null); setShowColleagueForm(true) }} />
             {isDev && <Network key={revision} notice={notice}/>}
             {colleagues.length === 0 ? isDev ? null : (
               <div className="text-center py-20">
@@ -1342,11 +1322,11 @@ export default function DashboardPage() {
                 places={collectPlaces(colleagues, COLLEAGUE_LIST.placeFields)}
                 total={colleagues.length} shown={filteredColleagues.length} />
               {filteredColleagues.length === 0 ? <NoResults onReset={() => setColleagueFilters(DEFAULT_FILTERS)} /> : (
-              <div className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3">
                 {filteredColleagues.map(c => {
                   const linkedProp = properties.find(p => p.id === c.property_id)
                   return (
-                    <div key={c.id} className="bg-white rounded-xl border border-gray-100 p-5 flex items-center gap-5">
+                    <div key={c.id} className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border border-gray-100 bg-white p-3 [overflow-wrap:anywhere] md:flex-nowrap md:items-center md:gap-5 md:p-5">
                       <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-sm flex-shrink-0">
                         {c.first_name.charAt(0).toUpperCase()}
                       </div>
@@ -1356,7 +1336,7 @@ export default function DashboardPage() {
                           {c.title && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-medium">{c.title}</span>}
                           {c.agency && <span className="text-xs text-black italic">{c.agency}</span>}
                         </div>
-                        <div className="flex gap-4 mt-1 text-xs text-black flex-wrap">
+                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700">
                           {c.phone && <span>📞 {c.phone}</span>}
                           {c.email && <span>✉️ {c.email}</span>}
                           {c.district && <span>📍 {c.district}</span>}
@@ -1369,7 +1349,7 @@ export default function DashboardPage() {
                         )}
                         {c.notes && <p className="mt-1 text-xs text-black truncate">{c.notes}</p>}
                       </div>
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="flex w-full flex-wrap items-center justify-between gap-1 border-t border-gray-100 pt-2 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2 md:w-auto md:shrink-0 md:gap-2 md:border-0 md:pt-0">
                         <button
                           onClick={() => exportColleagueVCard(c)}
                           title={c.contact_synced_at ? 'Cliquer pour resynchroniser' : 'Exporter vers Contacts iPhone/Mac'}
