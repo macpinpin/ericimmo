@@ -738,6 +738,8 @@ export default function DashboardPage() {
   const [isSuperuser, setIsSuperuser] = useState(false)
   const [profileComplete, setProfileComplete] = useState(true)
   const isAdmin = user?.email === 'macpinpin@me.com'
+  const tabStyle = 'inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-2 text-[13px] font-semibold max-sm:last:odd:col-span-2 sm:text-sm lg:grow lg:whitespace-nowrap ' +
+    (isAdmin ? 'lg:text-[12px]' : 'lg:text-[13px] xl:text-sm')
 
   const [properties, setProperties] = useState<Property[]>([])
   const [showPropertyForm, setShowPropertyForm] = useState(false)
@@ -1132,43 +1134,43 @@ export default function DashboardPage() {
 
         {/* Onglets */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-        <div className="flex flex-wrap gap-1 bg-gray-100 rounded-xl p-1 w-fit">
+        <nav aria-label="Sections du tableau de bord" className="grid w-full min-w-0 grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1 sm:grid-cols-3 md:grid-cols-4 lg:flex lg:flex-nowrap lg:gap-0.5">
           <button data-properties-tab onClick={() => setTab('properties')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            className={`${tabStyle} ${tab === 'properties' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             🏡 Mes biens ({properties.length})
           </button>
           <button onClick={() => setTab('buyers')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            className={`${tabStyle} ${tab === 'buyers' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             👤 Mes contacts ({buyers.length})
           </button>
           {isDev && <button onClick={() => setTab('partners')} aria-pressed={tab === 'partners'}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            className={`${tabStyle} ${tab === 'partners' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             👥 Mes partenaires
           </button>}
           <button onClick={() => setTab('colleagues')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            className={`${tabStyle} ${tab === 'colleagues' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             🤝 Mes collègues{!isDev && ' ('+colleagues.length+')'}
           </button>
           <button onClick={() => setTab('sales')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            className={`${tabStyle} ${tab === 'sales' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             Mes transactions
           </button>
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
-            className={`relative px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
-            🔔 Mes matchs ({matches.length})
-            {newMatchCount > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 text-[10px] font-bold bg-orange-500 text-white rounded-full flex items-center justify-center">{newMatchCount}</span>}
+            className={`${tabStyle} ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            <span>🔔 Mes matchs ({matches.length})</span>
+            {newMatchCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold leading-5 text-white">{newMatchCount}</span>}
           </button>
           {isAdmin && (
             <button onClick={() => setTab('invite')}
-              className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+              className={`${tabStyle} ${tab === 'invite' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
               ✉️ Invitations
             </button>
           )}
           <button onClick={() => setTab('profile')}
-            className={`px-5 py-2 rounded-lg text-sm font-semibold ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
+            className={`${tabStyle} ${tab === 'profile' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             👤 Mon Profil
           </button>
-        </div>
+        </nav>
         <button onClick={triggerMatching} disabled={running}
           className="text-sm bg-orange-50 text-orange-500 border border-orange-200 hover:bg-orange-100 disabled:opacity-50 font-semibold px-4 py-2 rounded-xl transition-colors">
           {running ? '⏳ Matching…' : '🔍 Lancer le matching'}
