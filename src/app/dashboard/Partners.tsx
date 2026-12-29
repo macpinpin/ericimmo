@@ -186,7 +186,20 @@ export default function Partners({properties, onOpen, revision}: Props) {
     {items.map(({row,linked}) => <article key={row.id} className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="relative min-w-0 basis-full sm:flex-1">
-          <PersonPreview name={row.name} agency={row.company} phone={row.phone} email={row.email} properties={linked.map(propertyName)} />
+          <PersonPreview name={row.name} agency={row.company} phone={row.phone} email={row.email}>
+            <section className="mt-4">
+              <h3 className="font-semibold">{linked.length ? 'Mes biens liés' : 'Aucun bien lié'}</h3>
+              <ul className="divide-y divide-gray-100">
+                {linked.map(p => <li key={p.id}>
+                  <button type="button" aria-haspopup="dialog" onClick={() => onOpen(p)}
+                    className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-2 text-left font-medium text-orange-800 hover:bg-orange-50 focus-visible:outline-2 focus-visible:outline-orange-700">
+                    <span>{propertyName(p)}</span>
+                    <span aria-hidden="true">→</span>
+                  </button>
+                </li>)}
+              </ul>
+            </section>
+          </PersonPreview>
           <h3 className="text-base font-semibold">{row.name}</h3>
           {row.company && <p className="text-gray-600">{row.company}</p>}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-gray-600">

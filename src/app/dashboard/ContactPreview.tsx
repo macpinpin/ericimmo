@@ -52,10 +52,10 @@ type Person = {
   agency?: string | null
   notes?: string | null
   details?: Details
-  properties?: string[]
+  children?: ReactNode
 }
 
-export function PersonPreview({ name, phone, email, agency, notes, details, properties }: Person) {
+export function PersonPreview({ name, phone, email, agency, notes, details, children }: Person) {
   const [visible, setVisible] = useState(false)
   return <>
     <button type="button" aria-haspopup="dialog" aria-label={'Voir la fiche · ' + name}
@@ -67,12 +67,7 @@ export function PersonPreview({ name, phone, email, agency, notes, details, prop
         <Contact phone={phone} email={email}/>
         {notes && <p className="whitespace-pre-line">{notes}</p>}
       </div>}
-      {properties && <section className="mt-4">
-        <h3 className="font-semibold">{properties.length ? 'Mes biens liés' : 'Aucun bien lié'}</h3>
-        <ul className="divide-y divide-gray-100">
-          {properties.map((label, index) => <li key={index} className="py-2">{label}</li>)}
-        </ul>
-      </section>}
+      {children}
     </PersonDialog>}
   </>
 }
