@@ -26,6 +26,7 @@ import SalesList from './SalesList'
 import { CMI_TYPES, ownersLabel, withDefaults, type Mandate } from '@/lib/cmi'
 import ListToolbar, { applyListFilters, collectPlaces, DEFAULT_FILTERS, type ListFilters } from './ListToolbar'
 
+const dashboardContainer = 'mx-auto w-full max-w-[1600px] px-3 sm:px-6 lg:px-8'
 const isDev = process.env.NEXT_PUBLIC_APP_ENV === 'dev'
 
 function devMatchSummary({ matched, updated, removed, total }: Record<string, number>) {
@@ -550,7 +551,7 @@ const MatchCard = memo(function MatchCard({m, buyer, isMine, ownProperty, update
             {prop?.is_offmarket && <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 px-2 py-0.5 rounded-full font-medium">🔒 Off-market</span>}
             <span className="text-xs text-gray-600">{new Date(m.created_at).toLocaleDateString('fr-FR')}</span>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 sm:gap-4">
             <MatchBuyer match={m} mine={isMine} buyer={buyer} />
             <div className="relative bg-green-50 rounded-xl p-3">
               {prop && <button type="button" aria-haspopup="dialog"
@@ -712,8 +713,8 @@ export default function DashboardPage() {
   const [isSuperuser, setIsSuperuser] = useState(false)
   const [profileComplete, setProfileComplete] = useState(true)
   const isAdmin = user?.email === 'macpinpin@me.com'
-  const tabStyle = 'inline-flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 py-2 text-[13px] font-semibold max-sm:last:odd:col-span-2 sm:text-sm lg:grow lg:whitespace-nowrap ' +
-    (isAdmin ? 'lg:text-[12px]' : 'lg:text-[13px] xl:text-sm')
+  const tabStyle = 'inline-flex min-h-11 min-w-0 items-center justify-center gap-1 rounded-lg px-1 py-2 text-[13px] font-semibold last:odd:col-span-full sm:text-sm lg:grow lg:whitespace-nowrap ' +
+    (isAdmin ? 'lg:text-[12px] xl:text-sm' : 'lg:text-[13px] xl:text-sm')
 
   const [properties, setProperties] = useState<Property[]>([])
   const [showPropertyForm, setShowPropertyForm] = useState(false)
@@ -1063,7 +1064,7 @@ export default function DashboardPage() {
 
   return (
     <main className="min-h-screen bg-gray-50 text-gray-900">
-      <BrandHeader>
+      <BrandHeader containerClass={dashboardContainer}>
         <div className="flex min-w-0 flex-col items-end self-stretch text-right">
           <h1 className="sr-only">eNestWork</h1>
           <p className="mb-2 text-sm text-gray-200 [overflow-wrap:anywhere]">{user?.email}</p>
@@ -1080,8 +1081,8 @@ export default function DashboardPage() {
 
       {/* Bandeau onboarding si profil incomplet */}
       {!profileComplete && (
-        <div className="bg-orange-50 border-b border-orange-100 px-6 py-4">
-          <div className="max-w-5xl mx-auto flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="bg-orange-50 border-b border-orange-100 py-4">
+          <div className={`${dashboardContainer} flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center`}>
             <div className="flex items-center gap-3">
               <span className="text-2xl">👋</span>
               <div>
@@ -1097,7 +1098,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto px-6 py-8">
+      <div className={`${dashboardContainer} py-5 sm:py-8 [overflow-wrap:anywhere]`}>
 
         {/* Stats */}
         <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
@@ -1146,7 +1147,7 @@ export default function DashboardPage() {
           <button onClick={() => { resetMatchFilters(); setTab('matches') }}
             className={`${tabStyle} ${tab === 'matches' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-700'}`}>
             <span>🔔 Mes matchs</span>
-            {newMatchCount > 0 && <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold leading-5 text-white">{newMatchCount}</span>}
+            {newMatchCount > 0 && <span className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-orange-700 px-1 text-[11px] font-bold leading-5 text-white">{newMatchCount}</span>}
           </button>
           {isAdmin && (
             <button onClick={() => setTab('invite')}
@@ -1429,14 +1430,14 @@ export default function DashboardPage() {
       {isDev && <TabTiming />}
       {/* ── Onglet Invitations (admin only) ── */}
       {tab === 'invite' && isAdmin && (
-        <div className="max-w-5xl mx-auto px-6 py-8">
+        <div className={`${dashboardContainer} py-5 sm:py-8 [overflow-wrap:anywhere]`}>
           <InviteTab />
         </div>
       )}
 
       {/* ── Onglet Profil ── */}
       {tab === 'profile' && user && (
-        <div className="max-w-5xl mx-auto px-3 py-8 sm:px-6 [overflow-wrap:anywhere]">
+        <div className={`${dashboardContainer} py-5 sm:py-8 [overflow-wrap:anywhere]`}>
           <ProfileTab userId={user.id} />
           <AccountSettings />
         </div>

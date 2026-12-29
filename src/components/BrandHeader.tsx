@@ -18,10 +18,10 @@ export function BrandLogo({ compact = false }: { compact?: boolean }) {
   )
 }
 
-export default function BrandHeader({ children }: { children?: ReactNode }) {
+export default function BrandHeader({ children, containerClass }: { children?: ReactNode; containerClass?: string }) {
   return (
-    <header className="no-print bg-gray-900 px-4 py-3 text-white sm:px-8 sm:py-4 print:hidden">
-      <div className={`mx-auto flex max-w-5xl items-center gap-4 ${children ? 'justify-between' : 'justify-center'}`}>
+    <header className={`no-print bg-gray-900 py-3 text-white sm:py-4 print:hidden ${containerClass ? '' : 'px-4 sm:px-8'}`}>
+      <div className={`flex ${containerClass ?? 'mx-auto max-w-5xl'} items-center gap-4 ${children ? 'justify-between' : 'justify-center'}`}>
         <a href="/biens" aria-label="eNestWork – Site public" className="shrink-0 rounded focus-visible:outline-2 focus-visible:outline-orange-300">
           <BrandLogo compact />
         </a>
