@@ -1,0 +1,63 @@
+'use client'
+
+import { useEffect, useId, useRef } from 'react'
+import { PROPERTY_TYPE_LABELS } from '@/lib/criteria-core'
+import type { Buyer } from '@/lib/types'
+
+export function Contact({ phone, email, whatsapp }: { phone?: string | null; email?: string | null; whatsapp?: string | null }) {
+  return <div className="relative z-10 flex flex-wrap gap-x-3 gap-y-1 text-xs text-blue-800">
+    {phone && <a className="hover:underline" href={'tel:'+phone}>{phone}</a>}
+    {whatsapp && <a className="text-green-700 hover:underline" href={'https://wa.me/'+whatsapp} target="_blank" rel="noopener">WhatsApp</a>}
+    {email && <a className="break-all hover:underline" href={'mailto:'+email}>{email}</a>}
+  </div>
+}
+
+export function ContactSummary({ own }: { own: Buyer }) {
+  return <div className="space-y-2 rounded-xl bg-blue-50 p-4">
+    {own.company && <p className="font-semibold">{own.company}</p>}
+    <Contact phone={own.phone} email={own.email}/>
+    <p>Prospect {({hot:'chaud',warm:'tiède',cold:'froid'})[own.status]}</p>
+    {own.notes && <p className="whitespace-pre-line">{own.notes}</p>}
+  </div>
+}
+
+function range(min: number | null, max: number | null, unit: string) {
+  const format = (n: number) => n.toLocaleString('fr-FR') + ' ' + unit
+  if (min != null && max != null) return format(min) + ' – ' + format(max)
+  if (min != null) return 'À partir de ' + format(min)
+  if (max != null) return 'Jusqu’à ' + format(max)
+}
+
+export default function ContactPreview({ buyer, onClose }: { buyer: Buyer; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const title = useId()
+  useEffect(() => { dialog.current?.showModal() }, [])
+  const types = buyer.property_types?.length ? buyer.property_types : buyer.property_type ? [buyer.property_type] : []
+  const details = [
+    ['Nationalité', buyer.nationality],
+    ['Dernier contact', buyer.last_contact && new Date(buyer.last_contact).toLocaleDateString('fr-FR')],
+    ['Biens recherchés', types.map(t => PROPERTY_TYPE_LABELS[t] ?? t).join(' / ')],
+    ['Localisation', [buyer.district, buyer.concelho, buyer.freguesia].filter(Boolean).join(' › ')],
+    ['Budget', range(buyer.budget_min, buyer.budget_max, '€')],
+    ['Surface', range(buyer.area_min, buyer.area_max, 'm²')],
+    ['Chambres minimum', buyer.bedrooms_min?.toString()],
+  ]
+  return <dialog ref={dialog} aria-labelledby={title} onClose={onClose}
+    onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close() }}
+    className="m-auto max-h-[88dvh] w-[min(32rem,94vw)] overflow-auto overscroll-contain rounded-2xl bg-white text-gray-900 shadow-xl backdrop:bg-gray-950/45 [overflow-wrap:anywhere]">
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-gray-100 bg-white px-5 py-3">
+      <h2 className="text-lg font-bold" id={title}>{buyer.name}</h2>
+      <button type="button" className="shrink-0 rounded-lg bg-gray-100 px-3 py-2 text-sm hover:bg-gray-200"
+        onClick={() => dialog.current?.close()}>Fermer</button>
+    </header>
+    <div className="p-4 text-sm sm:p-5">
+      <ContactSummary own={buyer}/>
+      <dl className="divide-y divide-gray-100">
+        {details.map(([label, value]) => value && <div key={label} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-3">
+          <dt className="text-gray-700">{label}</dt>
+          <dd className="font-semibold">{value}</dd>
+        </div>)}
+      </dl>
+    </div>
+  </dialog>
+}

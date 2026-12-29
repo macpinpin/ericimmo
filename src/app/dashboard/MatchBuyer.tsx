@@ -6,13 +6,7 @@ import { PROPERTY_TYPE_LABELS } from '@/lib/criteria-core'
 import type { Buyer, Match } from '@/lib/types'
 import { Cell, type Line } from './MatchDetail'
 
-function Contact({ phone, email, whatsapp }: { phone?: string | null; email?: string | null; whatsapp?: string | null }) {
-  return <div className="relative z-10 flex flex-wrap gap-x-3 gap-y-1 text-xs text-blue-800">
-    {phone && <a className="hover:underline" href={'tel:'+phone}>{phone}</a>}
-    {whatsapp && <a className="text-green-700 hover:underline" href={'https://wa.me/'+whatsapp} target="_blank" rel="noopener">WhatsApp</a>}
-    {email && <a className="break-all hover:underline" href={'mailto:'+email}>{email}</a>}
-  </div>
-}
+import { Contact, ContactSummary } from './ContactPreview'
 
 export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine: boolean; buyer?: Buyer }) {
   const own = mine && buyer?.agent_id === match.buyer_agent_id ? buyer : undefined
@@ -66,12 +60,7 @@ export default function MatchBuyer({ match, mine, buyer }: { match: Match; mine:
         <button type="button" className="rounded-lg bg-gray-100 px-3 py-2 text-sm" onClick={()=>dialog.current?.close()}>Fermer</button>
       </header>
       <div className="p-5 text-sm">
-        {own ? <div className="space-y-2 rounded-xl bg-blue-50 p-4">
-          {own.company && <p className="font-semibold">{own.company}</p>}
-          <Contact phone={own.phone} email={own.email}/>
-          <p>Prospect {({hot:'chaud',warm:'tiède',cold:'froid'})[own.status]}</p>
-          {own.notes && <p className="whitespace-pre-line">{own.notes}</p>}
-        </div> : !mine && <div className="rounded-xl bg-blue-50 p-4">
+        {own ? <ContactSummary own={own}/> : !mine && <div className="rounded-xl bg-blue-50 p-4">
           <p>Identité et coordonnées du contact confidentielles.</p>{partner}
         </div>}
         <h3 className="mb-2 mt-5 font-semibold">Critères de matching et priorités</h3>

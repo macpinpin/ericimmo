@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import MatchBuyer from './MatchBuyer'
+import ContactPreview from './ContactPreview'
 import { filterMatchBuyers, filterMatchProperties, matchResults, type BuyerScope } from '@/lib/match-buyers'
 import MatchProperty from './MatchProperty'
 import MatchAgent from './MatchAgent'
@@ -730,6 +731,7 @@ export default function DashboardPage() {
   const [showColleagueForm, setShowColleagueForm] = useState(false)
   const [editColleague, setEditColleague] = useState<Colleague | null>(null)
   const [expandedBuyer, setExpandedBuyer] = useState<string | null>(null)
+  const [previewBuyer, setPreviewBuyer] = useState<Buyer | null>(null)
 
   const [propertyFilters, setPropertyFilters] = useState<ListFilters>(DEFAULT_FILTERS)
   const [buyerListFilters, setBuyerListFilters] = useState<ListFilters>(DEFAULT_FILTERS)
@@ -1216,37 +1218,42 @@ export default function DashboardPage() {
                   return (
                     <div key={b.id} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
                       <div className="flex flex-wrap items-start gap-3 p-3 md:flex-nowrap md:items-center md:gap-5 md:p-5">
-                        <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold text-sm flex-shrink-0">
-                          {b.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-semibold text-gray-900">
-                              {b.first_name || b.last_name ? <>{b.first_name} <span className="font-bold">{b.last_name}</span></> : b.name}
-                            </h3>
-                            {b.company && <span className="text-xs text-gray-600 italic">{b.company}</span>}
-                            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[b.status].bg}`}>
-                              {STATUS_CONFIG[b.status].label}
-                            </span>
-                            {bMatches.length > 0 && (
-                              <button onClick={() => setExpandedBuyer(isExpanded ? null : b.id)}
-                                className="text-xs bg-orange-50 text-orange-600 border border-orange-200 px-2 py-0.5 rounded-full font-semibold hover:bg-orange-100 transition-colors">
-                                🔔 {bMatches.length} match{bMatches.length > 1 ? 's' : ''}
-                              </button>
-                            )}
+                        <div className="relative flex min-w-0 flex-1 items-start gap-3 rounded-lg md:items-center md:gap-5">
+                          <button type="button" aria-haspopup="dialog" aria-label={'Voir la fiche · ' + b.name}
+                            onClick={() => setPreviewBuyer(b)}
+                            className="absolute inset-0 cursor-pointer rounded-lg hover:bg-orange-500/5 focus-visible:outline-2 focus-visible:outline-orange-700" />
+                          <div className="w-10 h-10 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold text-sm flex-shrink-0">
+                            {b.name.charAt(0).toUpperCase()}
                           </div>
-                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-                            {b.phone && <span>📞 {b.phone}</span>}
-                            {b.email && <span>✉️ {b.email}</span>}
-                            {b.nationality && <span>🌍 {b.nationality}</span>}
-                          </div>
-                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-                            {(b.property_types?.length || b.property_type) ? <span>🏠 {b.property_types?.join(' / ') || b.property_type}</span> : null}
-                            {(b.budget_min || b.budget_max) && (
-                              <span>💰 {b.budget_min ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_min) : '0'}€ — {b.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_max) : '∞'}€</span>
-                            )}
-                            {b.district && <span>📍 {b.district}{b.concelho ? ` › ${b.concelho}` : ''}</span>}
-                            {b.last_contact && <span>🕐 {new Date(b.last_contact).toLocaleDateString('fr-FR')}</span>}
+                          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-semibold text-gray-900">
+                                {b.first_name || b.last_name ? <>{b.first_name} <span className="font-bold">{b.last_name}</span></> : b.name}
+                              </h3>
+                              {b.company && <span className="text-xs text-gray-600 italic">{b.company}</span>}
+                              <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_CONFIG[b.status].bg}`}>
+                                {STATUS_CONFIG[b.status].label}
+                              </span>
+                              {bMatches.length > 0 && (
+                                <button className="relative cursor-pointer text-xs bg-orange-50 text-orange-800 border border-orange-200 px-2 py-0.5 rounded-full font-semibold hover:bg-orange-100 transition-colors"
+                                  aria-expanded={isExpanded} onClick={() => setExpandedBuyer(isExpanded ? null : b.id)}>
+                                  🔔 {bMatches.length} match{bMatches.length > 1 ? 's' : ''}
+                                </button>
+                              )}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+                              {b.phone && <span>📞 {b.phone}</span>}
+                              {b.email && <span>✉️ {b.email}</span>}
+                              {b.nationality && <span>🌍 {b.nationality}</span>}
+                            </div>
+                            <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+                              {(b.property_types?.length || b.property_type) ? <span>🏠 {b.property_types?.join(' / ') || b.property_type}</span> : null}
+                              {(b.budget_min || b.budget_max) && (
+                                <span>💰 {b.budget_min ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_min) : '0'}€ — {b.budget_max ? new Intl.NumberFormat('fr-FR', { notation: 'compact' }).format(b.budget_max) : '∞'}€</span>
+                              )}
+                              {b.district && <span>📍 {b.district}{b.concelho ? ` › ${b.concelho}` : ''}</span>}
+                              {b.last_contact && <span>🕐 {new Date(b.last_contact).toLocaleDateString('fr-FR')}</span>}
+                            </div>
                           </div>
                         </div>
                         <div className="flex w-full flex-wrap items-center justify-between gap-1 border-t border-gray-100 pt-2 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2 md:w-auto md:shrink-0 md:gap-2 md:border-0 md:pt-0">
@@ -1423,6 +1430,7 @@ export default function DashboardPage() {
         )}
       </div>
 
+      {previewBuyer && <ContactPreview buyer={previewBuyer} onClose={() => setPreviewBuyer(null)} />}
       {selectedMatchProperty && <MatchProperty property={selectedMatchProperty} onClose={() => setSelectedMatchProperty(null)}
         onPartnersChanged={isDev && user && selectedMatchProperty.agent_id === user.id
           ? () => setPartnerRevision(n => n+1) : undefined} />}
