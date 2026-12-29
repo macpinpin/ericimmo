@@ -14,7 +14,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Property, Buyer, Match, Colleague } from '@/lib/types'
 import MatchBuyer from './MatchBuyer'
-import ContactPreview from './ContactPreview'
+import ContactPreview, { PersonPreview } from './ContactPreview'
 import { filterMatchBuyers, filterMatchProperties, matchResults, type BuyerScope } from '@/lib/match-buyers'
 import MatchProperty from './MatchProperty'
 import MatchAgent from './MatchAgent'
@@ -1070,13 +1070,13 @@ export default function DashboardPage() {
         <div className="flex min-w-0 flex-col items-end self-stretch text-right">
           <h1 className="sr-only">eNestWork</h1>
           <p className="mb-2 text-sm text-gray-200 [overflow-wrap:anywhere]">{user?.email}</p>
+          <button type="button" onClick={() => showSection('profile')} aria-pressed={tab === 'profile'}
+            className="mb-2 cursor-pointer text-sm text-white hover:text-orange-300 aria-pressed:underline aria-pressed:underline-offset-4">
+            Mon Profil
+          </button>
           <div className="mt-auto flex flex-wrap items-center justify-end gap-x-5 gap-y-2 text-sm text-white">
             {isSuperuser && <a href="/dashboard/superuser" className="hover:text-orange-300">Dashboard SuperUser</a>}
             <button onClick={handleLogout} className="cursor-pointer hover:text-orange-300">Déconnexion</button>
-            <button type="button" onClick={() => showSection('profile')} aria-pressed={tab === 'profile'}
-              className="cursor-pointer hover:text-orange-300 aria-pressed:underline aria-pressed:underline-offset-4">
-              Mon Profil
-            </button>
           </div>
         </div>
       </BrandHeader>
@@ -1335,27 +1335,36 @@ export default function DashboardPage() {
                   const linkedProp = properties.find(p => p.id === c.property_id)
                   return (
                     <div key={c.id} className="flex min-w-0 flex-wrap items-start gap-3 rounded-xl border border-gray-100 bg-white p-3 [overflow-wrap:anywhere] md:flex-nowrap md:items-center md:gap-5 md:p-5">
-                      <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-sm flex-shrink-0">
-                        {c.first_name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="font-semibold text-black">{c.first_name} <span className="font-bold">{c.last_name}</span></h3>
-                          {c.title && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-medium">{c.title}</span>}
-                          {c.agency && <span className="text-xs text-black italic">{c.agency}</span>}
+                      <div className="relative flex min-w-0 flex-1 items-start gap-3 md:items-center md:gap-5">
+                        <PersonPreview name={[c.first_name, c.last_name].filter(Boolean).join(' ')}
+                          agency={c.agency} email={c.email} phone={c.phone} notes={c.notes}
+                          details={[
+                            ['Fonction', c.title], ['Spécialité', c.specialty],
+                            ['Zone', [c.district, c.concelho].filter(Boolean).join(' › ')],
+                            ['Bien lié', linkedProp && [linkedProp.ref, linkedProp.title].filter(Boolean).join(' · ')],
+                          ]} />
+                        <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-600 font-bold text-sm flex-shrink-0">
+                          {c.first_name.charAt(0).toUpperCase()}
                         </div>
-                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700">
-                          {c.phone && <span>📞 {c.phone}</span>}
-                          {c.email && <span>✉️ {c.email}</span>}
-                          {c.district && <span>📍 {c.district}</span>}
-                          {c.specialty && <span>🏠 {c.specialty}</span>}
-                        </div>
-                        {linkedProp && (
-                          <div className="mt-1 text-xs text-orange-500 font-medium">
-                            🔗 {linkedProp.ref ? `[${linkedProp.ref}] ` : ''}{linkedProp.title}
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="font-semibold text-black">{c.first_name} <span className="font-bold">{c.last_name}</span></h3>
+                            {c.title && <span className="text-xs bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full font-medium">{c.title}</span>}
+                            {c.agency && <span className="text-xs text-black italic">{c.agency}</span>}
                           </div>
-                        )}
-                        {c.notes && <p className="mt-1 text-xs text-black truncate">{c.notes}</p>}
+                          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700">
+                            {c.phone && <span>📞 {c.phone}</span>}
+                            {c.email && <span>✉️ {c.email}</span>}
+                            {c.district && <span>📍 {c.district}</span>}
+                            {c.specialty && <span>🏠 {c.specialty}</span>}
+                          </div>
+                          {linkedProp && (
+                            <div className="mt-1 text-xs text-orange-500 font-medium">
+                              🔗 {linkedProp.ref ? `[${linkedProp.ref}] ` : ''}{linkedProp.title}
+                            </div>
+                          )}
+                          {c.notes && <p className="mt-1 text-xs text-black truncate">{c.notes}</p>}
+                        </div>
                       </div>
                       <div className="flex w-full flex-wrap items-center justify-between gap-1 border-t border-gray-100 pt-2 max-md:[&>button]:min-h-11 max-md:[&>button]:px-2 md:w-auto md:shrink-0 md:gap-2 md:border-0 md:pt-0">
                         <button

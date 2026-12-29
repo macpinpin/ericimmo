@@ -1,5 +1,6 @@
 'use client'
 
+import { PersonPreview } from './ContactPreview'
 import ListHeading from './ListHeading'
 import { useEffect, useState, type FormEvent } from 'react'
 import { usePersonnes } from '@/components/PersonneSelect'
@@ -184,12 +185,13 @@ export default function Partners({properties, onOpen, revision}: Props) {
     {!items.length && <p className={card}>{rows.length ? 'Aucun résultat pour cette recherche.' : 'Vous n’avez pas encore de partenaire.'}</p>}
     {items.map(({row,linked}) => <article key={row.id} className={card}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="relative min-w-0 basis-full sm:flex-1">
+          <PersonPreview name={row.name} agency={row.company} phone={row.phone} email={row.email} properties={linked.map(propertyName)} />
           <h3 className="text-base font-semibold">{row.name}</h3>
           {row.company && <p className="text-gray-600">{row.company}</p>}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-gray-600">
-            {row.email && <a className="hover:underline" href={'mailto:'+row.email}>{row.email}</a>}
-            {row.phone && <a className="hover:underline" href={'tel:'+row.phone}>{row.phone}</a>}
+            {row.email && <a className="relative hover:underline" href={'mailto:'+row.email}>{row.email}</a>}
+            {row.phone && <a className="relative hover:underline" href={'tel:'+row.phone}>{row.phone}</a>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">

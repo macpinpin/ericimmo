@@ -1,4 +1,5 @@
 'use client'
+import { PersonPreview } from './ContactPreview'
 import {useEffect,useState} from 'react'
 import {network} from '@/lib/network'
 import Link from 'next/link'
@@ -10,6 +11,8 @@ const button="rounded-lg px-3 py-2 bg-orange-600 hover:bg-orange-700 text-sm fon
 const secondary="rounded-lg px-3 py-2 bg-gray-100 text-sm font-medium text-gray-800 disabled:opacity-50"
 const input="rounded-lg p-2 border border-gray-300 bg-white text-sm min-w-0 max-w-full"
 const statuses={pending:'Réponse attendue',accepted:'Collègue confirmé',invited:'Activation attendue',declined:'Invitation refusée'}
+
+function linkStatus(l: Link) { return l.incoming && l.status==='pending'?'Vous invite à devenir collègue':statuses[l.status] }
 
 export default function Network({profile=false,notice='',onboarding=false}:{profile?:boolean;notice?:string;onboarding?:boolean}){
   const [data,setData]=useState<State>()
@@ -64,9 +67,15 @@ export default function Network({profile=false,notice='',onboarding=false}:{prof
     </div>)}
     {!profile && <><p className="text-sm">Les invitations proposent votre agence actuelle. Chaque adhésion doit être validée par son propriétaire, qui recevra un e-mail.</p>
     {data.links.map(l=><div key={l.id} className="border-t border-gray-200 pt-3 flex flex-wrap gap-2 items-center">
-      <div className="min-w-0 basis-full text-sm sm:flex-1 sm:min-w-48"><strong>{l.name}</strong> · {l.agency||'Pas d’agence'}
+      <div className="relative min-w-0 basis-full text-sm sm:flex-1 sm:min-w-48">
+        <PersonPreview name={l.name} agency={l.agency} email={l.email} phone={l.details?.phone} notes={l.details?.notes}
+          details={[
+            ['Statut', linkStatus(l)], ['Fonction', l.details?.title], ['Spécialité', l.details?.specialty],
+            ['Zone', [l.details?.district, l.details?.concelho].filter(Boolean).join(' › ')],
+          ]} />
+        <strong>{l.name}</strong> · {l.agency||'Pas d’agence'}
         <p>{l.email}</p>
-        <p className="text-orange-800">{l.incoming && l.status==='pending'?'Vous invite à devenir collègue':statuses[l.status]}</p>
+        <p className="text-orange-800">{linkStatus(l)}</p>
         {l.details && <p>{[l.details.title,l.details.phone,l.details.specialty,l.details.district,l.details.concelho,l.details.notes].filter(Boolean).join(' · ')}</p>}
       </div>
       {l.incoming && l.status==='pending' && ['accept','decline'].map((cmd,i)=><button key={cmd} disabled={busy} className={i?secondary:button} onClick={()=>run(cmd,{agent:l.id})}>{i?'Refuser':'Accepter'}</button>)}
